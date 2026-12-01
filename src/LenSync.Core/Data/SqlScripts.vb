@@ -1,0 +1,71 @@
+Option Strict On
+Option Explicit On
+Option Infer On
+
+Imports System.IO
+Imports System.Reflection
+Imports System.Text
+
+Namespace Data
+
+    ''' <summary>
+    ''' The embedded <c>schema.sql</c> and <c>seed.sql</c>. The app runs only the part after the
+    ''' <c>-- @@TABLES</c> marker, so the target database name comes from lensync.config, not from the file.
+    ''' </summary>
+    Public NotInheritable Class SqlScripts
+
+        Private Sub New()
+        End Sub
+
+        Public Const SchemaResource As String = "LenSync.Core.schema.sql"
+        Public Const SeedResource As String = "LenSync.Core.seed.sql"
+        Public Const TablesMarker As String = "-- @@TABLES"
+
+        ''' <summary>Tables a complete LenSync database has (PLAN.md §12, v1.2).</summary>
+        Public Shared ReadOnly RequiredTables As String() = {
+            "studio_profile", "business_hours", "closed_dates", "users", "clients", "packages", "addons",
+            "photographers", "appointments", "appointment_addons", "appointment_status_log", "audit_log", "ref_counters"}
+
+        Public Shared Function ReadResource(name As String) As String
+            Dim asm = GetType(SqlScripts).Assembly
+            Using s = asm.GetManifestResourceStream(name)
+                If s Is Nothing Then Throw New InvalidOperationException("Missing embedded script " & name & ".")
+                Using r As New StreamReader(s, Encoding.UTF8)
+                    Return r.ReadToEnd()
+                End Using
+            End Using
+        End Function
+
+        ''' <summary>Statements after the @@TABLES marker, one per entry, comments removed.</summary>
+        Public Shared Function TableStatements(script As String) As List(Of String)
+            Dim idx = script.IndexOf(TablesMarker, StringComparison.Ordinal)
+            Dim body = If(idx >= 0, script.Substring(idx + TablesMarker.Length), script)
+            Return SplitStatements(body)
+        End Function
+
+        ''' <summary>
+        ''' Splits a script on semicolons at the end of a line, dropping whole-line <c>--</c> comments.
+        ''' LenSync's own scripts never put a semicolon at a line end inside a string, so this is enough.
+        ''' </summary>
+        Public Shared Function SplitStatements(script As String) As List(Of String)
+            Dim result As New List(Of String)
+            Dim current As New StringBuilder()
+            For Each rawLine In script.Replace(vbCrLf, vbLf).Split(ChrW(10))
+                Dim line = rawLine.TrimEnd()
+                If line.TrimStart().StartsWith("--", StringComparison.Ordinal) OrElse line.Trim().Length = 0 Then Continue For
+                current.AppendLine(line)
+                If line.EndsWith(";", StringComparison.Ordinal) Then
+                    Dim stmt = current.ToString().Trim()
+                    stmt = stmt.Substring(0, stmt.Length - 1).Trim()
+                    If stmt.Length > 0 Then result.Add(stmt)
+                    current.Clear()
+                End If
+            Next
+            Dim tail = current.ToString().Trim()
+            If tail.Length > 0 Then result.Add(tail)
+            Return result
+        End Function
+
+    End Class
+
+End Namespace

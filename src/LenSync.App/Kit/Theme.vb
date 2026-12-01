@@ -1,0 +1,141 @@
+Option Strict On
+Option Explicit On
+Option Infer On
+
+Namespace Kit
+
+    ''' <summary>
+    ''' LenSync design tokens (PLAN.md §8.2, v1.2). Monochrome, shared with the studio's LenSync billing app:
+    ''' black, white and greys only. Meaning never depends on color: text, glyphs, weight, outline vs fill and
+    ''' hatching carry it. Every color, font and size used by the UI lives here.
+    ''' </summary>
+    Public NotInheritable Class Theme
+
+        Private Sub New()
+        End Sub
+
+        ' ---------------------------------------------------------------- palette
+        Public Shared ReadOnly Ink As Color = ColorTranslator.FromHtml("#111111")        ' top strip, primary buttons, headings
+        Public Shared ReadOnly Charcoal As Color = ColorTranslator.FromHtml("#2B2B2B")   ' body text, primary hover
+        Public Shared ReadOnly Slate As Color = ColorTranslator.FromHtml("#6B6B6B")      ' secondary text
+        Public Shared ReadOnly Silver As Color = ColorTranslator.FromHtml("#A3A3A3")     ' borders, disabled text
+        Public Shared ReadOnly Mist As Color = ColorTranslator.FromHtml("#E5E5E5")       ' dividers, card borders
+        Public Shared ReadOnly Snow As Color = ColorTranslator.FromHtml("#F5F5F5")       ' page background
+        Public Shared ReadOnly White As Color = Color.White                              ' cards, inputs
+
+        ' Interaction shades (still grey) so hover and press never need a new hue.
+        Public Shared ReadOnly InkPressed As Color = Color.Black
+        Public Shared ReadOnly SnowHover As Color = ColorTranslator.FromHtml("#EDEDED")
+        Public Shared ReadOnly MistPressed As Color = ColorTranslator.FromHtml("#DCDCDC")
+        Public Shared ReadOnly InkRaised As Color = ColorTranslator.FromHtml("#1F1F1F")   ' hover on the dark strip
+        Public Shared ReadOnly InkLine As Color = ColorTranslator.FromHtml("#2E2E2E")     ' dividers on the dark strip
+        Public Shared ReadOnly OnInkMuted As Color = ColorTranslator.FromHtml("#9A9A9A")  ' secondary text on Ink
+
+        ' ---------------------------------------------------------------- typography (Segoe UI only)
+        Public Const FontFamilyName As String = "Segoe UI"
+        Public Const FontFamilySemibold As String = "Segoe UI Semibold"
+        Public Const GlyphFontName As String = "Segoe MDL2 Assets"
+
+        Public Shared ReadOnly Body As New Font(FontFamilyName, 10.0F, FontStyle.Regular)
+        Public Shared ReadOnly BodyBold As New Font(FontFamilySemibold, 10.0F, FontStyle.Regular)
+        Public Shared ReadOnly Label As New Font(FontFamilySemibold, 9.0F, FontStyle.Regular)
+        Public Shared ReadOnly Small As New Font(FontFamilyName, 9.0F, FontStyle.Regular)
+        Public Shared ReadOnly Caption As New Font(FontFamilySemibold, 8.0F, FontStyle.Regular)
+        Public Shared ReadOnly Hint As New Font(FontFamilyName, 8.5F, FontStyle.Regular)
+        Public Shared ReadOnly Nav As New Font(FontFamilySemibold, 10.0F, FontStyle.Regular)
+        Public Shared ReadOnly Button As New Font(FontFamilySemibold, 9.75F, FontStyle.Regular)
+        Public Shared ReadOnly TitleSmall As New Font(FontFamilySemibold, 13.0F, FontStyle.Regular)
+        Public Shared ReadOnly Title As New Font(FontFamilySemibold, 18.0F, FontStyle.Regular)
+        Public Shared ReadOnly TitleLarge As New Font(FontFamilySemibold, 22.0F, FontStyle.Regular)
+        Public Shared ReadOnly Wordmark As New Font(FontFamilySemibold, 12.0F, FontStyle.Regular)
+        Public Shared ReadOnly WordmarkLarge As New Font(FontFamilySemibold, 26.0F, FontStyle.Regular)
+
+        Private Shared ReadOnly GlyphCache As New Dictionary(Of Single, Font)
+
+        ''' <summary>Segoe MDL2 Assets at a point size (cached).</summary>
+        Public Shared Function GlyphFont(sizePt As Single) As Font
+            SyncLock GlyphCache
+                Dim f As Font = Nothing
+                If Not GlyphCache.TryGetValue(sizePt, f) Then
+                    f = New Font(GlyphFontName, sizePt, FontStyle.Regular)
+                    GlyphCache(sizePt) = f
+                End If
+                Return f
+            End SyncLock
+        End Function
+
+        ' ---------------------------------------------------------------- sizes (96-dpi values; wrap with Dpi())
+        Public Const RadiusSmall As Integer = 6
+        Public Const Radius As Integer = 8
+        Public Const ButtonHeight As Integer = 40
+        Public Const ButtonMinWidth As Integer = 112
+        Public Const InputHeight As Integer = 40
+        Public Const FieldLabelHeight As Integer = 22
+        Public Const FieldErrorHeight As Integer = 22
+        Public Const Pad As Integer = 24
+        Public Const Gap As Integer = 12
+        Public Const TopStripHeight As Integer = 60
+        Public Const StatusBarHeight As Integer = 30
+        Public Const InspectorWidth As Integer = 340
+        Public Const FormColumnWidth As Integer = 460
+
+        ' ---------------------------------------------------------------- motion (all under 250 ms)
+        Public Const FrameMs As Integer = 15
+        Public Const OpenMs As Integer = 200
+        Public Const CloseMs As Integer = 150
+        Public Const ShakeMs As Integer = 240
+        Public Const ToastVisibleMs As Integer = 3200
+        Public Const SuccessAutoCloseMs As Integer = 2500
+
+        ' ---------------------------------------------------------------- formats (CLAUDE.md conventions)
+        Public Const DateFormat As String = "MMM d, yyyy"
+        Public Const LongDateFormat As String = "dddd, MMM d, yyyy"
+        Public Const TimeFormat As String = "h:mm tt"
+
+        ' ---------------------------------------------------------------- DPI
+        Private Shared _scale As Single = 0
+
+        ''' <summary>Screen scale (1.0 at 100 %, 1.5 at 150 %). The app is system-DPI aware (app.manifest).</summary>
+        Public Shared ReadOnly Property DpiScale As Single
+            Get
+                If _scale <= 0 Then
+                    Using g = Graphics.FromHwnd(IntPtr.Zero)
+                        _scale = g.DpiX / 96.0F
+                    End Using
+                End If
+                Return _scale
+            End Get
+        End Property
+
+        ''' <summary>Converts a 96-dpi pixel value to device pixels. Use for every size set in code.</summary>
+        Public Shared Function Dpi(value As Integer) As Integer
+            Return CInt(Math.Round(value * DpiScale))
+        End Function
+
+        Public Shared Function DpiF(value As Single) As Single
+            Return value * DpiScale
+        End Function
+
+        Public Shared Function Dpi(width As Integer, height As Integer) As Size
+            Return New Size(Dpi(width), Dpi(height))
+        End Function
+
+        ''' <summary>Linear blend between two colors (hover and press transitions).</summary>
+        Public Shared Function Blend(fromColor As Color, toColor As Color, t As Double) As Color
+            t = Math.Max(0, Math.Min(1, t))
+            Return Color.FromArgb(
+                CInt(fromColor.A + (CInt(toColor.A) - fromColor.A) * t),
+                CInt(fromColor.R + (CInt(toColor.R) - fromColor.R) * t),
+                CInt(fromColor.G + (CInt(toColor.G) - fromColor.G) * t),
+                CInt(fromColor.B + (CInt(toColor.B) - fromColor.B) * t))
+        End Function
+
+        ''' <summary>Ease-out cubic for slide and fade animations.</summary>
+        Public Shared Function EaseOut(t As Double) As Double
+            t = Math.Max(0, Math.Min(1, t))
+            Return 1 - Math.Pow(1 - t, 3)
+        End Function
+
+    End Class
+
+End Namespace

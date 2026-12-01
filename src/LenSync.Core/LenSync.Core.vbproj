@@ -1,0 +1,96 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="15.0" DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <Import Project="$(MSBuildExtensionsPath)\$(MSBuildToolsVersion)\Microsoft.Common.props" Condition="Exists('$(MSBuildExtensionsPath)\$(MSBuildToolsVersion)\Microsoft.Common.props')" />
+  <PropertyGroup>
+    <Configuration Condition=" '$(Configuration)' == '' ">Debug</Configuration>
+    <Platform Condition=" '$(Platform)' == '' ">AnyCPU</Platform>
+    <ProjectGuid>{6BE3DC8F-B568-4ED6-9A32-F77617F7E004}</ProjectGuid>
+    <OutputType>Library</OutputType>
+    <RootNamespace>LenSync.Core</RootNamespace>
+    <AssemblyName>LenSync.Core</AssemblyName>
+    <TargetFrameworkVersion>v4.8</TargetFrameworkVersion>
+    <FileAlignment>512</FileAlignment>
+    <MyType>Empty</MyType>
+    <OptionExplicit>On</OptionExplicit>
+    <OptionCompare>Binary</OptionCompare>
+    <OptionStrict>On</OptionStrict>
+    <OptionInfer>On</OptionInfer>
+    <Deterministic>true</Deterministic>
+    <LangVersion>latest</LangVersion>
+    <RestoreProjectStyle>PackageReference</RestoreProjectStyle>
+    <AutoGenerateBindingRedirects>true</AutoGenerateBindingRedirects>
+  </PropertyGroup>
+  <PropertyGroup Condition=" '$(Configuration)|$(Platform)' == 'Debug|AnyCPU' ">
+    <DebugSymbols>true</DebugSymbols>
+    <DebugType>full</DebugType>
+    <DefineDebug>true</DefineDebug>
+    <DefineTrace>true</DefineTrace>
+    <OutputPath>bin\Debug\</OutputPath>
+    <DocumentationFile>LenSync.Core.xml</DocumentationFile>
+    <NoWarn>42016,41999,42017,42018,42019,42032,42036,42020,42021,42022</NoWarn>
+  </PropertyGroup>
+  <PropertyGroup Condition=" '$(Configuration)|$(Platform)' == 'Release|AnyCPU' ">
+    <!-- No PDB, so no local paths end up in the build (PLAN.md §8.3). -->
+    <DebugSymbols>false</DebugSymbols>
+    <DebugType>none</DebugType>
+    <DefineDebug>false</DefineDebug>
+    <DefineTrace>true</DefineTrace>
+    <Optimize>true</Optimize>
+    <OutputPath>bin\Release\</OutputPath>
+    <DocumentationFile>LenSync.Core.xml</DocumentationFile>
+    <NoWarn>42016,41999,42017,42018,42019,42032,42036,42020,42021,42022</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="System" />
+    <Reference Include="System.Core" />
+    <Reference Include="System.Data" />
+    <Reference Include="System.Security" />
+    <Reference Include="System.Transactions" />
+    <Reference Include="System.Xml" />
+    <Reference Include="System.Xml.Linq" />
+  </ItemGroup>
+  <ItemGroup>
+    <Import Include="Microsoft.VisualBasic" />
+    <Import Include="System" />
+    <Import Include="System.Collections.Generic" />
+    <Import Include="System.Linq" />
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="My Project\AssemblyInfo.vb" />
+    <Compile Include="Common\AppLog.vb" />
+    <Compile Include="Common\Clock.vb" />
+    <Compile Include="Common\ConfigStore.vb" />
+    <Compile Include="Common\ConnectionSettings.vb" />
+    <Compile Include="Common\Result.vb" />
+    <Compile Include="Common\Validators.vb" />
+    <Compile Include="Models\AppointmentStatus.vb" />
+    <Compile Include="Models\AuditEntry.vb" />
+    <Compile Include="Models\Studio.vb" />
+    <Compile Include="Models\Users.vb" />
+    <Compile Include="Data\AuditRepository.vb" />
+    <Compile Include="Data\Db.vb" />
+    <Compile Include="Data\Repositories.vb" />
+    <Compile Include="Data\SchemaRepository.vb" />
+    <Compile Include="Data\SqlScripts.vb" />
+    <Compile Include="Data\StudioRepository.vb" />
+    <Compile Include="Data\UserRepository.vb" />
+    <Compile Include="Services\AuditService.vb" />
+    <Compile Include="Services\AuthService.vb" />
+    <Compile Include="Services\ConnectionService.vb" />
+    <Compile Include="Services\PasswordHasher.vb" />
+    <Compile Include="Services\SetupService.vb" />
+  </ItemGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="Data\schema.sql">
+      <LogicalName>LenSync.Core.schema.sql</LogicalName>
+    </EmbeddedResource>
+    <EmbeddedResource Include="Data\seed.sql">
+      <LogicalName>LenSync.Core.seed.sql</LogicalName>
+    </EmbeddedResource>
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="BCrypt.Net-Next" Version="4.2.0" />
+    <PackageReference Include="MySqlConnector" Version="2.6.2" />
+  </ItemGroup>
+  <Import Project="$(MSBuildToolsPath)\Microsoft.VisualBasic.targets" />
+</Project>

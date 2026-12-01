@@ -1,0 +1,126 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="15.0" DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <Import Project="$(MSBuildExtensionsPath)\$(MSBuildToolsVersion)\Microsoft.Common.props" Condition="Exists('$(MSBuildExtensionsPath)\$(MSBuildToolsVersion)\Microsoft.Common.props')" />
+  <PropertyGroup>
+    <Configuration Condition=" '$(Configuration)' == '' ">Debug</Configuration>
+    <Platform Condition=" '$(Platform)' == '' ">AnyCPU</Platform>
+    <ProjectGuid>{F2E327BA-2280-43AA-A89B-11956D27C930}</ProjectGuid>
+    <OutputType>WinExe</OutputType>
+    <StartupObject>LenSync.App.Program</StartupObject>
+    <RootNamespace>LenSync.App</RootNamespace>
+    <AssemblyName>LenSync</AssemblyName>
+    <TargetFrameworkVersion>v4.8</TargetFrameworkVersion>
+    <FileAlignment>512</FileAlignment>
+    <MyType>Empty</MyType>
+    <OptionExplicit>On</OptionExplicit>
+    <OptionCompare>Binary</OptionCompare>
+    <OptionStrict>On</OptionStrict>
+    <OptionInfer>On</OptionInfer>
+    <Deterministic>true</Deterministic>
+    <LangVersion>latest</LangVersion>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <RestoreProjectStyle>PackageReference</RestoreProjectStyle>
+    <AutoGenerateBindingRedirects>true</AutoGenerateBindingRedirects>
+    <GenerateBindingRedirectsOutputType>true</GenerateBindingRedirectsOutputType>
+    <Prefer32Bit>false</Prefer32Bit>
+  </PropertyGroup>
+  <PropertyGroup Condition=" '$(Configuration)|$(Platform)' == 'Debug|AnyCPU' ">
+    <PlatformTarget>AnyCPU</PlatformTarget>
+    <DebugSymbols>true</DebugSymbols>
+    <DebugType>full</DebugType>
+    <DefineDebug>true</DefineDebug>
+    <DefineTrace>true</DefineTrace>
+    <OutputPath>bin\Debug\</OutputPath>
+    <NoWarn>42016,41999,42017,42018,42019,42032,42036,42020,42021,42022</NoWarn>
+  </PropertyGroup>
+  <PropertyGroup Condition=" '$(Configuration)|$(Platform)' == 'Release|AnyCPU' ">
+    <!-- No PDB, so no local paths end up in the build (PLAN.md §8.3). -->
+    <PlatformTarget>AnyCPU</PlatformTarget>
+    <DebugSymbols>false</DebugSymbols>
+    <DebugType>none</DebugType>
+    <DefineDebug>false</DefineDebug>
+    <DefineTrace>true</DefineTrace>
+    <Optimize>true</Optimize>
+    <OutputPath>bin\Release\</OutputPath>
+    <NoWarn>42016,41999,42017,42018,42019,42032,42036,42020,42021,42022</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="System" />
+    <Reference Include="System.Core" />
+    <Reference Include="System.Data" />
+    <Reference Include="System.Drawing" />
+    <Reference Include="System.Windows.Forms" />
+    <Reference Include="System.Xml" />
+  </ItemGroup>
+  <ItemGroup>
+    <Import Include="Microsoft.VisualBasic" />
+    <Import Include="System" />
+    <Import Include="System.Collections.Generic" />
+    <Import Include="System.Drawing" />
+    <Import Include="System.Linq" />
+    <Import Include="System.Windows.Forms" />
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="My Project\AssemblyInfo.vb" />
+    <Compile Include="Program.vb" />
+    <Compile Include="Kit\Gfx.vb" />
+    <Compile Include="Kit\Glyphs.vb" />
+    <Compile Include="Kit\LsButton.vb" />
+    <Compile Include="Kit\LsCard.vb" />
+    <Compile Include="Kit\LsCheck.vb" />
+    <Compile Include="Kit\LsDialog.vb" />
+    <Compile Include="Kit\LsDrawer.vb" />
+    <Compile Include="Kit\LsGridStyle.vb" />
+    <Compile Include="Kit\LsInput.vb" />
+    <Compile Include="Kit\LsLink.vb" />
+    <Compile Include="Kit\LsNavStrip.vb" />
+    <Compile Include="Kit\LsNotice.vb" />
+    <Compile Include="Kit\LsPill.vb" />
+    <Compile Include="Kit\LsSelect.vb" />
+    <Compile Include="Kit\LsSteps.vb" />
+    <Compile Include="Kit\LsText.vb" />
+    <Compile Include="Kit\LsToast.vb" />
+    <Compile Include="Kit\Theme.vb" />
+    <Compile Include="Shell\AppServices.vb" />
+    <Compile Include="Shell\BrandPanel.vb" />
+    <Compile Include="Shell\ChangePasswordForm.vb">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="Shell\ConnectionForm.vb">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="Shell\EntryForm.vb">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="Shell\HoursRow.vb" />
+    <Compile Include="Shell\LoginForm.vb">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="Shell\SetupWizardForm.vb">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="Shell\ShellForm.vb">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="Shell\UserChip.vb" />
+    <Compile Include="Views\PlaceholderView.vb">
+      <SubType>UserControl</SubType>
+    </Compile>
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="App.config" />
+    <None Include="app.manifest" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\LenSync.Core\LenSync.Core.vbproj">
+      <Project>{6BE3DC8F-B568-4ED6-9A32-F77617F7E004}</Project>
+      <Name>LenSync.Core</Name>
+    </ProjectReference>
+  </ItemGroup>
+  <ItemGroup>
+    <!-- Same versions as Core, so the exe folder gets MySqlConnector and its dependencies. -->
+    <PackageReference Include="BCrypt.Net-Next" Version="4.2.0" />
+    <PackageReference Include="MySqlConnector" Version="2.6.2" />
+  </ItemGroup>
+  <Import Project="$(MSBuildToolsPath)\Microsoft.VisualBasic.targets" />
+</Project>

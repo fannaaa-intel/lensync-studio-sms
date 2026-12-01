@@ -1,0 +1,16 @@
+# Build output
+bin/
+obj/
+*.user
+*.suo
+.vs/
+TestResults/
+packages/
+
+# Local config and logs (never commit connection settings)
+lensync.config
+*.log
+
+# OS
+Thumbs.db
+Desktop.ini

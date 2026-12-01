@@ -1,0 +1,475 @@
+# LenSync — Build Plan
+**Service Management System for a Photography Studio in Aparri**
+VB.NET (WinForms) + XAMPP (MariaDB/MySQL) · Plan v1 · 30 Nov 2026
+
+> **Project folder name (for Claude Code):** `lensync-studio-sms`
+> **Plan v1.1:** adds the adviser's recommendation, a visual date and time availability calendar (§6.5A).
+> **Plan v1.2 (1 Dec 2026, client revisions):** one studio space (no Set A / Set B), a simpler availability picker, no "No-show" status, a black-and-white monochrome theme shared with the studio's LenSync billing app, and every main window opens full window (maximized). See §14.
+> Solution `LenSync.sln` · Database `lensync_sms_db` · Root namespace `LenSync`
+
+---
+
+## 0. How to use this plan
+
+1. Read **§1 Verification findings** and answer the **§2 Client decisions**. These change what gets built.
+2. **Phase 1 (Design Pack)** goes to the client for approval **before any code is written** (§9).
+3. After approval, build sprint by sprint (§10). Each sprint ends with a demo build.
+4. Put this file and `CLAUDE.md` in the root of `lensync-studio-sms/` so Claude Code follows them.
+
+---
+
+## 1. Verification findings
+
+I read the full thesis (Ch. I–III + references), all 8 prototype screens, the use-case diagram, the flowchart, and the metadata of both files. I checked the external facts (ISO 25010:2023, UTAUT2, XAMPP, .NET libraries, citations) against current sources.
+
+### 1.1 Conflicts between the thesis and the prototype (these affect the system)
+
+| # | Finding | Where | Impact / Fix |
+|---|---|---|---|
+| A | **The thesis's core problem (overlapping appointments) isn't solved by the prototype.** Booking has no duration and no conflict check, so two clients can take the same time. | Ch. I intro, SOP 1; Prototype Fig. 5 | **The main feature to build:** a conflict engine based on duration and studio set, plus a slot finder (§6.4). |
+| B | **Web vs desktop.** *Definition of Terms* calls the system a "web based platform" where **clients** schedule themselves. The tech stack is VB.NET desktop, and *Users* is defined as studio personnel only. | §1.8 | Build a **staff-operated desktop system**. The client should change that definition (§2, Q2). |
+| C | **Billing is out of scope, but the prototype has "Daily Sales" reports.** | §1.7 vs Prototype Fig. 7 | Replace with service reports. Store only a *quoted amount* as a snapshot (§2, Q1). |
+| D | **Package durations live inside description text** ("15 MINS PHOTO SESSION…"). | Prototype Fig. 6 | Store `duration_min`, `pax_included`, `backdrops_included` and `prints_included` as **structured fields**. Conflict checking needs them. |
+| E | **Add-ons are mixed in with packages** ("ADDITIONAL 10 MINUTES", "ADDITIONAL PET"…), and a booking allows only one package. | Prototype Fig. 5–6 | Separate `addons` table. One appointment = 1 package + many add-ons. Add-on minutes extend the session. |
+| F | **Public sign-up with a Role dropdown.** Anyone at the login screen can make themselves Admin. | Prototype Fig. 2 | **Security flaw.** Remove public sign-up. A **first-run setup wizard** creates the Owner, and only the Owner creates Staff accounts. |
+| G | **The "Users" module is only "change my password".** There's no staff management, even though the thesis names Owner and Staff. | Prototype Fig. 8; §3.3 | Add a Staff module (Owner only) with Owner/Staff roles. |
+| H | **The use case diagram has a single "Actor"**, a typo ("UTHENTICATE"), and no confirmation, cancellation or reschedule. | Use-case image | Redraw with 2 actors (Owner, Staff) and the full appointment lifecycle. |
+| I | **The flowchart forces "Change Password" after every module action.** That's a logic error, and it has a typo ("YO SURE"). | Flowchart image | Redraw. Change password should be a separate branch. |
+| J | **Dashboard "Recent Bookings" shows IDs (Client 6, Package 7)** instead of names. The calendar is a plain 8-month MonthCalendar with no bookings on it. | Prototype Fig. 3 | Use joined names. Replace the calendar with a day timeline and a month view showing counts per day. |
+| K | **Statuses are only Pending/Confirmed.** The thesis mentions confirmation, rescheduling, cancellation and missed appointments. | Ch. I, §3.1 | Full status workflow (§6.4). |
+| L | **Time picker stores seconds (13:30:04).** | Prototype Fig. 5 | Start times only from the free-slot list, in 5-minute steps (packages are 10–30 min). |
+| M | **Hard delete** on clients, bookings and packages. | All CRUD screens | Archive/deactivate instead. Never delete a client who has history. |
+| N | **The 5 owners + 5 staff + 5 IT experts** evaluate the system, but the study area is "a photography studio" (singular). The map shows about 6 studios. | §3.3, Fig. 2 map | Make the system **studio-configurable** (name, logo, hours, sets, price list) so any of the evaluating studios can run it. Nothing is hard-coded. |
+
+### 1.2 Manuscript issues (for the client to fix; the panel will notice these)
+
+- **Leftover template text in Ch. III intro:** *"While the subsections below provide a suggested framework, students should adapt the methodology…"* Remove it.
+- **Leftover from another study:** the ISO 25010 definition mentions *"Patient Information and Appointment System."*
+- **ISO/IEC 25010:2023 uses different characteristic names** from the ones listed in SOP 3. The 2023 edition replaced *Usability* with **Interaction Capability** and *Portability* with **Flexibility**, and added **Safety** (9 characteristics in total). Either update SOP 3, §3.5 and §3.7 to the 2023 names or cite ISO 25010:2011 instead. Don't mix them.
+- **UTAUT2 wording.** SOP 4 lists "User Acceptance" and "Perceived Ease of Use and Usefulness", which are **TAM** terms, not UTAUT2. UTAUT2's constructs are performance expectancy, effort expectancy, social influence, facilitating conditions, hedonic motivation, price value and habit. §3.7 already lists the right ones (without price value, which is fine because the system is free to the user). Make SOP 4 match §3.7. Also, the name is "Acceptance and Use", not "Acceptability and Use/Usability" (SOP 4, Table 3).
+- **Grammar:** "an Service" should be "a Service" (title, everywhere). "Studio" and "Studios" are used inconsistently in the title.
+- **Authors:** 4 researchers are listed, but the Approval Sheet names only 3 (Gretel Katrina S. Miranda is missing).
+- **Numbering:** 1.5 and 3.4 are missing, 3.1 appears twice, and there are two "Figure 2". Figure 1 (IPO paradigm) has no image. The Abstract, Keywords, Dedication and Approval Sheet names are still placeholders.
+- **Sampling:** "Cluster sampling" doesn't fit picking knowledgeable owners and IT experts. That's **purposive** sampling.
+- **Citations:**
+  - ✅ Verified: Kuiper & Lee (2022) *Management Science* 68(10); Mohathir & Arbaiy (2025) AITCS 6(2); Venkatesh, Thong & Xu (2012); ISO/IEC 25010:2023.
+  - ⚠️ Ampuan & Delena (2022) is real (*Journal of Information Systems and Informatics*, Mindanao State University) but **missing from the reference list**.
+  - ❌ **Could not find:** Kumar & Sharma (2021), Reyes & Santos (2022), Alalwan, Dwivedi & Rana (2020) with that title, and Osei-Bryson & Barclay (2019) with that title. Replace them with sources the authors can open and cite.
+
+### 1.3 Tech-stack facts confirmed
+
+| Item | Finding | Decision |
+|---|---|---|
+| XAMPP DB engine | The current XAMPP (8.2.12) ships **MariaDB 10.4.32**, not Oracle MySQL. | Target MariaDB 10.4. Write SQL that also runs on MySQL 8. |
+| .NET connector | Oracle's `MySql.Data` has known version-detection failures against MariaDB. MariaDB recommends **MySqlConnector** (MIT, supports .NET Framework 4.6.2+). | Use **MySqlConnector** (NuGet). |
+| Framework | The RDLC ReportViewer WinForms control works on .NET Framework but **not on .NET 8**. | **.NET Framework 4.8**, Visual Studio 2022. |
+| UI kit | Guna UI2 needs license activation. Krypton Toolkit is BSD-3 and supports .NET Framework 4.8. | Build our **own small control kit** (owner-drawn). No license risk, and it avoids the stock "Guna look" that most capstone apps share (see §8). |
+| Icons | — | Font icons from **Segoe MDL2 Assets** (built into Windows 10/11). No PNG icon packs. |
+| Passwords | — | `BCrypt.Net-Next` (cost 11). |
+
+### 1.4 File metadata (relevant to keeping commissions separate)
+
+- `PROTOTYPE-2.docx` lists author **"Marc Kevin"**, last modified by **"Sohara Marquez"**. The use-case image's alt-text contains a local path: `C:\Users\Andrea Jara Ramos\AppData\…`
+- `thesis.docx` was last modified by **"Jean Miramonte"**.
+- **Takeaway:** the diagrams went through another person's machine. **Redraw every diagram from scratch** in our own style and reuse no image files. Also see the metadata hygiene rules in §8.3.
+
+---
+
+## 2. Client decisions (ask before Phase 1)
+
+| Q | Question | My recommendation |
+|---|---|---|
+| Q1 | Billing is out of scope. Should the system record **any** money at all? | Record only a **quoted amount** (package + add-ons at booking time) for reference. No payments, receipts or sales reports. This keeps the system inside §1.7. |
+| Q2 | Who uses the system? The definition says clients book themselves (web). | **Staff only (desktop).** The client updates the Definition of Terms. Clients still benefit through faster confirmation and a printed appointment slip. |
+| Q3 | Roles: Owner and Staff only? Are photographers tracked? | Owner + Staff as users. Photographers are optional assignable resources (not logins). |
+| Q4 | How many **shooting areas/sets** does the partner studio have? | Configurable, default 1. |
+| Q5 | Which studio is the partner? Is the prototype price list theirs? | Use the 14 prototype items as seed data. Confirm the truncated package descriptions. |
+| Q6 | One PC, or several PCs on a LAN? | Support both. The server host goes in a config file, with a "Test connection" screen. |
+| Q7 | Defense/demo date? | Needed to fix the sprint calendar (§10). |
+
+---
+
+## 3. Product summary
+
+**LenSync** is a desktop system that a studio's front desk uses to record clients, schedule photo sessions without overlaps, confirm and track each appointment to completion, and produce service reports.
+
+The thesis objectives map to modules as follows:
+
+| Thesis objective / scope item | Module |
+|---|---|
+| Client information management | Clients |
+| Appointment scheduling | Appointments + Slot finder + Today board |
+| Appointment confirmation | Status workflow + Confirmation list + Appointment slip |
+| Service tracking | Services (packages/add-ons) + status log + reports |
+| Prevent scheduling conflicts | Conflict engine (one studio space, with buffer time) |
+| Multi-server scheduling (RRL Theme 4, Kuiper & Lee) | Single-server queue (one studio space, v1.2); the engine keeps the overlap rule in one place so a second space could be added later |
+| ISO 25010 evaluation | Built-in quality features (§7) |
+
+**Out of scope** (thesis §1.7): billing and payments, accounting, inventory, online payment, SMS/email gateways, client self-service web booking.
+
+---
+
+## 4. Users and roles
+
+| Capability | Owner | Staff |
+|---|:-:|:-:|
+| Today board, calendar, appointments (create/confirm/check-in/complete/cancel/reschedule) | ✅ | ✅ |
+| Clients (add/edit/archive) | ✅ | ✅ (archive: ❌) |
+| Services, studio sets, photographers, business hours, closed dates | ✅ | 👁 view |
+| Reports (view/print/export) | ✅ | ✅ (except Activity Log) |
+| Staff accounts (create, deactivate, reset password) | ✅ | ❌ |
+| Studio profile, backup and restore | ✅ | ❌ |
+| My account (change password) | ✅ | ✅ |
+
+---
+
+## 5. Screen map (navigation)
+
+The layout is a **top navigation strip** with a context **inspector panel** on the right. It deliberately isn't the prototype's left sidebar plus "form above, grid below" pattern (see §8).
+
+```
+First-run Setup Wizard (only when DB has no Owner)
+  └─ 1 Studio profile → 2 Business hours → 3 Owner account → 4 Done
+Login
+Shell (single main window; views swap inside)
+  ├─ Today         day timeline (one studio) + KPIs + "needs confirmation" list
+  ├─ Availability  ★ adviser rec.: month calendar + simple time list
+  │                for a chosen package; "Book this time"; copy free times
+  ├─ Calendar      bookings month view (count per day) ↔ week view
+  ├─ Appointments  searchable list + filters; New/Edit drawer with embedded
+  │                mini availability calendar + time list
+  ├─ Clients       list + profile inspector (history, cancellations, notes)
+  ├─ Services      Packages tab · Add-ons tab
+  ├─ Reports       report picker → RDLC viewer (print / PDF / Excel)
+  └─ Settings      Studio profile · Hours & closed dates ·
+                   Photographers · Staff (Owner) · Backup/Restore (Owner) · My account
+```
+
+**Window rule (client, v1.2):** every main window (Database connection, Setup wizard, Login, Shell) opens **full window, maximized**, and its content stays centered and readable at any size from 1280×720 up. Only small modal dialogs (confirm, change password, toasts) are not maximized.
+
+Global: `Ctrl+N` new appointment, `Ctrl+F` search, `F5` refresh, `Esc` close drawer. Live search (filters as you type, no Search button).
+
+---
+
+## 6. Functional specification
+
+### 6.1 Setup and authentication
+- **First-run wizard** appears when the `users` table has no Owner. It creates the studio profile, business hours and the Owner account.
+- **Login:** username + password, show/hide toggle. 5 failed attempts locks the account for 5 minutes. Passwords are bcrypt-hashed.
+- **Staff accounts are created by the Owner** with a temporary password, and the staff member must change it on first login.
+- **Session:** the user's name and role show in the header. Logout asks for confirmation. The app auto-locks after 15 idle minutes (configurable).
+
+### 6.2 Clients
+- **Fields:** full name\*, mobile\* (PH format `09XXXXXXXXX` or `+639XXXXXXXXX`, normalized on save), email (optional), Facebook/Messenger name (optional, since many PH clients book through chat), notes.
+- **Duplicate guard:** warns if the mobile number already exists and offers to open that client.
+- **Profile inspector:** appointment history, total sessions, cancellations, last visit.
+- **Archive** instead of delete (Owner only). Archived clients are hidden from pickers but keep their history.
+
+### 6.3 Services
+- **Package:** name\*, category (Solo / Group / Family / Kids / Promo / Event), base price, **duration (min)\***, pax included, backdrops included, prints included, description, active flag.
+- **Add-on:** name\*, unit label, price, **extra minutes** (0 if none), active flag.
+- **Seed data** (from the prototype; confirm with the studio):
+
+| Packages | ₱ | Min | Pax | | Add-ons | ₱ | +Min |
+|---|--:|--:|--:|---|---|--:|--:|
+| Student Promo | 200 | 10 | 1 | | Additional 5 minutes | 50 | 5 |
+| Birthday Treat | 250 | 15 | 1 | | Additional 10 minutes | 100 | 10 |
+| Self-Love / Solo | 300 | 15 | 1 | | Additional pax | 100 | 0 |
+| Soulmate / BFF | 450 | 20 | 2 | | Additional pet | 50 | 0 |
+| Kiddie Shoot | 450 | 20 | 3 | | Additional backdrop | 100 | 0 |
+| Besties / Trio | 550 | 25 | 3 | | Additional photo print | 30 | 0 |
+| Family / Barkada | 800 | 30 | 4–6 | | Polaroid/Instax print (10 pcs) | 75 | 0 |
+
+### 6.4 Appointments (core)
+- **Create** from the New button, `Ctrl+N`, or by clicking an empty slot on the Today/Week timeline (this pre-fills the date and time).
+- **One studio space (v1.2).** The studio shoots one session at a time, so there are no studio sets (no "Set A / Set B") anywhere in the UI or the database.
+- **Drawer form:** client (type-ahead + "quick add client"), package, add-ons (qty), pax count, photographer (optional), then **date and time picked on the embedded availability calendar** (§6.5A), then notes. There are no free-typed date or time fields.
+- **Computed fields:** `end_at = start_at + package.duration + Σ addon.extra_min × qty`, and `quoted_total = base_price + Σ addon.price × qty` (a snapshot).
+- **Reference code:** `LS-YYMM-####` (for example `LS-2612-0042`). It goes on the printed slip.
+
+**Conflict engine** (in `LenSync.Core`, unit-tested). Because the studio has one shooting space, a new appointment is rejected if **any** *active* appointment (Pending, Confirmed or Checked-in) satisfies:
+
+```
+existing.start_at < new.end_at + buffer  AND  existing.end_at + buffer > new.start_at
+```
+
+It's also rejected if it falls outside business hours, on a closed date, or in the past. The check-and-insert runs in **one transaction** that locks the single `studio_profile` row (`SELECT … FOR UPDATE`), so two PCs on a LAN can't book the same time at the same moment. A photographer is only a label on the booking; it adds no second "lane".
+
+**Slot finder:** given a date and computed duration, it lists every valid start time (5-minute grid by default) and suggests the next 3 free times if the chosen time is taken.
+
+**Status workflow (v1.2: no "No-show"):**
+
+```
+Pending ──confirm──► Confirmed ──check-in──► Checked-in ──complete──► Completed
+   │                    │
+   └──cancel(reason)────┤
+                        └──reschedule──► new appointment (linked) + old = Rescheduled
+```
+
+A client who never arrives is **Cancelled** with a reason (for example "Did not arrive").
+
+Every status change is written to `appointment_status_log` (who, when, remark).
+
+- **Confirmation list** ("Needs confirmation" panel): Pending appointments for today and tomorrow. Each has a **Copy message** button that puts a ready-made confirmation text (studio name, date, time, package, reference code) on the clipboard so staff can paste it into Messenger or SMS. This needs no third-party integration, so it stays in scope.
+- **Appointment slip** (RDLC, half-letter/A5): studio header and logo, reference code, client, package and add-ons, date and time, set, reminders. Print or save as PDF.
+
+### 6.5 Today board and calendar
+- **KPI cards:** today's sessions, pending confirmations, this week's sessions, cancellation rate (last 30 days).
+- **Day timeline:** one column for the studio, 15-minute gridlines, appointment blocks styled by status (monochrome: fill, outline, pattern and icon), a "now" line, click to open.
+- **Calendar:** a custom-drawn month grid with appointment counts and a busy-level shade per day. Click a day to open the week view.
+
+### 6.5A Availability Calendar (adviser's recommendation) ★
+**Purpose:** staff see at a glance which dates and times are free, both when booking and when answering a client's inquiry ("Free ka ba Saturday 3pm?"). It replaces the prototype's plain date/time pickers and its 8-month MonthCalendar.
+
+**Two places it appears**
+1. **Availability view** (its own tab): a full-size calendar for checking availability and handling inquiries.
+2. **Appointment drawer:** a compact version that is the only way to choose the date and time.
+
+**Inputs that drive it:** the selected package + add-ons, which set the session length. Availability is **duration-aware**: a day can be open for a 10-minute Student Promo but full for a 30-minute Family session.
+
+**Design goal (v1.2, client): simple and obvious.** Two steps, read left to right: **1 Pick a day → 2 Pick a time.** No toggles, no per-set lanes, no legend to learn: every state is written in words as well as shown.
+
+**Step 1: Month calendar (custom `AvailabilityMonthControl`)**
+- Large day cells. Each cell says in plain words how many start times are left for the selected length, styled in the monochrome theme:
+
+| State | Rule | Look (monochrome) |
+|---|---|---|
+| Open | ≥ 50% of the day's start times still fit | white cell, black date, "12 times left" |
+| Filling up | some fit but < 50% | light grey cell, "3 times left" |
+| Fully booked | no start time fits | grey cell, struck date, "Full" |
+| Closed | closed weekday or closed date | hatched cell, "Closed" (reason on hover) |
+| Past | before today | faded, not clickable |
+
+- Today has a black ring; the selected day is a solid black cell with white text. ◀ ▶ change month, plus a **Today** button and **Next available day**.
+
+**Step 2: Time list (custom `SlotChipBoard`)**
+- Shows **only the times that can be booked** for the chosen day and length, as large buttons every 15 minutes (plus the first time right after each booking), grouped **Morning / Afternoon / Evening**. Taken or too-short times are simply not offered, so staff can't pick a wrong one.
+- One line above the list answers the question directly: *"Sat, Dec 12 · Family / Barkada (30 min) · 7 times free"*.
+- Picking a time shows the session it would make, *"2:15 – 2:45 PM"*, and enables **Book this time**.
+- An empty day says why ("Closed: Rizal Day" / "Fully booked for 30 min. Next free: Tue, Dec 15") with a button to jump there.
+
+**Actions**
+- **Book this time:** opens the Appointment drawer with the date, time and package pre-filled.
+- **Copy free times:** copies a ready-to-paste message (e.g. *"Available on Sat, Dec 12 for Family/Barkada (30 min): 9:00, 9:35, 1:15, 3:40 PM"*) for Messenger or SMS. This stays within scope because there's no gateway.
+- **Next available day:** finds the first date with at least one fitting time.
+
+**How it's computed** (`AvailabilityService` in `LenSync.Core`, unit-tested)
+- **One query per month:** `SELECT appointment_id, ref_code, client name, start_at, end_at FROM appointments … WHERE status IN ('PENDING','CONFIRMED','CHECKED_IN') AND start_at < @monthEnd AND end_at > @monthStart`, plus business hours and closed dates. Everything else is calculated in memory, so it responds instantly.
+- It uses the **same overlap rule and buffer as the conflict engine** (§6.4), so a time shown as free is always bookable. The final check still runs inside the save transaction to catch a booking made from another PC at the same moment.
+- The calendar refreshes automatically after any appointment is saved, cancelled or rescheduled, and when you press F5.
+
+**Acceptance tests**
+- Booking 9:00–9:30 with a 5-min buffer means a 30-min session can't start before 9:35.
+- A closed date shows as Closed and offers no times.
+- A day where only 15-min gaps remain (after buffers) shows **Fully booked** for Family (30 min) and **Filling up** for Birthday Treat (15 min).
+- Every offered time, once saved, passes the conflict engine (property-style test across random schedules).
+
+### 6.6 Reports (RDLC, all exportable to PDF, Excel and Word)
+1. **Daily Schedule Sheet**: the day's appointments by time. Printed each morning.
+2. **Appointment Summary**: by date range and status, with totals.
+3. **Service Demand**: bookings per package/add-on and the busiest days and hours.
+4. **Cancellations**: with reasons and rate.
+5. **Client Directory & History**: one client or all.
+6. **Activity Log** (Owner): audit trail by user and date.
+7. *(Only if Q1 = yes)* **Quoted Value Summary**: clearly labelled "quoted, not collected".
+
+### 6.7 Settings and administration
+- Studio profile (name, address, contact, logo, reference prefix), business hours per weekday, closed dates/holidays, slot step (default 5 min), buffer between sessions (default 5 min), idle-lock minutes.
+- Photographers (name, active). *(Studio sets removed in v1.2: one studio space.)*
+- **Backup/restore:** calls XAMPP's `mysqldump.exe` / `mysql.exe` (path auto-detected at `C:\xampp\mysql\bin`, editable). Timestamped `.sql` files. Reminds the owner if there's been no backup in 7 days.
+- **Database connection:** `lensync.config` (host, port, db, user). Password stored encrypted with Windows DPAPI. Includes a "Test connection" button.
+
+---
+
+## 7. Quality plan (mapped to ISO/IEC 25010:2023)
+
+| Characteristic | What we build or do |
+|---|---|
+| Functional suitability | Conflict engine unit tests (overlap, buffer, hours, closed day, LAN race). A requirement-by-requirement test checklist. |
+| Performance efficiency | Indexed queries. Lists load < 1 s with 5,000 appointments (seeded load test). |
+| Compatibility | Runs on MariaDB 10.4 (XAMPP) and MySQL 8. Exports to PDF, Excel and Word. Multiple PCs on a LAN. |
+| Interaction capability | Visual availability calendar (no typing of dates and times), consistent layout, inline validation messages, keyboard shortcuts, empty-state hints, WCAG-AA contrast, and status shown by text/pattern as well as color (color-blind safe). |
+| Reliability | Transactions on all multi-table writes, friendly error screens plus a log file, auto-reconnect, backup/restore. |
+| Security | bcrypt, role checks in the service layer (not just hidden buttons), lockout, parameterized SQL only, audit log. |
+| Maintainability | Layered solution (§11), consistent naming, XML doc comments, tests. |
+| Flexibility | All studio specifics live in settings. Config-file DB host. Installer for Windows 10/11 64-bit. |
+| Safety | Confirm before destructive actions, archive instead of delete, backup reminders, no data loss on cancel/reschedule. |
+
+---
+
+## 8. Uniqueness strategy (keeping this separate from your other commission)
+
+### 8.1 Rules
+1. **Fresh codebase.** No forms, classes, SQL or images are copied from any other project, including the other commission and this prototype.
+2. **Separate everything:** its own folder, its own Git repo, and a repo-level Git author identity. The other project's folder never gets opened in this Claude Code session.
+3. **All diagrams get redrawn** in our own style (§1.4).
+
+### 8.2 LenSync's fingerprint
+Fill in the right-hand column from your other project and make sure no row matches.
+
+| Aspect | LenSync choice | Other commission (fill in) |
+|---|---|---|
+| Visual theme | **Monochrome (v1.2)**, shared with the same studio's LenSync billing app: Ink `#111111`, Charcoal `#2B2B2B`, Slate `#6B6B6B`, Silver `#A3A3A3`, Mist `#E5E5E5`, Snow `#F5F5F5`, White. No color accents; meaning is carried by text, icons, weight, outline and pattern. Viewfinder corner brackets mark the active item. *(Was "Darkroom" in v1.1.)* | |
+| Headings / body font | **Segoe UI Semibold** / Segoe UI, same as the billing app *(was Bahnschrift in v1.1)* | |
+| Navigation | Top strip with text tabs + right-side inspector panel | |
+| CRUD pattern | List + slide-in drawer form (no "form above grid") | |
+| Icons | Segoe MDL2 Assets glyphs | |
+| Signature screens | Duration-aware availability calendar (pick a day → pick a time) + day timeline | |
+| Terminology | Appointments · Services · Clients | |
+| Status set | Pending/Confirmed/Checked-in/Completed/Cancelled/Rescheduled | |
+| Projects | `LenSync.App`, `LenSync.Core`, `LenSync.Tests` | |
+| Form naming | `ShellForm`, `LoginForm`; views are `*View` UserControls; drawers are `*Drawer` | |
+| Control naming | `txtFullName`, `cboPackage`, `dgvAppointments`, `btnSaveAppt` (camel prefixes) | |
+| Data access | Repository classes + MySqlConnector, raw parameterized SQL | |
+| DB / tables | `lensync_sms_db`; snake_case plural (`appointments`, `appointment_addons`) | |
+| Primary keys | `<entity>_id INT UNSIGNED AUTO_INCREMENT` | |
+| Reference code | `LS-YYMM-####` | |
+| Reports | RDLC | |
+| Password hashing | BCrypt.Net-Next | |
+
+### 8.3 Metadata hygiene (before every hand-off)
+- `AssemblyInfo.vb`: Company/Product/Copyright set to **the client's names only**.
+- Release builds with `DebugType=none` (or `embedded`) so no `C:\Users\<you>\…` PDB paths end up inside the `.exe`.
+- In the Word/PDF docs you hand over, clear Author/Last-modified-by (*File → Info → Inspect Document*), and don't paste images with alt-text containing local paths.
+- Use a Git `user.name`/`user.email` for this repo that matches what you've agreed with the client (`git config --local`).
+- Screenshots should show sample data from this studio only.
+
+---
+
+## 9. Phase 1: Design Pack for client approval (before coding)
+
+**Deliverables** (one review package):
+1. **Style guide:** colors, type, spacing, buttons, inputs, tables, status pills, drawer.
+2. **High-fidelity mockups** of every screen in §5, as a clickable HTML prototype that matches what WinForms can render. The **Availability Calendar** (§6.5A) gets the most detail: all 5 day states, the slot chips, the per-set timeline toggle, and the drawer's compact version. It's the adviser's recommendation, so the client should see it working.
+3. **System architecture diagram:** layers, LAN topology, XAMPP.
+4. **ERD + data dictionary** (§12).
+5. **Use-case diagram** (Owner and Staff actors, full appointment lifecycle).
+6. **Flowcharts:** login/setup, booking with conflict check, status lifecycle.
+7. **Context diagram / DFD level 0–1** (common in AIS theses).
+8. A one-page **list of changes from the prototype**, drawn from §1.1, so the client sees why things changed.
+
+**Exit criteria:** the client signs off on the screens and answers Q1–Q7. After that, layout changes become change requests.
+
+---
+
+## 10. Build sprints (Agile, as the thesis describes)
+
+| Sprint | Scope | Demo at end |
+|---|---|---|
+| **S1 Foundation** | Solution and projects, NuGet packages, `schema.sql` + `seed.sql`, config + connection test, theme kit (buttons, inputs, grid style, pills, drawer, toast), setup wizard, login, shell navigation | Fresh install → setup → login → empty shell |
+| **S2 Master data** | Clients (with duplicate guard, archive, profile inspector), Services (packages + add-ons), Photographers, Business hours and closed dates | Full client and service management |
+| **S3 Scheduling core** | Conflict engine + `AvailabilityService` + unit tests, **AvailabilityMonthControl + time list** (embedded in the appointment drawer), status workflow + log, reschedule linking, reference codes | Pick a date and time visually and book it; overlaps are blocked; cancel and reschedule |
+| **S4 Front desk** | **Availability view** (full size, copy free times, next available day), Today board (timeline, KPIs, confirmation list + copy message), bookings calendar month/week, appointment slip | A realistic day run-through, including answering a client inquiry |
+| **S5 Reports & admin** | 6 RDLC reports + export, audit log, staff management, backup/restore, idle lock | Owner workflow end to end |
+| **S6 Hardening** | ISO 25010:2023 test checklist, 5k-row load test, LAN two-PC test, installer, user manual, admin guide | Release candidate |
+
+Fix the length of each sprint once Q7 (the defense date) is answered.
+
+---
+
+## 11. Architecture
+
+```
+LenSync.sln (.NET Framework 4.8, VB.NET, VS 2022)
+├─ LenSync.App      WinForms UI
+│   ├─ Shell/       ShellForm, LoginForm, SetupWizardForm, ConnectionForm,
+│   │               ChangePasswordForm, BrandPanel (pre-login left panel)
+│   ├─ Views/       TodayView, AvailabilityView, CalendarView, AppointmentsView,
+│   │               ClientsView, ServicesView, ReportsView, SettingsView
+│   ├─ Drawers/     AppointmentDrawer, ClientDrawer, PackageDrawer, ...
+│   ├─ Kit/         owner-drawn controls (LsButton, LsInput, LsPill, LsCard,
+│   │               LsDrawer, LsToast, LsDialog, LsNavStrip, LsSteps, LsHoursRow,
+│   │               TimelineControl, MonthGridControl, AvailabilityMonthControl,
+│   │               SlotChipBoard), Theme.vb, Glyphs.vb
+│   └─ Reports/     *.rdlc + ReportHost
+├─ LenSync.Core     no UI references
+│   ├─ Models/      Client, Package, Addon, StudioSet, Appointment, ...
+│   ├─ Data/        Db.vb (MySqlConnector), *Repository.vb, schema.sql, seed.sql
+│   ├─ Services/    AuthService, SchedulingService (conflict check),
+│   │               AvailabilityService (day states + free slots, same rules),
+│   │               AppointmentService, ReportService, BackupService, AuditService
+│   └─ Common/      Result(Of T), Validators (PH mobile, email), Clock (testable time)
+└─ LenSync.Tests    MSTest: SchedulingService, validators, status transitions
+```
+
+**Rules:** UI → Services → Repositories → DB (no SQL in forms). All SQL is parameterized. Every multi-table write runs in a transaction. Dates are stored as local studio time (`DATETIME`); the `Clock` abstraction keeps tests deterministic.
+
+**NuGet packages:** `MySqlConnector`, `BCrypt.Net-Next`, `Microsoft.ReportingServices.ReportViewerControl.Winforms`, `MSTest.TestFramework`/`MSTest.TestAdapter`.
+
+**Deployment:** XAMPP on the "server" PC (MariaDB service only; Apache isn't needed). Run `schema.sql`. Install LenSync on each PC and point `lensync.config` to the server's IP. Create a MariaDB user `lensync_app` with privileges on `lensync_sms_db` only (not `root`).
+
+---
+
+## 12. Database design (`lensync_sms_db`, InnoDB, utf8mb4)
+
+```
+studio_profile        (profile_id PK=1, studio_name, address, contact_no, email, logo MEDIUMBLOB,
+                       ref_prefix 'LS', slot_step_min 5, buffer_min 5, idle_lock_min 15,
+                       last_backup_at NULL, updated_at)
+business_hours        (weekday 1-7 PK [ISO: 1 = Monday], opens_at TIME, closes_at TIME, is_closed)
+closed_dates          (closed_date PK, reason)
+users                 (user_id PK, full_name, username UQ, password_hash, role ENUM('OWNER','STAFF'),
+                       is_active, must_change_pw, failed_attempts, locked_until, last_login_at,
+                       created_at, updated_at)
+clients               (client_id PK, full_name, mobile_no IDX, email, social_handle, notes,
+                       is_archived, created_by FK users, created_at, updated_at)
+packages              (package_id PK, name UQ, category, base_price DECIMAL(10,2), duration_min,
+                       pax_included, pax_max NULL, backdrops_included, prints_included, description, is_active)
+addons                (addon_id PK, name UQ, unit_label, price DECIMAL(10,2), extra_min, is_active)
+photographers         (photographer_id PK, full_name, is_active)
+appointments          (appointment_id PK, ref_code UQ, client_id FK, package_id FK,
+                       photographer_id FK NULL, pax_count, start_at DATETIME, end_at DATETIME,
+                       status ENUM('PENDING','CONFIRMED','CHECKED_IN','COMPLETED',
+                                   'CANCELLED','RESCHEDULED'),
+                       quoted_total DECIMAL(10,2), notes, cancel_reason,
+                       rescheduled_from_id FK appointments NULL,
+                       created_by FK, created_at, updated_at)
+                       IDX (start_at), IDX (status, start_at), IDX (client_id), IDX (photographer_id, start_at)
+appointment_addons    (appointment_id FK, addon_id FK, qty, unit_price, extra_min — PK(appointment_id, addon_id))
+appointment_status_log(log_id PK, appointment_id FK, from_status NULL, to_status, remark, changed_by FK, changed_at)
+audit_log             (audit_id PK, user_id FK NULL, action, entity, entity_id, details TEXT, created_at)
+ref_counters          (yymm CHAR(4) PK, last_no INT UNSIGNED)   -- locked FOR UPDATE when a code is issued
+```
+
+`utf8mb4_unicode_ci` on the database and every table (exists on both MariaDB 10.4 and MySQL 8). Every connection sets a strict session `sql_mode` so XAMPP behaves like MySQL 8. The exact DDL is `LenSync.Core/Data/schema.sql`.
+
+Prices and minutes are **snapshotted** into `appointments` and `appointment_addons`, so later price changes don't rewrite history.
+
+---
+
+## 13. Risks
+
+| Risk | Mitigation |
+|---|---|
+| The client insists on web/client self-booking | Out of the VB.NET scope. Raise it at Q2, before design. |
+| Two PCs book the same slot at once | Row lock + recheck inside the transaction (§6.4), tested in S6. |
+| RDLC designer missing in VS 2022 | Install the "Microsoft RDLC Report Designer" extension in S1 and verify on day 1. |
+| XAMPP MariaDB stops (port 3306 conflict) | A connection test screen with a clear message, plus an admin-guide section. |
+| Scope creep into billing | Q1 answered in writing. Anything else goes to a change request. |
+
+---
+
+## 14. Decision log
+
+| Date | Decision | Source |
+|---|---|---|
+| 2026-11-30 | Add a visual date and time availability calendar (Availability view + drawer picker). Free-typed date/time inputs removed. | Thesis adviser's recommendation |
+| 2026-12-01 | The Phase 1 Design Pack lives in `/design` inside this repo (answers VERIFY Q19). Its open assumptions are listed in `design/README.md` and stay proposals until the client signs off. | Developer |
+| 2026-12-01 | Per-set timeline changed from horizontal lanes to vertical set columns. A 10-hour day in a ~500 px lane left every session as an unlabelled sliver. Columns give each booking a readable label and mark free windows as "fits" vs "too short" using the same `fits()` rule as the chips. | Design review of the prototype |
+| 2026-12-01 | Week view: 1.6 px/min (was 0.95), a Set A / Set B sub-header under each date instead of a footer note, closed days collapsed to a narrow strip, a "now" line, click-to-book on empty space and click a day name to list it. Narrow day columns show the client name only (time comes from the grid). | Design review of the prototype |
+| 2026-12-01 | **No studio sets.** The studio has one shooting space: no Set A / Set B in the UI, no `studio_sets` table, no `set_id` on appointments. The conflict check covers all active appointments and the booking transaction locks the single `studio_profile` row. Supersedes the per-set timeline entry above. | Client revision (v1.2) |
+| 2026-12-01 | **Simpler availability picker:** two steps, pick a day → pick a time. The time list offers only bookable times; per-set timeline toggle and "Any set" removed; every day state is written in words. | Client revision (v1.2) |
+| 2026-12-01 | **"No-show" status removed.** A client who doesn't arrive is Cancelled with a reason. The KPI becomes cancellation rate; report 4 becomes Cancellations. | Client revision (v1.2) |
+| 2026-12-01 | **Monochrome theme** matching the studio's LenSync billing app (same company): its black/white/grey tokens, Segoe UI only, viewfinder corner brackets, filled vs outlined black pills. Replaces "Darkroom" and Bahnschrift. Only that app's theme was looked at; no code or assets were copied. CLAUDE.md's "never read outside this folder" rule now allows that one reference. | Client revision (v1.2) |
+| 2026-12-01 | **Full window:** every main window (connection, setup, login, shell) opens maximized, with content centered so it reads well from 1280×720 up. | Client revision (v1.2) |
+| 2026-12-01 | Sprint 1 technical choices (answers VERIFY Q5, Q6, Q17 and S1–S13 by default): classic `.vbproj` for App/Core with `PackageReference`; SDK-style MSTest project; MySqlConnector 2.4.0, BCrypt.Net-Next 4.2.0, MSTest 3.x; ReportViewer added in S4 when the first report is built. ISO weekdays (1 = Mon). `lensync.config` in `%ProgramData%\LenSync`, password DPAPI **LocalMachine** + entropy. The connection screen can create the tables from the embedded `schema.sql` + `seed.sql` when the database is empty; running the scripts by hand still works. Password rule: at least 8 characters with a letter and a digit. | Developer (Sprint 1) |
+| 2026-12-01 | **Database renamed to `lensync_sms_db`** (was `lensync_db`). The studio's LenSync billing app already uses `lensync_db` on the same XAMPP, with its own `users`, `packages` and `addons` tables. The connection screen now refuses to create tables in a database that holds another app's tables. | Developer, found while running on the dev PC |
+| 2026-12-01 | The HTML prototype in `/design` still shows the v1.1 look (Darkroom colors, Set A/B, No-show). The WinForms build follows v1.2; the prototype gets refreshed only if the client needs to re-approve screens. | Developer |
+
+---
+
+## 15. Next actions
+
+1. Send the §2 questions to the client (with the §1.2 manuscript notes).
+2. Create the folder `lensync-studio-sms/`, put `PLAN.md` + `CLAUDE.md` inside, then run `git init`.
+3. Build the **Phase 1 Design Pack** (§9) and send it for approval.

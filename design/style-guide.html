@@ -1,0 +1,437 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LenSync Style Guide</title>
+<meta name="author" content="LenSync project">
+<meta name="description" content="LenSync Design Pack v1: the Darkroom visual system (colors, type, spacing, controls, status pills, availability states, drawer) and how each piece maps to the owner-drawn WinForms kit.">
+<style>
+:root{
+  --ink:#1E1A17; --ink-2:#2B2521; --ink-3:#3A332D; --ink-line:#4A423B;
+  --paper:#F7F2EA; --paper-2:#EFE7DA; --paper-3:#E6DCCB; --card:#FFFDF9;
+  --line:#DDD3C4; --line-2:#C9BCA9;
+  --text:#1E1A17; --text-2:#5A5048; --muted:#6B5F53; --on-ink:#F7F2EA; --on-ink-2:#BDB1A2;
+  --safelight:#C2492F; --safelight-d:#A33C25; --safelight-t:#F6DDD5;
+  --green:#3E7C59; --green-d:#2F6145; --green-t:#DCEBE1;
+  --amber:#D49A2A; --amber-d:#80590E; --amber-t:#F7E8C8;
+  --blue:#365F7A; --blue-t:#DCE7EE; --violet:#76598A; --violet-t:#E8E0EE; --grey:#7D756C; --grey-t:#E7E2DA;
+  --f-ui:"Segoe UI", system-ui, sans-serif; --f-head:Bahnschrift, "Segoe UI", sans-serif; --f-ic:"Segoe MDL2 Assets", "Segoe Fluent Icons";
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--text);font:13px/1.5 var(--f-ui);min-width:1100px}
+h1,h2,h3,h4{font-family:var(--f-head);font-weight:600;margin:0}
+.ic{font-family:var(--f-ic);font-style:normal;line-height:1;display:inline-block;vertical-align:-2px}
+header{background:var(--ink);color:var(--on-ink);padding:36px 56px 30px;position:relative;overflow:hidden}
+header h1{font-size:40px;letter-spacing:.4px} header h1 i{font-style:normal;color:var(--safelight)}
+header p{color:var(--on-ink-2);max-width:720px;font-size:14px;margin:8px 0 0}
+header .meta{margin-top:18px;font-size:12px;color:#8F8273}
+nav.toc{position:sticky;top:0;z-index:5;background:var(--ink-2);display:flex;gap:4px;padding:0 48px;border-bottom:1px solid #000;overflow-x:auto}
+nav.toc a{color:var(--on-ink-2);text-decoration:none;padding:10px 10px;font-family:var(--f-head);font-size:13px;white-space:nowrap}
+nav.toc a:hover{color:#fff}
+main{padding:10px 56px 80px;max-width:1280px}
+section{padding:34px 0 10px;border-bottom:1px solid var(--line)}
+section>h2{font-size:24px;margin-bottom:4px}
+section>p.lead{color:var(--text-2);margin:0 0 18px;max-width:780px}
+.grid{display:grid;gap:14px}
+.c4{grid-template-columns:repeat(4,1fr)} .c3{grid-template-columns:repeat(3,1fr)} .c2{grid-template-columns:1fr 1fr} .c5{grid-template-columns:repeat(5,1fr)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:6px}
+.sw{border-radius:6px;overflow:hidden;border:1px solid var(--line);background:var(--card)}
+.sw .chip{height:78px;display:flex;align-items:flex-end;padding:8px 10px;font-family:var(--f-head);font-weight:600;font-size:12px}
+.sw .info{padding:8px 10px;font-size:12px}
+.sw .info b{display:block;font-size:13px}
+.sw .info code{color:var(--text-2)}
+code,.mono{font-family:Consolas,"Cascadia Mono",monospace;font-size:12px}
+.note{font-size:12px;color:var(--muted)}
+.label{font-size:11px;letter-spacing:.7px;text-transform:uppercase;color:var(--muted);font-weight:600;margin:18px 0 8px}
+table.spec{width:100%;border-collapse:collapse;background:var(--card);border:1px solid var(--line);border-radius:6px;overflow:hidden}
+table.spec th{background:var(--paper-2);text-align:left;font-size:11px;letter-spacing:.6px;text-transform:uppercase;color:var(--text-2);padding:9px 12px;border-bottom:1px solid var(--line-2)}
+table.spec td{padding:9px 12px;border-bottom:1px solid var(--line);vertical-align:middle}
+table.spec tr:last-child td{border-bottom:none}
+.row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+/* controls (identical to the prototype) */
+.btn{height:32px;display:inline-flex;align-items:center;justify-content:center;gap:7px;padding:0 14px;border-radius:4px;border:1px solid var(--line-2);background:var(--card);color:var(--text);font:600 13px var(--f-ui);white-space:nowrap}
+.btn .ic{font-size:13px}
+.btn-primary{background:var(--safelight);border-color:var(--safelight);color:#fff}
+.btn-dark{background:var(--ink);border-color:var(--ink);color:var(--on-ink)}
+.btn-ghost{background:transparent;border-color:transparent}
+.btn-danger{border-color:var(--safelight);color:var(--safelight-d)}
+.btn-sm{height:26px;padding:0 10px;font-size:12px}
+.is-hover.btn{background:var(--paper-2);border-color:var(--ink-line)} .is-hover.btn-primary{background:var(--safelight-d);border-color:var(--safelight-d)} .is-hover.btn-dark{background:var(--ink-3)}
+.is-focus{outline:2px solid var(--safelight);outline-offset:1px}
+.is-disabled{opacity:.45}
+.field{display:flex;flex-direction:column;gap:5px}
+.field>label{font-size:12px;font-weight:600;color:var(--text-2)}
+.req::after{content:" *";color:var(--safelight)}
+.inp{height:32px;border:1px solid var(--line-2);border-radius:4px;background:var(--card);padding:0 10px;font:13px var(--f-ui);color:var(--text);width:100%}
+.inp.focus{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
+.inp.bad{border-color:var(--safelight);box-shadow:inset 0 0 0 1px var(--safelight)}
+.inp:disabled{background:var(--paper-2);color:var(--text-2)}
+.hint{font-size:12px;color:var(--muted)} .err{font-size:12px;color:var(--safelight-d)}
+.iw{position:relative} .iw .inp{padding-left:32px} .iw .ic{position:absolute;left:10px;top:9px;color:var(--muted)}
+.stepper{display:inline-flex;align-items:center;border:1px solid var(--line-2);border-radius:4px;background:var(--card);height:28px}
+.stepper b{width:26px;text-align:center;font-family:var(--f-ic);font-weight:normal;font-size:10px}
+.stepper span{min-width:24px;text-align:center;font-weight:600}
+.toggle{display:inline-block;position:relative;width:34px;height:18px;border-radius:9px;background:var(--line-2)}
+.toggle::after{content:"";position:absolute;left:2px;top:2px;width:14px;height:14px;border-radius:50%;background:#fff}
+.toggle.on{background:var(--green)} .toggle.on::after{left:18px}
+.seg{display:inline-flex;border:1px solid var(--line-2);border-radius:4px;background:var(--card);padding:2px;gap:2px}
+.seg span{height:26px;padding:0 11px;border-radius:3px;font-weight:600;color:var(--text-2);display:inline-flex;align-items:center}
+.seg span.on{background:var(--ink);color:var(--on-ink)}
+.check{display:inline-flex;align-items:center;gap:8px} .check i{width:16px;height:16px;border:1px solid var(--line-2);border-radius:3px;background:var(--card);display:grid;place-items:center;font-family:var(--f-ic);font-style:normal;font-size:11px}
+.check i.on{background:var(--ink);border-color:var(--ink);color:#fff}
+.pill{display:inline-flex;align-items:center;gap:5px;height:22px;padding:0 9px 0 7px;border-radius:11px;font-size:12px;font-weight:600;white-space:nowrap;border:1px solid transparent}
+.pill .ic{font-size:11px;vertical-align:0}
+.st-PENDING{background:var(--amber-t);color:var(--amber-d);border-color:#E9CF98;border-style:dashed}
+.st-CONFIRMED{background:var(--green-t);color:var(--green-d);border-color:#B9D6C4}
+.st-CHECKED_IN{background:var(--blue-t);color:var(--blue);border-color:#B8CDDA}
+.st-COMPLETED{background:var(--grey-t);color:#4A423B;border-color:#D3CBBF}
+.st-CANCELLED{background:#fff;color:var(--grey);border-color:var(--line-2);text-decoration:line-through}
+.st-NO_SHOW{background:var(--safelight-t);color:var(--safelight-d);border-color:#EBB8A9}
+.st-RESCHEDULED{background:var(--violet-t);color:var(--violet);border-color:#D4C5DF}
+.blk{border-radius:4px;padding:4px 8px;font-size:12px;line-height:1.3;border:1px solid;border-left-width:4px;height:44px}
+.blk b{display:block;font-weight:600}
+.b-PENDING{background:var(--amber-t);border-color:#E5C98C;border-left-color:var(--amber);border-style:dashed;border-left-style:solid;color:#4D3A12}
+.b-CONFIRMED{background:var(--green-t);border-color:#B9D6C4;border-left-color:var(--green);color:#1F3D2C}
+.b-CHECKED_IN{background:var(--blue-t);border-color:#B8CDDA;border-left-color:var(--blue);color:#223D4E}
+.b-COMPLETED{background:#ECE7DF;border-color:#D8D0C4;border-left-color:#8F8478;color:#5A5048}
+.b-NO_SHOW{background:repeating-linear-gradient(135deg,#F6DDD5 0 6px,#F1D0C5 6px 9px);border-color:#EBB8A9;border-left-color:var(--safelight);color:#6E2818}
+.dc{position:relative;height:62px;border-radius:4px;border:1px solid var(--line);padding:5px 7px 12px;display:flex;flex-direction:column;justify-content:space-between}
+.dc .dn{font-family:var(--f-head);font-weight:600;font-size:15px;line-height:1}
+.dc .dl{font-size:11px;font-weight:600}
+.dc .dm{position:absolute;left:7px;right:7px;bottom:5px;height:3px;border-radius:2px;background:rgba(30,26,23,.08)} .dc .dm i{display:block;height:100%;background:currentColor;opacity:.75}
+.dc .today{position:absolute;top:6px;right:7px;width:7px;height:7px;border-radius:50%;background:var(--safelight)}
+.d-open{background:var(--green-t);border-color:#B9D6C4;color:var(--green-d)}
+.d-fill{background:var(--amber-t);border-color:#E9CF98;color:var(--amber-d)}
+.d-full{background:var(--safelight-t);border-color:#EBB8A9;color:var(--safelight-d)} .d-full .dn{text-decoration:line-through;text-decoration-thickness:2px}
+.d-closed{background:repeating-linear-gradient(135deg,#ECE6DD 0 6px,#DFD7CB 6px 8px);border-color:#D3CBBF;color:#6E6458}
+.d-past{background:var(--paper);color:#B3A797;border-color:#E8E1D6}
+.sel{box-shadow:0 0 0 2px var(--ink) inset}
+.chipx{position:relative;height:34px;min-width:78px;padding:0 10px;border-radius:4px;border:1px solid;display:inline-flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.1;font-weight:600;font-size:12.5px}
+.chipx small{font-size:10px;opacity:.8}
+.c-free{background:#F2F8F4;border-color:#8DB89D;color:var(--green-d)}
+.c-hover{background:var(--green);border-color:var(--green);color:#fff}
+.c-sel{background:var(--ink);border-color:var(--ink);color:#fff}
+.c-booked{background:repeating-linear-gradient(135deg,#F6DDD5 0 5px,#F2D2C7 5px 8px);border-color:#E7B3A3;color:var(--safelight-d)} .c-booked span{text-decoration:line-through}
+.c-short{border-color:#DDBB72;border-style:dashed;color:var(--amber-d)}
+.c-past{border-color:var(--line);color:#B3A797}
+.c-snap::after{content:"";position:absolute;top:3px;right:3px;width:5px;height:5px;border-radius:50%;background:currentColor;opacity:.6}
+.banner{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border-radius:4px;border:1px solid;font-size:12.5px}
+.banner.info{background:#EEF3F6;border-color:#C8D7E1;color:#2D4E63}
+.banner.warn{background:var(--amber-t);border-color:#E9CF98;color:var(--amber-d)}
+.banner.bad{background:var(--safelight-t);border-color:#EBB8A9;color:var(--safelight-d)}
+.banner.ok{background:var(--green-t);border-color:#B9D6C4;color:var(--green-d)}
+.tbl{width:100%;border-collapse:separate;border-spacing:0;background:var(--card)}
+.tbl th{background:var(--paper-2);text-align:left;font-size:11px;letter-spacing:.6px;text-transform:uppercase;color:var(--text-2);font-weight:600;padding:9px 12px;border-bottom:1px solid var(--line-2)}
+.tbl td{padding:0 12px;height:38px;border-bottom:1px solid var(--line)}
+.tbl tr.hov td{background:#FBF7F0} .tbl tr.s td{background:#FBEDE7} .tbl tr.s td:first-child{box-shadow:inset 3px 0 0 var(--safelight)} .tbl tr.dim td{color:var(--muted)}
+.r{text-align:right}
+.shell{border:1px solid var(--ink);border-radius:6px;overflow:hidden;font-size:11.5px}
+.shell>div{display:flex;align-items:center;justify-content:center;color:var(--text-2)}
+.dim-l{font-family:Consolas,monospace;font-size:11px;color:var(--safelight-d)}
+.scale-row{display:flex;align-items:baseline;gap:20px;padding:10px 0;border-bottom:1px dashed var(--line)}
+.scale-row .meta{width:220px;flex:none;font-size:12px;color:var(--muted)}
+.space-row{display:flex;align-items:center;gap:14px;padding:5px 0}
+.space-row i{display:block;height:14px;background:var(--safelight);border-radius:2px}
+.glyphs{display:grid;grid-template-columns:repeat(6,1fr);gap:8px}
+.glyph{background:var(--card);border:1px solid var(--line);border-radius:6px;padding:10px;display:flex;align-items:center;gap:10px}
+.glyph .ic{font-size:20px;width:24px;text-align:center}
+.glyph small{display:block;color:var(--muted);font-family:Consolas,monospace;font-size:11px}
+.do{border-top:3px solid var(--green)} .dont{border-top:3px solid var(--safelight)}
+.do,.dont{padding:12px 14px}
+.do b,.dont b{font-family:var(--f-head);display:block;margin-bottom:4px}
+ul.tight{margin:0;padding-left:18px} ul.tight li{margin:3px 0}
+</style>
+</head>
+<body>
+<header>
+  <svg width="54" height="54" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="28" fill="none" stroke="#F7F2EA" stroke-width="3"/><g stroke="#F7F2EA" stroke-width="2.4" stroke-linecap="round"><line x1="42" y1="32" x2="43.3" y2="56.6"/><line x1="37" y1="40.7" x2="15.4" y2="52.3"/><line x1="27" y1="40.7" x2="4.6" y2="28.4"/><line x1="22" y1="32" x2="20.7" y2="7.4"/><line x1="27" y1="23.3" x2="48.6" y2="11.7"/><line x1="37" y1="23.3" x2="59.4" y2="35.6"/></g><polygon points="42,32 37,40.7 27,40.7 22,32 27,23.3 37,23.3" fill="#C2492F"/></svg>
+  <h1 style="margin-top:14px">Len<i>Sync</i> Style Guide</h1>
+  <p>The "Darkroom" visual system: warm charcoal and paper with a safelight-red accent. Every part on this page can be drawn by LenSync's own owner-drawn WinForms controls with GDI+. No third-party UI kit, no images, and only fonts that ship with Windows 10/11.</p>
+  <div class="meta">Design Pack v1 · Phase 1 · December 2026 · LenSync project · companion to the clickable prototype (index.html)</div>
+</header>
+<nav class="toc">
+  <a href="#colors">Colors</a><a href="#type">Type</a><a href="#spacing">Spacing</a><a href="#layout">Layout grid</a><a href="#buttons">Buttons</a><a href="#inputs">Inputs</a><a href="#tables">Tables</a><a href="#status">Status</a><a href="#availability">Availability</a><a href="#feedback">Feedback</a><a href="#drawer">Drawer</a><a href="#icons">Icons</a><a href="#winforms">WinForms kit</a><a href="#rules">Rules</a>
+</nav>
+<main>
+
+<section id="colors">
+  <h2>Colors</h2>
+  <p class="lead">Five brand colors from PLAN.md §8.2, plus tints and two support hues for statuses. Text on every background meets WCAG AA (4.5:1) unless marked "large/UI only". Colors live in <code>Theme.vb</code> as named constants; nothing in a form hard-codes a hex value.</p>
+  <div class="label">Brand</div>
+  <div class="grid c5">
+    <div class="sw"><div class="chip" style="background:#1E1A17;color:#F7F2EA">Charcoal</div><div class="info"><b>Ink / charcoal</b><code>#1E1A17</code><br>Top strip, primary text, dark buttons</div></div>
+    <div class="sw"><div class="chip" style="background:#F7F2EA;color:#1E1A17">Paper</div><div class="info"><b>Paper</b><code>#F7F2EA</code><br>App background, text on charcoal</div></div>
+    <div class="sw"><div class="chip" style="background:#C2492F;color:#fff">Safelight</div><div class="info"><b>Safelight accent</b><code>#C2492F</code><br>Primary action, active tab, now line. White text 4.9:1</div></div>
+    <div class="sw"><div class="chip" style="background:#3E7C59;color:#fff">Film green</div><div class="info"><b>Film green</b><code>#3E7C59</code><br>Open days, free chips, Confirmed. White text 5.0:1 (4.96)</div></div>
+    <div class="sw"><div class="chip" style="background:#D49A2A;color:#1E1A17">Amber</div><div class="info"><b>Amber</b><code>#D49A2A</code><br>Pending, Filling up. Dark text only</div></div>
+  </div>
+  <div class="label">Surfaces and lines</div>
+  <div class="grid c5">
+    <div class="sw"><div class="chip" style="background:#FFFDF9">Card</div><div class="info"><b>Card</b><code>#FFFDF9</code><br>Cards, inputs, tables, drawer</div></div>
+    <div class="sw"><div class="chip" style="background:#EFE7DA">Paper 2</div><div class="info"><b>Paper 2</b><code>#EFE7DA</code><br>Inspector panel, table header</div></div>
+    <div class="sw"><div class="chip" style="background:#E6DCCB">Paper 3</div><div class="info"><b>Paper 3</b><code>#E6DCCB</code><br>Status bar</div></div>
+    <div class="sw"><div class="chip" style="background:#DDD3C4">Line</div><div class="info"><b>Line</b><code>#DDD3C4</code><br>Dividers, card borders</div></div>
+    <div class="sw"><div class="chip" style="background:#C9BCA9">Line 2</div><div class="info"><b>Line 2</b><code>#C9BCA9</code><br>Input borders</div></div>
+  </div>
+  <div class="label">Text</div>
+  <div class="grid c5">
+    <div class="sw"><div class="chip" style="background:var(--paper);color:#1E1A17;font-size:20px">Aa</div><div class="info"><b>Text</b><code>#1E1A17</code> · 15.5:1 on paper</div></div>
+    <div class="sw"><div class="chip" style="background:var(--paper);color:#5A5048;font-size:20px">Aa</div><div class="info"><b>Text 2</b><code>#5A5048</code> · 7.0:1</div></div>
+    <div class="sw"><div class="chip" style="background:var(--paper);color:#6B5F53;font-size:20px">Aa</div><div class="info"><b>Muted</b><code>#6B5F53</code> · 5.6:1 on paper, 5.1:1 on paper 2</div></div>
+    <div class="sw"><div class="chip" style="background:var(--ink);color:#F7F2EA;font-size:20px">Aa</div><div class="info"><b>On ink</b><code>#F7F2EA</code> · 15.5:1</div></div>
+    <div class="sw"><div class="chip" style="background:var(--ink);color:#BDB1A2;font-size:20px">Aa</div><div class="info"><b>On ink 2</b><code>#BDB1A2</code> · 8.2:1, inactive tabs</div></div>
+  </div>
+  <div class="label">Status tints (fill · border · text)</div>
+  <table class="spec"><thead><tr><th>Meaning</th><th>Fill</th><th>Strong</th><th>Text on fill</th><th>Used for</th></tr></thead><tbody>
+    <tr><td><b>Free / confirmed</b></td><td><code>#DCEBE1</code></td><td><code>#3E7C59</code></td><td><code>#2F6145</code></td><td>Open day, free chip, Confirmed</td></tr>
+    <tr><td><b>Waiting</b></td><td><code>#F7E8C8</code></td><td><code>#D49A2A</code></td><td><code>#80590E</code></td><td>Filling up, Pending, "too short" chip</td></tr>
+    <tr><td><b>Blocked / problem</b></td><td><code>#F6DDD5</code></td><td><code>#C2492F</code></td><td><code>#A33C25</code></td><td>Fully booked, booked chip, No-show, errors</td></tr>
+    <tr><td><b>In progress</b></td><td><code>#DCE7EE</code></td><td><code>#365F7A</code></td><td><code>#365F7A</code></td><td>Checked-in, info banners</td></tr>
+    <tr><td><b>Moved</b></td><td><code>#E8E0EE</code></td><td><code>#76598A</code></td><td><code>#76598A</code></td><td>Rescheduled</td></tr>
+    <tr><td><b>Finished / neutral</b></td><td><code>#E7E2DA</code></td><td><code>#7D756C</code></td><td><code>#4A423B</code></td><td>Completed, Cancelled, Closed, Past</td></tr>
+  </tbody></table>
+</section>
+
+<section id="type">
+  <h2>Typography</h2>
+  <p class="lead"><b>Bahnschrift SemiBold</b> for headings, tabs, numbers on cards and reference codes. <b>Segoe UI</b> for everything else. Both ship with Windows 10/11, so nothing needs to be installed. Icons use <b>Segoe MDL2 Assets</b>. Sizes below are at 100% scaling; WinForms points = px × 0.75.</p>
+  <div class="card" style="padding:6px 18px">
+    <div class="scale-row"><span class="meta">Display · Bahnschrift 600 · 40 px / 30 pt<br>Login and lock screens</span><span style="font-family:var(--f-head);font-weight:600;font-size:40px">LenSync</span></div>
+    <div class="scale-row"><span class="meta">H1 view title · Bahnschrift 600 · 22 px / 16.5 pt</span><span style="font-family:var(--f-head);font-weight:600;font-size:22px">Availability</span></div>
+    <div class="scale-row"><span class="meta">Reference code · Bahnschrift 600 · 22 px, tabular</span><span style="font-family:var(--f-head);font-weight:600;font-size:22px">LS-2612-0042</span></div>
+    <div class="scale-row"><span class="meta">H2 drawer / inspector · Bahnschrift 600 · 17–19 px</span><span style="font-family:var(--f-head);font-weight:600;font-size:18px">Book a session</span></div>
+    <div class="scale-row"><span class="meta">Tabs · Bahnschrift 500 · 14 px</span><span style="font-family:var(--f-head);font-size:14px">Today &nbsp; Availability &nbsp; Calendar &nbsp; Appointments</span></div>
+    <div class="scale-row"><span class="meta">KPI number · Bahnschrift 600 · 26 px</span><span style="font-family:var(--f-head);font-weight:600;font-size:26px">13</span></div>
+    <div class="scale-row"><span class="meta">Body · Segoe UI 400 · 13 px / 9.75 pt</span><span style="font-size:13px">Rhea Agustin · Family / Barkada · 11:00–11:30 AM · Set A</span></div>
+    <div class="scale-row"><span class="meta">Label · Segoe UI 600 · 12 px</span><span style="font-size:12px;font-weight:600;color:var(--text-2)">Mobile number</span></div>
+    <div class="scale-row"><span class="meta">Section caps · Segoe UI 600 · 11 px, +0.7 tracking</span><span style="font-size:11px;font-weight:600;letter-spacing:.7px;text-transform:uppercase;color:var(--muted)">Needs confirmation</span></div>
+    <div class="scale-row" style="border-bottom:none"><span class="meta">Hint · Segoe UI 400 · 12 px, muted</span><span class="hint">Stored encrypted with Windows DPAPI.</span></div>
+  </div>
+  <p class="note">Formats: dates <b>MMM d, yyyy</b> (Dec 1, 2026), with weekday <b>ddd, MMM d</b> (Tue, Dec 1). Times <b>h:mm tt</b> (10:20 AM); ranges drop the first AM/PM when both match (9:00–9:30 AM). Money <b>₱1,250.00</b>. Mobile <b>09XXXXXXXXX</b>.</p>
+</section>
+
+<section id="spacing">
+  <h2>Spacing, radius, elevation</h2>
+  <p class="lead">A 4-px base. Most gaps are 8, 12 or 16. Corners are small (4 px controls, 6 px cards) so they stay crisp when drawn with a <code>GraphicsPath</code>.</p>
+  <div class="grid c2">
+    <div class="card" style="padding:14px 18px">
+      <div class="space-row"><span class="mono" style="width:70px">4 · xs</span><i style="width:4px"></i><span class="note">icon to text inside chips</span></div>
+      <div class="space-row"><span class="mono" style="width:70px">8 · sm</span><i style="width:8px"></i><span class="note">between buttons, list items</span></div>
+      <div class="space-row"><span class="mono" style="width:70px">12 · md</span><i style="width:12px"></i><span class="note">field to field, card grid gap</span></div>
+      <div class="space-row"><span class="mono" style="width:70px">16 · lg</span><i style="width:16px"></i><span class="note">card padding, drawer section gap</span></div>
+      <div class="space-row"><span class="mono" style="width:70px">20 · xl</span><i style="width:20px"></i><span class="note">view padding, drawer side padding</span></div>
+      <div class="space-row"><span class="mono" style="width:70px">32 · 2xl</span><i style="width:32px"></i><span class="note">login and wizard blocks</span></div>
+    </div>
+    <div class="card" style="padding:14px 18px">
+      <table class="spec" style="border:none"><tbody>
+        <tr><td>Radius · controls</td><td><b>4 px</b> buttons, inputs, chips, day cells</td></tr>
+        <tr><td>Radius · containers</td><td><b>6 px</b> cards, modals</td></tr>
+        <tr><td>Radius · pills</td><td><b>11 px</b> (full)</td></tr>
+        <tr><td>Control height</td><td><b>32 px</b> default · 26 px small · 38 px primary on login</td></tr>
+        <tr><td>Row height</td><td><b>38 px</b> grid rows</td></tr>
+        <tr><td>Elevation</td><td>Only the drawer, menus, modals and toasts cast a shadow (one soft drop shadow). Everything else is flat with a 1-px line.</td></tr>
+      </tbody></table>
+    </div>
+  </div>
+</section>
+
+<section id="layout">
+  <h2>Layout grid</h2>
+  <p class="lead">One main window, maximized. A top navigation strip instead of a left sidebar, the view in the middle, and a context inspector on the right. Drawers slide over the view and the inspector from the right edge. Minimum window 1280 × 720.</p>
+  <div class="shell" style="display:grid;grid-template-columns:1fr 200px;grid-template-rows:22px 40px 230px 20px">
+    <div style="grid-column:1/-1;background:var(--ink);color:var(--on-ink-2)">Title bar · 30 px</div>
+    <div style="grid-column:1/-1;background:var(--ink-2);color:var(--on-ink)">Top strip · 52 px: brand · text tabs · search · New · user</div>
+    <div style="background:var(--paper);flex-direction:column;gap:6px;border-right:1px solid var(--line)"><b style="font-family:var(--f-head)">View (fills)</b><span class="dim-l">padding 18 / 20 · gap 14</span><span class="note">header row · toolbar · list, timeline or calendar</span></div>
+    <div style="background:var(--paper-2);flex-direction:column;gap:6px;position:relative"><b style="font-family:var(--f-head)">Inspector</b><span class="dim-l">340 px fixed</span><span class="note" style="text-align:center;padding:0 10px">details of the selected row, actions, history</span><span class="note" style="text-align:center;padding:6px 10px 0;border-top:2px solid var(--safelight);margin-top:6px"><b style="color:var(--text)">Drawer</b> · <span class="dim-l">620 px</span><br>slides in from this edge, over view + inspector</span></div>
+    <div style="grid-column:1/-1;background:var(--paper-3)">Status bar · 26 px: connection · studio · shortcuts · clock</div>
+  </div>
+  <p class="note">WinForms: <code>ShellForm</code> = top <code>Panel</code> (Dock Top) + inspector <code>Panel</code> (Dock Right) + view host (Dock Fill) + <code>StatusStrip</code>. Views are <code>UserControl</code>s swapped into the host. The drawer is a panel brought to front and animated with a <code>Timer</code>.</p>
+</section>
+
+<section id="buttons">
+  <h2>Buttons</h2>
+  <p class="lead">One primary (safelight) action per screen area. Dark buttons for the main step in a list or inspector. Every button has a text label; icons support the text and never replace it (except close and arrows, which have tooltips).</p>
+  <table class="spec"><thead><tr><th style="width:150px">Variant</th><th>Default</th><th>Hover</th><th>Focus</th><th>Disabled</th><th>Use</th></tr></thead><tbody>
+    <tr><td><b>Primary</b></td><td><span class="btn btn-primary"><span class="ic">&#xE710;</span>Book this slot</span></td><td><span class="btn btn-primary is-hover">Book this slot</span></td><td><span class="btn btn-primary is-focus">Book this slot</span></td><td><span class="btn btn-primary is-disabled">Book this slot</span></td><td>Save, Book, Sign in</td></tr>
+    <tr><td><b>Dark</b></td><td><span class="btn btn-dark"><span class="ic">&#xE73E;</span>Confirm</span></td><td><span class="btn btn-dark is-hover">Confirm</span></td><td><span class="btn btn-dark is-focus">Confirm</span></td><td><span class="btn btn-dark is-disabled">Confirm</span></td><td>Next status step</td></tr>
+    <tr><td><b>Secondary</b></td><td><span class="btn"><span class="ic">&#xE8C8;</span>Copy message</span></td><td><span class="btn is-hover">Copy message</span></td><td><span class="btn is-focus">Copy message</span></td><td><span class="btn is-disabled">Copy message</span></td><td>Everything else</td></tr>
+    <tr><td><b>Danger</b></td><td><span class="btn btn-danger"><span class="ic">&#xE711;</span>Cancel…</span></td><td><span class="btn btn-danger" style="background:var(--safelight-t)">Cancel…</span></td><td><span class="btn btn-danger is-focus">Cancel…</span></td><td><span class="btn btn-danger is-disabled">Cancel…</span></td><td>Cancel, archive, restore (always confirmed)</td></tr>
+    <tr><td><b>Ghost</b></td><td><span class="btn btn-ghost">Change</span></td><td><span class="btn btn-ghost" style="background:rgba(30,26,23,.06)">Change</span></td><td><span class="btn btn-ghost is-focus">Change</span></td><td><span class="btn btn-ghost is-disabled">Change</span></td><td>Low-emphasis inline actions</td></tr>
+    <tr><td><b>Small</b></td><td><span class="btn btn-sm"><span class="ic">&#xE749;</span>Print slip</span></td><td colspan="3" class="note">26 px high, 12 px text. Used inside cards and the inspector.</td><td>Dense areas</td></tr>
+  </tbody></table>
+</section>
+
+<section id="inputs">
+  <h2>Inputs</h2>
+  <p class="lead">Label above, hint or error below. Required fields carry a red asterisk. Validation messages appear inline as you leave the field, never only in a pop-up. There are <b>no typed date or time fields</b> for bookings: those come from the availability calendar.</p>
+  <div class="grid c4">
+    <div class="field"><label class="req">Full name</label><input class="inp" value="Rhea Agustin"><span class="hint">Default</span></div>
+    <div class="field"><label class="req">Mobile number</label><input class="inp focus" value="0917 555 01"><span class="hint">Focused: 1-px inner ink ring</span></div>
+    <div class="field"><label class="req">Mobile number</label><input class="inp bad" value="12345"><span class="err"><span class="ic">&#xE783;</span> Use 09XXXXXXXXX or +639XXXXXXXXX.</span></div>
+    <div class="field"><label>Username</label><input class="inp" value="carmela" disabled><span class="hint">Read-only / view-only</span></div>
+    <div class="field"><label>Search</label><div class="iw"><span class="ic">&#xE721;</span><input class="inp" placeholder="Client, mobile, ref code"></div><span class="hint">Live: filters as you type</span></div>
+    <div class="field"><label>Package</label><select class="inp"><option>Family / Barkada · 30 min</option></select><span class="hint">Owner-drawn combo</span></div>
+    <div class="field"><label>Pax</label><div class="row"><span class="stepper"><b>&#xE738;</b><span>4</span><b>&#xE710;</b></span><span class="hint">Stepper (no typing)</span></div></div>
+    <div class="field"><label>Studio set</label><span class="seg"><span class="on">Any set</span><span>Set A</span><span>Set B</span></span></div>
+    <div class="field"><label>Active</label><div class="row"><span class="toggle on"></span><span class="toggle"></span><span class="hint">Toggle replaces delete</span></div></div>
+    <div class="field"><label>Options</label><div class="row"><span class="check"><i class="on">&#xE73E;</i>Show archived</span><span class="check"><i></i>Off</span></div></div>
+    <div class="field" style="grid-column:span 2"><label>Notes</label><textarea class="inp" style="height:58px;padding:7px 10px">Christmas family portrait. Matching red outfits.</textarea></div>
+  </div>
+</section>
+
+<section id="tables">
+  <h2>Tables (grid style)</h2>
+  <p class="lead">Owner-drawn <code>DataGridView</code>: no grid lines between columns, 38-px rows, uppercase header on paper 2, hover tint, selected row with a safelight bar on the left. Numbers right-aligned and tabular. Inactive or finished rows are muted, never hidden without a filter.</p>
+  <div class="card" style="overflow:hidden"><table class="tbl"><thead><tr><th>Ref</th><th>Date</th><th>Time</th><th>Client</th><th>Package</th><th>Status</th><th class="r">Quoted</th></tr></thead><tbody>
+    <tr><td><b>LS-2612-0005</b></td><td>Tue, Dec 1</td><td>10:10–10:30 AM</td><td>Gerald Cabildo</td><td>Kiddie Shoot</td><td><span class="pill st-CHECKED_IN"><span class="ic">&#xE77B;</span>Checked-in</span></td><td class="r">₱450.00</td></tr>
+    <tr class="s"><td><b>LS-2612-0006</b></td><td>Tue, Dec 1</td><td>11:00–11:30 AM</td><td>Rhea Agustin</td><td>Family / Barkada +1</td><td><span class="pill st-CONFIRMED"><span class="ic">&#xE73E;</span>Confirmed</span></td><td class="r">₱900.00</td></tr>
+    <tr class="hov"><td><b>LS-2612-0008</b></td><td>Tue, Dec 1</td><td>1:15–1:40 PM</td><td>Princess Alonzo</td><td>Besties / Trio</td><td><span class="pill st-PENDING"><span class="ic">&#xE823;</span>Pending</span></td><td class="r">₱550.00</td></tr>
+    <tr class="dim"><td><b>LS-2612-0004</b></td><td>Tue, Dec 1</td><td>10:00–10:10 AM</td><td>Aldrin Tamayo</td><td>Student Promo</td><td><span class="pill st-NO_SHOW"><span class="ic">&#xE7BA;</span>No-show</span></td><td class="r">₱200.00</td></tr>
+  </tbody></table></div>
+  <p class="note">Rows: default · <b>selected</b> · hover · muted (final status).</p>
+</section>
+
+<section id="status">
+  <h2>Status pills and timeline blocks</h2>
+  <p class="lead">Seven statuses. Each one has its own <b>icon, border pattern and word</b>, so color is never the only cue (color-blind safe). Pending is the only dashed one; No-show is the only hatched one; Cancelled is struck through.</p>
+  <div class="row" style="gap:8px">
+    <span class="pill st-PENDING"><span class="ic">&#xE823;</span>Pending</span>
+    <span class="pill st-CONFIRMED"><span class="ic">&#xE73E;</span>Confirmed</span>
+    <span class="pill st-CHECKED_IN"><span class="ic">&#xE77B;</span>Checked-in</span>
+    <span class="pill st-COMPLETED"><span class="ic">&#xE930;</span>Completed</span>
+    <span class="pill st-CANCELLED"><span class="ic">&#xE711;</span>Cancelled</span>
+    <span class="pill st-NO_SHOW"><span class="ic">&#xE7BA;</span>No-show</span>
+    <span class="pill st-RESCHEDULED"><span class="ic">&#xE72C;</span>Rescheduled</span>
+  </div>
+  <div class="label">Timeline blocks (Today and week view)</div>
+  <div class="grid c5">
+    <div class="blk b-PENDING"><b><span class="ic">&#xE823;</span> Princess Alonzo</b>1:15–1:40 PM</div>
+    <div class="blk b-CONFIRMED"><b><span class="ic">&#xE73E;</span> Rhea Agustin</b>11:00–11:30 AM</div>
+    <div class="blk b-CHECKED_IN"><b><span class="ic">&#xE77B;</span> Gerald Cabildo</b>10:10–10:30 AM</div>
+    <div class="blk b-COMPLETED"><b><span class="ic">&#xE930;</span> Kristine Bautista</b>9:30–9:45 AM</div>
+    <div class="blk b-NO_SHOW"><b><span class="ic">&#xE7BA;</span> Aldrin Tamayo</b>10:00–10:10 AM</div>
+  </div>
+  <p class="note">Cancelled and Rescheduled appointments free their slot, so they are not drawn on timelines. They stay in lists, history and reports.</p>
+</section>
+
+<section id="availability">
+  <h2>Availability calendar states</h2>
+  <p class="lead">The adviser's recommendation (PLAN.md §6.5A). Day cells are colored by how much bookable time is left <b>for the selected session length</b>. Each state also has a word or pattern: "n slots", "Full" with a struck date, "Closed" with hatching, and a faded Past. The thin bar at the bottom shows the share of start times still free.</p>
+  <div class="grid c5" style="max-width:720px">
+    <div><div class="dc d-open"><span class="dn">12</span><span class="dl">29 slots</span><span class="dm"><i style="width:72%"></i></span></div><p class="note"><b>Open</b> · half or more of the start times still fit</p></div>
+    <div><div class="dc d-fill"><span class="dn">19</span><span class="dl">19 slots</span><span class="dm"><i style="width:18%"></i></span></div><p class="note"><b>Filling up</b> · some fit, under half</p></div>
+    <div><div class="dc d-full"><span class="dn">20</span><span class="dl">Full</span></div><p class="note"><b>Fully booked</b> · nothing fits this length</p></div>
+    <div><div class="dc d-closed"><span class="dn">25</span><span class="dl">Closed</span></div><p class="note"><b>Closed</b> · reason on hover</p></div>
+    <div><div class="dc d-past"><span class="dn">28</span><span class="dl"></span></div><p class="note"><b>Past</b> · not clickable</p></div>
+  </div>
+  <div class="row" style="gap:14px;margin-top:4px"><div class="dc d-open sel" style="width:110px"><span class="dn">1</span><span class="today"></span><span class="dl">25 slots</span><span class="dm"><i style="width:60%"></i></span></div><span class="note">Selected day: 2-px ink inset ring. Today: safelight dot.</span></div>
+  <div class="label">Slot chips</div>
+  <div class="row" style="gap:6px">
+    <span class="chipx c-free"><span>9:00</span><small>A · B</small></span>
+    <span class="chipx c-hover"><span>9:15</span><small>A</small></span>
+    <span class="chipx c-sel"><span>9:30</span><small>A</small></span>
+    <span class="chipx c-free c-snap"><span>9:35</span><small>A</small></span>
+    <span class="chipx c-booked"><span>10:00</span></span>
+    <span class="chipx c-short"><span>10:15</span></span>
+    <span class="chipx c-past"><span>8:45</span></span>
+  </div>
+  <p class="note">Free · hover · selected · earliest-start-after-a-booking (dot) · booked (hatched, struck, hover shows ref and client) · too short (dashed amber) · past. With "Any set", the small line under a free time lists the sets that are free. Chips are grouped Morning (before 12:00), Afternoon (12:00–5:00) and Evening (after 5:00).</p>
+</section>
+
+<section id="feedback">
+  <h2>Banners, toasts, empty states</h2>
+  <div class="grid c2">
+    <div class="banner info"><span class="ic">&#xE946;</span><span><b>Info.</b> Context that helps, e.g. "Date pickers are used only for report ranges."</span></div>
+    <div class="banner ok"><span class="ic">&#xE930;</span><span><b>Success.</b> Connected · MariaDB 10.4.32 · lensync_db.</span></div>
+    <div class="banner warn"><span class="ic">&#xE7BA;</span><span><b>Warning.</b> 09175550140 is already on file for Rhea Agustin.</span></div>
+    <div class="banner bad"><span class="ic">&#xE783;</span><span><b>Error.</b> Can't reach 192.168.1.10:3306. Check XAMPP on the server PC.</span></div>
+  </div>
+  <div class="grid c2" style="margin-top:14px">
+    <div style="background:var(--ink);color:var(--on-ink);border-radius:6px;padding:10px 16px;display:flex;gap:10px"><span class="ic" style="color:#8FC7A3;font-size:15px">&#xE73E;</span><span>Saved LS-2612-0042 · Sat, Dec 12 9:35–10:05 AM · Pending.<br><span style="color:var(--on-ink-2);font-size:12px">Toast: bottom center, 3 s (6 s when it shows copied text). Never the only place an error is shown.</span></span></div>
+    <div class="card" style="display:flex;flex-direction:column;align-items:center;justify-content:center;padding:16px;color:var(--muted);text-align:center"><span class="ic" style="font-size:28px;color:var(--line-2)">&#xE721;</span><b style="font-family:var(--f-head);color:var(--text-2)">No appointments match</b><span>Empty states say what happened and what to do next.</span></div>
+  </div>
+</section>
+
+<section id="drawer">
+  <h2>Drawer (create and edit)</h2>
+  <p class="lead">Every create/edit form is a drawer that slides in from the right over the view (220 ms ease-out) with a dimmed backdrop. The list stays visible behind it. Header with a small kicker and title, numbered sections, a sticky footer with the computed summary and the actions. <b>Esc</b> or the backdrop closes it.</p>
+  <div style="display:flex;gap:0;border:1px solid var(--line-2);border-radius:6px;overflow:hidden;height:390px;max-width:900px">
+    <div style="flex:1;background:rgba(30,26,23,.38);display:flex;align-items:center;justify-content:center;color:#fff;font-size:12px">dimmed view + inspector (click to close)</div>
+    <div style="width:420px;background:var(--card);display:flex;flex-direction:column;box-shadow:-14px 0 30px rgba(30,26,23,.22)">
+      <div style="padding:14px 18px;border-bottom:1px solid var(--line);background:var(--paper);display:flex;align-items:center"><div style="flex:1"><div style="font-size:11px;letter-spacing:.7px;text-transform:uppercase;color:var(--safelight-d);font-weight:600">New appointment</div><h3 style="font-size:18px">Book a session</h3></div><span class="ic" style="font-size:14px">&#xE711;</span></div>
+      <div style="flex:1;padding:12px 18px;overflow:hidden">
+        <div style="font-size:12px;font-weight:600;letter-spacing:.6px;text-transform:uppercase;color:var(--text-2);display:flex;gap:8px;align-items:center"><span style="width:20px;height:20px;border-radius:50%;background:var(--ink);color:#fff;display:grid;place-items:center;font-size:11px">1</span>Client</div>
+        <div class="iw" style="margin:8px 0 14px"><span class="ic">&#xE721;</span><input class="inp" placeholder="Type a name or mobile number"></div>
+        <div style="font-size:12px;font-weight:600;letter-spacing:.6px;text-transform:uppercase;color:var(--text-2);display:flex;gap:8px;align-items:center"><span style="width:20px;height:20px;border-radius:50%;background:var(--ink);color:#fff;display:grid;place-items:center;font-size:11px">2</span>Service</div>
+        <select class="inp" style="margin:8px 0 14px"><option>Family / Barkada · 30 min</option></select>
+        <div style="font-size:12px;font-weight:600;letter-spacing:.6px;text-transform:uppercase;color:var(--text-2);display:flex;gap:8px;align-items:center"><span style="width:20px;height:20px;border-radius:50%;background:var(--ink);color:#fff;display:grid;place-items:center;font-size:11px">4</span>Date and time</div>
+        <div class="note" style="margin-top:6px">Compact availability calendar + slot chips (the only way to pick a date and time)</div>
+      </div>
+      <div style="padding:10px 18px;border-top:1px solid var(--line);background:var(--paper);display:flex;align-items:center;gap:10px"><div style="flex:1;display:flex;gap:16px;font-size:11px;color:var(--muted)"><span>Session<br><b style="font-family:var(--f-head);font-size:14px;color:var(--text)">30 min</b></span><span>Quoted<br><b style="font-family:var(--f-head);font-size:14px;color:var(--text)">₱800.00</b></span></div><span class="btn btn-sm">Cancel</span><span class="btn btn-sm btn-primary">Save</span></div>
+    </div>
+  </div>
+  <p class="note">Modals are only for confirmations (cancel with reason, sign out, archive, restore) and the slip/report previews. They are 400–520 px wide and centered.</p>
+</section>
+
+<section id="icons">
+  <h2>Icons (Segoe MDL2 Assets)</h2>
+  <p class="lead">Font glyphs drawn with <code>TextRenderer</code>, so they scale crisply at 125–150% Windows scaling and take the text color. No PNG icon packs. Codepoints live in <code>Glyphs.vb</code>.</p>
+  <div class="glyphs">
+    <div class="glyph"><span class="ic">&#xE710;</span><span>Add<small>E710</small></span></div>
+    <div class="glyph"><span class="ic">&#xE711;</span><span>Close / cancel<small>E711</small></span></div>
+    <div class="glyph"><span class="ic">&#xE73E;</span><span>Confirm<small>E73E</small></span></div>
+    <div class="glyph"><span class="ic">&#xE823;</span><span>Pending<small>E823</small></span></div>
+    <div class="glyph"><span class="ic">&#xE77B;</span><span>Client / check-in<small>E77B</small></span></div>
+    <div class="glyph"><span class="ic">&#xE930;</span><span>Completed<small>E930</small></span></div>
+    <div class="glyph"><span class="ic">&#xE7BA;</span><span>No-show / warning<small>E7BA</small></span></div>
+    <div class="glyph"><span class="ic">&#xE72C;</span><span>Reschedule / refresh<small>E72C</small></span></div>
+    <div class="glyph"><span class="ic">&#xE787;</span><span>Calendar<small>E787</small></span></div>
+    <div class="glyph"><span class="ic">&#xE721;</span><span>Search<small>E721</small></span></div>
+    <div class="glyph"><span class="ic">&#xE8C8;</span><span>Copy<small>E8C8</small></span></div>
+    <div class="glyph"><span class="ic">&#xE749;</span><span>Print<small>E749</small></span></div>
+    <div class="glyph"><span class="ic">&#xE72E;</span><span>Lock<small>E72E</small></span></div>
+    <div class="glyph"><span class="ic">&#xEA18;</span><span>Owner only<small>EA18</small></span></div>
+    <div class="glyph"><span class="ic">&#xE70F;</span><span>Edit<small>E70F</small></span></div>
+    <div class="glyph"><span class="ic">&#xE74E;</span><span>Save<small>E74E</small></span></div>
+    <div class="glyph"><span class="ic">&#xE896;</span><span>Back up<small>E896</small></span></div>
+    <div class="glyph"><span class="ic">&#xE898;</span><span>Restore<small>E898</small></span></div>
+    <div class="glyph"><span class="ic">&#xE839;</span><span>Connection<small>E839</small></span></div>
+    <div class="glyph"><span class="ic">&#xECA5;</span><span>Slot chips<small>ECA5</small></span></div>
+    <div class="glyph"><span class="ic">&#xE8FD;</span><span>Lanes / list<small>E8FD</small></span></div>
+    <div class="glyph"><span class="ic">&#xE7E8;</span><span>Sign out<small>E7E8</small></span></div>
+    <div class="glyph"><span class="ic">&#xE890;</span><span>Show password<small>E890</small></span></div>
+    <div class="glyph"><span class="ic">&#xE946;</span><span>Info<small>E946</small></span></div>
+  </div>
+</section>
+
+<section id="winforms">
+  <h2>How it maps to WinForms</h2>
+  <p class="lead">LenSync's own control kit (<code>LenSync.App/Kit</code>), owner-drawn with GDI+. No Guna, Bunifu or MaterialSkin, and no license activation.</p>
+  <table class="spec"><thead><tr><th>Element</th><th>Kit control</th><th>How it's drawn</th></tr></thead><tbody>
+    <tr><td>Buttons</td><td><code>LsButton</code></td><td>Rounded <code>GraphicsPath</code> fill + border, glyph + text via <code>TextRenderer</code>, hover/pressed/focus states</td></tr>
+    <tr><td>Text box, combo</td><td><code>LsInput</code>, <code>LsCombo</code></td><td>Borderless <code>TextBox</code>/<code>ComboBox</code> inside a painted frame; error text label below</td></tr>
+    <tr><td>Stepper, toggle, segmented</td><td><code>LsStepper</code>, <code>LsToggle</code>, <code>LsSegment</code></td><td>Fully painted; keyboard arrows and Space supported</td></tr>
+    <tr><td>Status pill</td><td><code>LsPill</code></td><td>Rounded rect; Pending uses a <code>DashStyle.Dash</code> pen</td></tr>
+    <tr><td>Cards, inspector</td><td><code>LsCard</code></td><td>Panel with 1-px border and 6-px corner</td></tr>
+    <tr><td>Grid</td><td><code>DataGridView</code> + <code>Theme.StyleGrid()</code></td><td>Built-in grid, owner-painted cells for pills and the selected-row bar</td></tr>
+    <tr><td>Drawer</td><td><code>LsDrawer</code></td><td>Panel docked right, slid in with a <code>Timer</code>; backdrop is a semi-transparent painted panel</td></tr>
+    <tr><td>Toast</td><td><code>LsToast</code></td><td>Small borderless panel, auto-hides with a <code>Timer</code></td></tr>
+    <tr><td>Day timeline / week</td><td><code>TimelineControl</code></td><td>Custom paint: gridlines, blocks per set, now line; hit-testing for clicks</td></tr>
+    <tr><td>Bookings month view</td><td><code>MonthGridControl</code></td><td>Custom paint: day cells, counts, busy shade + 4-step bar</td></tr>
+    <tr><td>Availability month</td><td><code>AvailabilityMonthControl</code></td><td>Custom paint: state fill, <code>HatchBrush</code> for Closed, struck date for Full, meter bar, tooltips</td></tr>
+    <tr><td>Slot chips + lanes</td><td><code>SlotChipBoard</code></td><td><code>FlowLayoutPanel</code> of painted chips grouped by time of day; timeline mode paints one vertical column per set with status-colored bookings, hatched buffers and green "fits" / amber "too short" free windows</td></tr>
+  </tbody></table>
+  <p class="note">Naming of the four composite controls is still open (VERIFY.md C1: rename to <code>Ls*</code> or exempt them). The names above follow PLAN.md §11 until that is decided.</p>
+</section>
+
+<section id="rules" style="border-bottom:none">
+  <h2>Rules of use</h2>
+  <div class="grid c2">
+    <div class="card do"><b>Do</b><ul class="tight"><li>Keep one safelight-red primary action per area.</li><li>Show status with word + icon + pattern, not color alone.</li><li>Use drawers for create/edit; keep the list visible behind.</li><li>Let staff pick dates and times only on the availability calendar.</li><li>Use studio settings for every studio-specific value.</li><li>Confirm destructive actions; archive or deactivate instead of delete.</li></ul></div>
+    <div class="card dont"><b>Don't</b><ul class="tight"><li>Add a left sidebar or a form above a grid.</li><li>Use gradients, glass effects or heavy shadows that GDI+ can't reproduce.</li><li>Use PNG icon packs or third-party UI kits.</li><li>Show raw IDs where a name belongs.</li><li>Use red for anything that isn't an action, a block or a problem.</li><li>Put prices, payments or receipts anywhere outside the "quoted" snapshot.</li></ul></div>
+  </div>
+</section>
+</main>
+</body>
+</html>
