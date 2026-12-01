@@ -80,6 +80,20 @@ Namespace Data
             cmd.Parameters.AddWithValue(name, If(value, DBNull.Value))
         End Sub
 
+        ''' <summary>Runs one write plus its audit row in a transaction. <paramref name="audit"/> may be Nothing.</summary>
+        Public Sub WriteWithAudit(write As Action(Of MySqlConnection, MySqlTransaction), audit As Models.AuditEntry)
+            InTransaction(Sub(conn As MySqlConnection, tx As MySqlTransaction)
+                              write(conn, tx)
+                              If audit IsNot Nothing Then AuditRepository.Insert(conn, tx, audit)
+                          End Sub)
+        End Sub
+
+        ''' <summary>Escapes % _ and \ so user text is matched literally inside LIKE '%…%'.</summary>
+        Public Shared Function LikeContains(text As String) As String
+            Dim t = If(text, String.Empty).Replace("\", "\\").Replace("%", "\%").Replace("_", "\_")
+            Return "%" & t & "%"
+        End Function
+
         ''' <summary>The server's current time, used to keep every PC's clock in step (VERIFY R12).</summary>
         Public Function ServerNow() As DateTime
             Using conn = Open(withDatabase:=False)

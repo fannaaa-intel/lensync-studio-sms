@@ -33,6 +33,8 @@ Namespace Kit
         Private _error As String = String.Empty
         Private _hover As Boolean
         Private _revealHover As Boolean
+        Private _multiline As Boolean
+        Private _boxHeight96 As Integer = Theme.InputHeight
         Private ReadOnly _shake As New Timer()
         Private _shakeStart As DateTime
         Private _shakeOrigin As Integer
@@ -118,6 +120,36 @@ Namespace Kit
             End Set
         End Property
 
+        ''' <summary>Multi-line text area (notes, descriptions). Enter adds a new line; height is <see cref="BoxHeight96"/>.</summary>
+        Public Property Multiline As Boolean
+            Get
+                Return _multiline
+            End Get
+            Set(value As Boolean)
+                _multiline = value
+                _box.Multiline = value
+                _box.AcceptsReturn = value
+                _box.WordWrap = True
+                If value AndAlso _boxHeight96 = Theme.InputHeight Then _boxHeight96 = 96
+                Height = PreferredFieldHeight()
+                LayoutBox()
+                Invalidate()
+            End Set
+        End Property
+
+        ''' <summary>Height of the bordered box at 96 dpi (40 for one line).</summary>
+        Public Property BoxHeight96 As Integer
+            Get
+                Return _boxHeight96
+            End Get
+            Set(value As Integer)
+                _boxHeight96 = Math.Max(Theme.InputHeight, value)
+                Height = PreferredFieldHeight()
+                LayoutBox()
+                Invalidate()
+            End Set
+        End Property
+
         ''' <summary>Grey help text under the box (hidden while an error shows).</summary>
         Public Property HintText As String
             Get
@@ -173,7 +205,7 @@ Namespace Kit
 
         ''' <summary>Total height for label + box + message row at the current DPI.</summary>
         Public Function PreferredFieldHeight() As Integer
-            Dim h = Theme.Dpi(Theme.InputHeight) + Theme.Dpi(Theme.FieldErrorHeight)
+            Dim h = Theme.Dpi(_boxHeight96) + Theme.Dpi(Theme.FieldErrorHeight)
             If _label.Length > 0 Then h += Theme.Dpi(Theme.FieldLabelHeight)
             Return h
         End Function
@@ -219,7 +251,7 @@ Namespace Kit
         Private ReadOnly Property BoxRect As Rectangle
             Get
                 Dim top = If(_label.Length > 0, Theme.Dpi(Theme.FieldLabelHeight), 0)
-                Return New Rectangle(0, top, Width - 1, Theme.Dpi(Theme.InputHeight))
+                Return New Rectangle(0, top, Width - 1, Theme.Dpi(_boxHeight96))
             End Get
         End Property
 
@@ -235,7 +267,12 @@ Namespace Kit
             Dim padL = Theme.Dpi(12) + If(_glyph.Length > 0, Theme.Dpi(26), 0)
             Dim padR = Theme.Dpi(12) + If(_isPassword, Theme.Dpi(30), 0)
             _box.Width = Math.Max(Theme.Dpi(20), b.Width - padL - padR)
-            _box.Location = New Point(padL, b.Top + (b.Height - _box.Height) \ 2)
+            If _multiline Then
+                _box.Location = New Point(padL, b.Top + Theme.Dpi(10))
+                _box.Height = b.Height - Theme.Dpi(20)
+            Else
+                _box.Location = New Point(padL, b.Top + (b.Height - _box.Height) \ 2)
+            End If
         End Sub
 
         Protected Overrides Sub OnLayout(e As LayoutEventArgs)

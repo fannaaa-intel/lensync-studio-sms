@@ -20,6 +20,9 @@ Namespace Shell
         Public ReadOnly Property Setup As SetupService
         Public ReadOnly Property Audit As AuditService
         Public ReadOnly Property Studio As IStudioRepository
+        Public ReadOnly Property Clients As ClientService
+        Public ReadOnly Property Catalog As CatalogService
+        Public ReadOnly Property StudioSettings As StudioService
         Private ReadOnly _db As Db
 
         Public Property CurrentUser As SessionUser
@@ -32,6 +35,9 @@ Namespace Shell
             Dim studioRepo As New StudioRepository(_db)
             Studio = studioRepo
             Setup = New SetupService(studioRepo)
+            Clients = New ClientService(New ClientRepository(_db))
+            Catalog = New CatalogService(New CatalogRepository(_db))
+            StudioSettings = New StudioService(studioRepo)
         End Sub
 
         ''' <summary>Aligns the app clock with the database server (VERIFY R12). Failure keeps the PC clock.</summary>

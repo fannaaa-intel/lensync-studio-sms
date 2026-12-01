@@ -65,6 +65,13 @@
     <Compile Include="Common\Validators.vb" />
     <Compile Include="Models\AppointmentStatus.vb" />
     <Compile Include="Models\AuditEntry.vb" />
+    <Compile Include="Models\MasterData.vb" />
+    <Compile Include="Data\CatalogRepository.vb" />
+    <Compile Include="Data\ClientRepository.vb" />
+    <Compile Include="Services\CatalogService.vb" />
+    <Compile Include="Services\ClientService.vb" />
+    <Compile Include="Services\Permissions.vb" />
+    <Compile Include="Services\StudioService.vb" />
     <Compile Include="Models\Studio.vb" />
     <Compile Include="Models\Users.vb" />
     <Compile Include="Data\AuditRepository.vb" />

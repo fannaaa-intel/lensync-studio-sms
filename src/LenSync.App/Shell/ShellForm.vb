@@ -34,9 +34,9 @@ Namespace Shell
         Private ReadOnly pnlHost As New Panel()
         Private ReadOnly drwAccount As New LsDrawer()
         Private ReadOnly tmrClock As New Timer With {.Interval = 15000}
-        Private ReadOnly _views As New Dictionary(Of String, PlaceholderView)
+        Private ReadOnly _views As New Dictionary(Of String, Control)
         Private ReadOnly _infos As New List(Of ViewInfo)
-        Private _current As PlaceholderView
+        Private _current As Control
 
         Public Property ExitReason As ShellExit = ShellExit.Quit
 
@@ -96,13 +96,25 @@ Namespace Shell
                 .Points = {"Studio profile, business hours and closed dates.", "Photographers and staff accounts (Owner).", "Backup and restore (Owner). Change your password from your name at the top right."}})
         End Sub
 
+        ''' <summary>Real modules from Sprint 2 on; the rest stay placeholders until their sprint.</summary>
+        Private Function CreateView(key As String, info As ViewInfo) As Control
+            Select Case key
+                Case "clients" : Return New ClientsView(_services, _user)
+                Case "services" : Return New ServicesView(_services, _user)
+                Case "settings" : Return New SettingsView(_services, _user)
+                Case Else : Return New PlaceholderView(info)
+            End Select
+        End Function
+
         Private Sub ShowView(key As String)
             Dim info = _infos.FirstOrDefault(Function(i) i.Key = key)
             If info Is Nothing Then Return
-            Dim view As PlaceholderView = Nothing
+            Dim view As Control = Nothing
             If Not _views.TryGetValue(key, view) Then
-                view = New PlaceholderView(info)
+                view = CreateView(key, info)
                 _views(key) = view
+                Dim mv = TryCast(view, ModuleView)
+                If mv IsNot Nothing Then AddHandler mv.InspectorChanged, Sub(s, e) If _current Is s Then ShowInspector()
             End If
             If _current Is view Then Return
             pnlHost.SuspendLayout()
@@ -111,6 +123,22 @@ Namespace Shell
             If drwAccount.IsOpen Then drwAccount.BringToFront()
             pnlHost.ResumeLayout()
             _current = view
+            ShowInspector()
+        End Sub
+
+        ''' <summary>Docks the current module's inspector into the right panel, or shows the default hint.</summary>
+        Private Sub ShowInspector()
+            Dim mv = TryCast(_current, ModuleView)
+            Dim wanted = If(mv Is Nothing, Nothing, mv.Inspector)
+            pnlInspector.SuspendLayout()
+            For Each c In pnlInspector.Controls.Cast(Of Control)().ToList()
+                If c IsNot wanted Then pnlInspector.Controls.Remove(c)
+            Next
+            If wanted IsNot Nothing AndAlso wanted.Parent IsNot pnlInspector Then
+                wanted.Dock = DockStyle.Fill
+                pnlInspector.Controls.Add(wanted)
+            End If
+            pnlInspector.ResumeLayout()
             pnlInspector.Invalidate()
         End Sub
 
@@ -297,12 +325,17 @@ Namespace Shell
                     Return True
                 End If
                 If k = Keys.F Then
-                    LsToast.Pop(Me, "Search arrives with the Clients and Appointments lists.")
+                    If TypeOf _current Is ModuleView Then
+                        DirectCast(_current, ModuleView).FocusSearch()
+                    Else
+                        LsToast.Pop(Me, "Search works in Clients now, and in Appointments from Sprint 3.")
+                    End If
                     Return True
                 End If
             End If
             If keyData = Keys.F5 Then
-                If _current IsNot Nothing Then _current.RefreshView()
+                If TypeOf _current Is ModuleView Then DirectCast(_current, ModuleView).RefreshView()
+                If TypeOf _current Is PlaceholderView Then DirectCast(_current, PlaceholderView).RefreshView()
                 pnlStatus.Invalidate()
                 LsToast.Pop(Me, "Refreshed.")
                 Return True

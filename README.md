@@ -2,7 +2,13 @@
 
 Appointment scheduling for a photography studio's front desk. VB.NET WinForms on .NET Framework 4.8, with MariaDB (XAMPP) or MySQL 8.
 
-**Status:** Sprint 1, Foundation (PLAN.md §10). You can set up the database, run first-run setup, sign in, and open the shell with placeholder views. Appointments, clients and the rest come in Sprints 2–6.
+**Status:** Sprint 2, Master data (PLAN.md §10). Working now:
+- database setup, first-run setup and sign-in
+- **Clients**: live search, add and edit, duplicate-mobile warning, archive and restore (Owner)
+- **Services**: packages and add-ons (Owner edits, Staff view)
+- **Settings**: studio profile and logo, business hours, closed dates, photographers, My account
+
+Today, Availability, Calendar, Appointments and Reports are placeholders until Sprints 3–5.
 
 ---
 

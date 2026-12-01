@@ -106,6 +106,27 @@
     <Compile Include="Views\PlaceholderView.vb">
       <SubType>UserControl</SubType>
     </Compile>
+    <Compile Include="Views\ModuleView.vb">
+      <SubType>UserControl</SubType>
+    </Compile>
+    <Compile Include="Views\ClientsView.vb">
+      <SubType>UserControl</SubType>
+    </Compile>
+    <Compile Include="Views\ClientInspector.vb" />
+    <Compile Include="Views\ServicesView.vb">
+      <SubType>UserControl</SubType>
+    </Compile>
+    <Compile Include="Views\SettingsView.vb">
+      <SubType>UserControl</SubType>
+    </Compile>
+    <Compile Include="Views\SettingsPages.vb" />
+    <Compile Include="Drawers\FormDrawer.vb" />
+    <Compile Include="Drawers\ClientDrawer.vb" />
+    <Compile Include="Drawers\PackageDrawer.vb" />
+    <Compile Include="Drawers\PhotographerDrawer.vb" />
+    <Compile Include="Kit\LsDatePicker.vb" />
+    <Compile Include="Kit\LsGrid.vb" />
+    <Compile Include="Kit\LsTabs.vb" />
   </ItemGroup>
   <ItemGroup>
     <None Include="App.config" />

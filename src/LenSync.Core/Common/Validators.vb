@@ -107,6 +107,30 @@ Namespace Common
             Return input IsNot Nothing AndAlso DbNamePattern.IsMatch(input)
         End Function
 
+        ''' <summary>Reads a peso amount typed by staff: "800", "1,200.50", "₱ 450". At most 2 decimals, not negative.</summary>
+        Public Shared Function TryParseMoney(input As String, ByRef value As Decimal) As Boolean
+            value = 0D
+            If String.IsNullOrWhiteSpace(input) Then Return False
+            Dim s = input.Trim().Replace("₱", "").Replace("PHP", "").Replace("php", "").Replace(",", "").Trim()
+            Dim d As Decimal
+            If Not Decimal.TryParse(s, Globalization.NumberStyles.AllowDecimalPoint, Globalization.CultureInfo.InvariantCulture, d) Then Return False
+            If d < 0 OrElse Decimal.Round(d, 2) <> d Then Return False
+            value = d
+            Return True
+        End Function
+
+        ''' <summary>Reads a whole number (no sign, no decimals).</summary>
+        Public Shared Function TryParseWhole(input As String, ByRef value As Integer) As Boolean
+            value = 0
+            If String.IsNullOrWhiteSpace(input) Then Return False
+            Return Integer.TryParse(input.Trim(), Globalization.NumberStyles.None, Globalization.CultureInfo.InvariantCulture, value)
+        End Function
+
+        ''' <summary>Display format for money: ₱1,200.00.</summary>
+        Public Shared Function FormatMoney(value As Decimal) As String
+            Return "₱" & value.ToString("#,##0.00", Globalization.CultureInfo.InvariantCulture)
+        End Function
+
         ''' <summary>Trims and turns blank strings into Nothing (for optional columns).</summary>
         Public Shared Function Clean(input As String) As String
             If input Is Nothing Then Return Nothing

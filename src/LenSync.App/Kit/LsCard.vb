@@ -55,9 +55,34 @@ Namespace Kit
             End If
         End Sub
 
+        Private _heading As String = String.Empty
+
+        ''' <summary>Optional title drawn at the top with a divider under it. Content should start at <see cref="ContentTop"/>.</summary>
+        Public Property Heading As String
+            Get
+                Return _heading
+            End Get
+            Set(value As String)
+                _heading = If(value, String.Empty)
+                Invalidate()
+            End Set
+        End Property
+
+        Public ReadOnly Property ContentTop As Integer
+            Get
+                Return If(_heading.Length > 0, Theme.Dpi(64), Theme.Dpi(Theme.Pad))
+            End Get
+        End Property
+
         Protected Overrides Sub OnPaint(e As PaintEventArgs)
             ' The card itself is drawn in OnPaintBackground; this raises Paint so owners can draw content on top.
             Gfx.HighQuality(e.Graphics)
+            If _heading.Length > 0 Then
+                Gfx.Text(e.Graphics, _heading, Theme.TitleSmall, Theme.Ink, New Rectangle(Theme.Dpi(Theme.Pad), Theme.Dpi(16), Width - Theme.Dpi(Theme.Pad * 2), Theme.Dpi(30)))
+                Using p As New Pen(Theme.Mist, 1)
+                    e.Graphics.DrawLine(p, Theme.Dpi(1), Theme.Dpi(54), Width - Theme.Dpi(2), Theme.Dpi(54))
+                End Using
+            End If
             MyBase.OnPaint(e)
         End Sub
 

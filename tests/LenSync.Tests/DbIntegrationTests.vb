@@ -123,6 +123,79 @@ Public Class DbIntegrationTests
     End Sub
 
     <TestMethod>
+    Public Sub MasterData_RoundTrip_OnRealServer()
+        Assert.IsTrue(New ConnectionService(New ConfigStore(IO.Path.GetTempPath())).Install(_settings).Ok)
+        Dim db As New Db(_settings)
+        Dim studioRepo As New StudioRepository(db)
+        Dim owner = New SetupService(studioRepo).Complete(New SetupInput With {
+            .Profile = New StudioProfile With {.StudioName = "Harbor Light", .RefPrefix = "LS"}, .Hours = BusinessHour.Defaults(),
+            .OwnerFullName = "Studio Owner", .OwnerUsername = "owner", .OwnerPassword = "lensync26", .OwnerPasswordConfirm = "lensync26"}).Value
+        Dim staff As New SessionUser(owner.UserId, "Front Desk", "staff", UserRole.Staff, False)
+
+        ' Clients: add, search three ways, duplicate guard, archive.
+        Dim clients As New ClientService(New ClientRepository(db))
+        Dim rhea = clients.Save(staff, New ClientInput With {.FullName = "Rhea Agustin", .Mobile = "0917 555 0140", .SocialHandle = "Rhea A. 100%_real"})
+        Assert.IsTrue(rhea.Ok, rhea.Message)
+        clients.Save(staff, New ClientInput With {.FullName = "Paolo Dela Cruz", .Mobile = "09275550177"})
+        Assert.AreEqual(1, clients.Search("rhea", False).Count)
+        Assert.AreEqual(1, clients.Search("0917 555", False).Count)
+        Assert.AreEqual(1, clients.Search("+63 927", False).Count)
+        Assert.AreEqual(1, clients.Search("100%_", False).Count, "LIKE wildcards in search text are literal.")
+        Assert.AreEqual(0, clients.Search("100%x", False).Count)
+        Assert.AreEqual(2, clients.Search("", False).Count)
+        Assert.AreEqual(ClientService.DuplicateField, clients.Save(staff, New ClientInput With {.FullName = "R", .Mobile = "+639175550140"}).Field)
+        Assert.IsFalse(clients.SetArchived(staff, rhea.Value, True).Ok)
+        Assert.IsTrue(clients.SetArchived(owner, rhea.Value, True).Ok)
+        Assert.AreEqual(1, clients.Search("", False).Count)
+        Assert.AreEqual(2, clients.Search("", True).Count)
+        Dim profile = clients.GetProfile(rhea.Value)
+        Assert.AreEqual("09175550140", profile.Client.MobileNo)
+        Assert.AreEqual(0, profile.Sessions)
+        Assert.AreEqual(0, profile.History.Count)
+
+        ' Packages and add-ons: seeded list, add, duplicate name, deactivate.
+        Dim catalog As New CatalogService(New CatalogRepository(db))
+        Assert.AreEqual(7, catalog.ListPackages(False).Count)
+        Assert.AreEqual(New Integer?(6), catalog.ListPackages(False).Single(Function(p) p.Name = "Family / Barkada").PaxMax)
+        Dim wedding = catalog.SavePackage(owner, New Package With {.Name = "Prenup Mini", .Category = "Event", .BasePrice = 1500.5D, .DurationMin = 45, .PaxIncluded = 2})
+        Assert.IsTrue(wedding.Ok, wedding.Message)
+        Assert.AreEqual(1500.5D, catalog.ListPackages(False).Single(Function(p) p.PackageId = wedding.Value).BasePrice)
+        Assert.AreEqual("name", catalog.SavePackage(owner, New Package With {.Name = "Student Promo", .Category = "Promo", .DurationMin = 10}).Field)
+        Assert.IsTrue(catalog.SetPackageActive(owner, wedding.Value, False).Ok)
+        Assert.AreEqual(7, catalog.ListPackages(False).Count)
+        Assert.AreEqual(8, catalog.ListPackages(True).Count)
+        Assert.IsTrue(catalog.SaveAddon(owner, New Addon With {.Name = "Extra outfit", .UnitLabel = "outfit", .Price = 50D, .ExtraMin = 5}).Ok)
+        Assert.AreEqual(8, catalog.ListAddons(False).Count)
+
+        ' Studio settings.
+        Dim studio As New StudioService(studioRepo, New FixedClock(db.ServerNow()))
+        Dim prof = studio.GetProfile()
+        prof.SlotStepMin = 10 : prof.BufferMin = 10 : prof.Email = "hello@studio.example"
+        Assert.IsTrue(studio.SaveProfile(owner, prof).Ok)
+        Assert.AreEqual(10, studio.GetProfile().BufferMin)
+        Assert.IsTrue(studio.SaveLogo(owner, New Byte() {137, 80, 78, 71}).Ok)
+        Assert.AreEqual(4, studio.GetLogo().Length)
+        Dim hours = studio.GetHours()
+        hours(0).IsClosed = False : hours(0).OpensAt = New TimeSpan(10, 0, 0) : hours(0).ClosesAt = New TimeSpan(16, 30, 0)
+        Assert.IsTrue(studio.SaveHours(owner, hours).Ok)
+        Assert.AreEqual(New TimeSpan(16, 30, 0), studio.GetHours()(0).ClosesAt)
+        Dim xmas = New DateTime(db.ServerNow().Year + 1, 12, 25)
+        Assert.IsTrue(studio.AddClosedDate(owner, xmas, "Christmas Day").Ok)
+        Assert.AreEqual("Christmas Day", studio.ListClosedDates(False).Single().Reason)
+        Assert.IsTrue(studio.RemoveClosedDate(owner, xmas).Ok)
+        Assert.AreEqual(0, studio.ListClosedDates(True).Count)
+        Dim nico = studio.SavePhotographer(owner, New Photographer With {.FullName = "Nico Reyes"})
+        Assert.IsTrue(studio.SetPhotographerActive(owner, nico.Value, False).Ok)
+        Assert.AreEqual(0, studio.ListPhotographers(False).Count)
+
+        ' Every change left an audit row with the user who made it.
+        Assert.AreEqual(2L, Convert.ToInt64(Scalar("SELECT COUNT(*) FROM audit_log WHERE action = 'CLIENT_CREATED'")))
+        Assert.AreEqual(1L, Convert.ToInt64(Scalar("SELECT COUNT(*) FROM audit_log WHERE action = 'CLIENT_ARCHIVED' AND user_id IS NOT NULL")))
+        Assert.AreEqual(1L, Convert.ToInt64(Scalar("SELECT COUNT(*) FROM audit_log WHERE action = 'PACKAGE_DEACTIVATED'")))
+        Assert.AreEqual(1L, Convert.ToInt64(Scalar("SELECT COUNT(*) FROM audit_log WHERE action = 'CLOSED_DATE_REMOVED'")))
+    End Sub
+
+    <TestMethod>
     Public Sub AnotherAppsDatabase_IsReported_AndNeverChanged()
         ' Mimic the billing app's database: it has its own users/packages/bookings tables.
         Using conn = New Db(_settings).Open(withDatabase:=False)

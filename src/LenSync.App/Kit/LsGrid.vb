@@ -1,0 +1,125 @@
+Option Strict On
+Option Explicit On
+Option Infer On
+
+Imports System.ComponentModel
+
+Namespace Kit
+
+    ''' <summary>
+    ''' DataGridView in the kit style (<see cref="LsGridStyle"/>), double-buffered, read-only, full-row select.
+    ''' Enter or double-click raises <see cref="RowActivated"/>. When empty it shows <see cref="EmptyText"/>.
+    ''' Rows carry their item in Row.Tag.
+    ''' </summary>
+    Public Class LsGrid
+        Inherits DataGridView
+
+        Private _emptyText As String = "Nothing here yet."
+
+        Public Event RowActivated As EventHandler
+
+        Public Sub New()
+            DoubleBuffered = True
+            LsGridStyle.Apply(Me)
+            StandardTab = True
+        End Sub
+
+        <DefaultValue("Nothing here yet.")>
+        Public Property EmptyText As String
+            Get
+                Return _emptyText
+            End Get
+            Set(value As String)
+                _emptyText = If(value, String.Empty)
+                Invalidate()
+            End Set
+        End Property
+
+        ''' <summary>Adds a text column. <paramref name="weight"/> sets its share of the width.</summary>
+        Public Function AddColumn(name As String, header As String, weight As Single, Optional alignRight As Boolean = False) As DataGridViewTextBoxColumn
+            Dim c As New DataGridViewTextBoxColumn With {
+                .Name = name, .HeaderText = header.ToUpperInvariant(), .FillWeight = weight,
+                .SortMode = DataGridViewColumnSortMode.NotSortable, .ReadOnly = True}
+            If alignRight Then
+                c.DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleRight
+                c.HeaderCell.Style.Alignment = DataGridViewContentAlignment.MiddleRight
+            End If
+            Columns.Add(c)
+            Return c
+        End Function
+
+        ''' <summary>The Tag of the selected row, or Nothing.</summary>
+        Public ReadOnly Property SelectedItem As Object
+            Get
+                ' SelectionChanged fires before CurrentRow moves, so read the selected row first.
+                If SelectedRows.Count > 0 Then Return SelectedRows(0).Tag
+                Return If(CurrentRow Is Nothing, Nothing, CurrentRow.Tag)
+            End Get
+        End Property
+
+        ''' <summary>Selects the row whose Tag matches; returns False when not found.</summary>
+        Public Function SelectWhere(match As Func(Of Object, Boolean)) As Boolean
+            For Each row As DataGridViewRow In Rows
+                If row.Tag IsNot Nothing AndAlso match(row.Tag) Then
+                    CurrentCell = row.Cells(0)
+                    row.Selected = True
+                    If Not row.Displayed Then FirstDisplayedScrollingRowIndex = row.Index
+                    Return True
+                End If
+            Next
+            Return False
+        End Function
+
+        Protected Overrides Function ProcessDialogKey(keyData As Keys) As Boolean
+            If keyData = Keys.Enter AndAlso CurrentRow IsNot Nothing Then
+                RaiseEvent RowActivated(Me, EventArgs.Empty)
+                Return True
+            End If
+            Return MyBase.ProcessDialogKey(keyData)
+        End Function
+
+        Protected Overrides Function ProcessDataGridViewKey(e As KeyEventArgs) As Boolean
+            If e.KeyCode = Keys.Enter AndAlso CurrentRow IsNot Nothing Then
+                RaiseEvent RowActivated(Me, EventArgs.Empty)
+                Return True
+            End If
+            Return MyBase.ProcessDataGridViewKey(e)
+        End Function
+
+        Protected Overrides Sub OnCellDoubleClick(e As DataGridViewCellEventArgs)
+            MyBase.OnCellDoubleClick(e)
+            If e.RowIndex >= 0 Then RaiseEvent RowActivated(Me, EventArgs.Empty)
+        End Sub
+
+        Protected Overrides Sub OnPaint(e As PaintEventArgs)
+            MyBase.OnPaint(e)
+            If Rows.Count = 0 AndAlso _emptyText.Length > 0 Then
+                Dim r As New Rectangle(0, ColumnHeadersHeight + Theme.Dpi(24), Width, Theme.Dpi(60))
+                Gfx.Text(e.Graphics, _emptyText, Theme.Body, Theme.Slate, r, TextFormatFlags.HorizontalCenter Or TextFormatFlags.Top)
+            End If
+        End Sub
+
+        ''' <summary>Draws an Active/Inactive style pill in a cell (monochrome: filled vs outlined).</summary>
+        Public Shared Sub PaintPill(e As DataGridViewCellPaintingEventArgs, text As String, filled As Boolean)
+            e.PaintBackground(e.CellBounds, (e.State And DataGridViewElementStates.Selected) <> 0)
+            Dim g = e.Graphics
+            Gfx.HighQuality(g)
+            Dim selected = (e.State And DataGridViewElementStates.Selected) <> 0
+            Dim w = Gfx.MeasureLine(text, Theme.Caption).Width + Theme.Dpi(20)
+            Dim h = Theme.Dpi(22)
+            Dim r As New RectangleF(e.CellBounds.Left + Theme.Dpi(12), e.CellBounds.Top + (e.CellBounds.Height - h) / 2.0F, w, h)
+            Dim fore As Color
+            If filled Then
+                Gfx.FillRounded(g, If(selected, Color.White, Theme.Ink), r, h / 2.0F)
+                fore = If(selected, Theme.Ink, Color.White)
+            Else
+                Gfx.DrawRounded(g, If(selected, Theme.Silver, Theme.Silver), r, h / 2.0F, Theme.DpiF(1), dashed:=True)
+                fore = If(selected, Color.White, Theme.Slate)
+            End If
+            Gfx.Text(g, text, Theme.Caption, fore, Rectangle.Round(r), TextFormatFlags.HorizontalCenter Or TextFormatFlags.VerticalCenter)
+            e.Handled = True
+        End Sub
+
+    End Class
+
+End Namespace

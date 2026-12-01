@@ -31,7 +31,8 @@ Read `PLAN.md` first. It is the source of truth for scope, screens, schema and s
 
 ## Uniqueness
 - Write everything fresh. **Don't read, copy, or reference files outside this folder**, with one exception: the studio's LenSync billing repo (`..\LenSync`) may be read **for its theme only** (same company, so the look must match). Never copy its code or assets.
-- Naming: views `*View`, drawers `*Drawer`, kit controls `Ls*`, control prefixes `txt/cbo/dgv/btn/chk/dtp/lbl` (`dtp` only for report date ranges).
+- Naming: views `*View`, drawers `*Drawer`, kit controls `Ls*`, control prefixes `txt/cbo/dgv/btn/chk/dtp/lbl`. `dtp` means the kit's `LsDatePicker`, used only for settings dates (closed dates) and report ranges, never for appointment times.
+- Views inherit `ModuleView` (header, body, inspector, F5/Ctrl+F hooks); add/edit drawers inherit `FormDrawer`.
 - AssemblyInfo: client names only. Release builds without PDB paths.
 
 ## Conventions
