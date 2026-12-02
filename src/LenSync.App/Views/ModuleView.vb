@@ -42,6 +42,59 @@ Namespace Views
             Font = Theme.Body
             Body.BackColor = Theme.Snow
             Controls.Add(Body)
+            If Svc IsNot Nothing Then AddHandler Svc.ScheduleChanged, AddressOf OnScheduleChanged
+        End Sub
+
+        Private _stale As Boolean
+
+        ''' <summary>
+        ''' True for views that show appointments or free times: they reload when another view saves a booking or the
+        ''' hours change. A hidden view reloads the next time it is shown. Off by default, so settings pages never
+        ''' lose unsaved edits.
+        ''' </summary>
+        Protected Overridable ReadOnly Property RefreshOnScheduleChange As Boolean
+            Get
+                Return False
+            End Get
+        End Property
+
+        ''' <summary>True when Ctrl+F has a search box to focus in this view.</summary>
+        Public Overridable ReadOnly Property HasSearch As Boolean
+            Get
+                Return False
+            End Get
+        End Property
+
+        ''' <summary>Ctrl+N inside this view. Returns False when the view can't book, so the shell goes to Appointments.</summary>
+        Public Overridable Function TryNewAppointment() As Boolean
+            Return False
+        End Function
+
+        ''' <summary>Tells other open views that appointments or hours changed (this view has reloaded itself).</summary>
+        Protected Sub AnnounceScheduleChange()
+            If Svc IsNot Nothing Then Svc.NotifyScheduleChanged(Me)
+        End Sub
+
+        Private Sub OnScheduleChanged(source As Object)
+            If source Is Me OrElse Not RefreshOnScheduleChange OrElse IsDisposed Then Return
+            If Parent IsNot Nothing Then
+                RefreshView()
+            Else
+                _stale = True
+            End If
+        End Sub
+
+        Protected Overrides Sub OnParentChanged(e As EventArgs)
+            MyBase.OnParentChanged(e)
+            If Parent IsNot Nothing AndAlso _stale Then
+                _stale = False
+                RefreshView()
+            End If
+        End Sub
+
+        Protected Overrides Sub Dispose(disposing As Boolean)
+            If disposing AndAlso Svc IsNot Nothing Then RemoveHandler Svc.ScheduleChanged, AddressOf OnScheduleChanged
+            MyBase.Dispose(disposing)
         End Sub
 
         Public Property Title As String

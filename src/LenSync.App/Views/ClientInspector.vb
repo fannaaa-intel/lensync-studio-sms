@@ -166,7 +166,7 @@ Namespace Views
             Gfx.Text(g, "HISTORY", Theme.Caption, Theme.Slate, New Rectangle(Pad, y, InnerWidth, Theme.Dpi(18)))
             y += Theme.Dpi(24)
             If _profile.History.Count = 0 Then
-                Gfx.Paragraph(g, "No appointments yet. Bookings appear here from Sprint 3.", Theme.Small, Theme.Slate, New Rectangle(Pad, y, InnerWidth, Theme.Dpi(40)))
+                Gfx.Paragraph(g, "No appointments yet. Book one from Appointments (Ctrl+N).", Theme.Small, Theme.Slate, New Rectangle(Pad, y, InnerWidth, Theme.Dpi(40)))
                 Return
             End If
             Dim rowH = Theme.Dpi(48)

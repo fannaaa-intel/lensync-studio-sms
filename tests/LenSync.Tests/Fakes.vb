@@ -59,6 +59,50 @@ Friend NotInheritable Class FakeUserRepository
         u.LockedUntil = Nothing
     End Sub
 
+    Public ReadOnly Audits As New List(Of AuditEntry)
+
+    Public Function ListAll() As List(Of AppUser) Implements IUserRepository.ListAll
+        Return Users.OrderByDescending(Function(u) u.IsActive).ThenBy(Function(u) u.FullName).ToList()
+    End Function
+
+    Public Function UsernameTaken(username As String, excludeId As Integer?) As Boolean Implements IUserRepository.UsernameTaken
+        Return Users.Any(Function(u) String.Equals(u.Username, username, StringComparison.OrdinalIgnoreCase) AndAlso (Not excludeId.HasValue OrElse u.UserId <> excludeId.Value))
+    End Function
+
+    Public Function InsertUser(u As AppUser, audit As AuditEntry) As Integer Implements IUserRepository.InsertUser
+        u.UserId = Users.Count + 1
+        Users.Add(u)
+        If audit IsNot Nothing Then
+            audit.EntityId = u.UserId
+            Audits.Add(audit)
+        End If
+        Return u.UserId
+    End Function
+
+    Public Sub UpdateAccount(userId As Integer, fullName As String, role As UserRole, audit As AuditEntry) Implements IUserRepository.UpdateAccount
+        Dim u = FindById(userId)
+        u.FullName = fullName
+        u.Role = role
+        Audits.Add(audit)
+    End Sub
+
+    Public Sub SetActive(userId As Integer, active As Boolean, audit As AuditEntry) Implements IUserRepository.SetActive
+        Dim u = FindById(userId)
+        u.IsActive = active
+        u.FailedAttempts = 0
+        u.LockedUntil = Nothing
+        Audits.Add(audit)
+    End Sub
+
+    Public Sub ResetPassword(userId As Integer, passwordHash As String, audit As AuditEntry) Implements IUserRepository.ResetPassword
+        Dim u = FindById(userId)
+        u.PasswordHash = passwordHash
+        u.MustChangePassword = True
+        u.FailedAttempts = 0
+        u.LockedUntil = Nothing
+        Audits.Add(audit)
+    End Sub
+
 End Class
 
 ''' <summary>Records audit calls so tests can check them.</summary>

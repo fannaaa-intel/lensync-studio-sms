@@ -121,6 +121,27 @@ Namespace Services
             Return Result.Success("Password changed.")
         End Function
 
+        ''' <summary>
+        ''' Unlocks the idle-lock screen (PLAN.md §6.1): checks the signed-in user's own password. The screen signs
+        ''' out after <see cref="MaxFailedAttempts"/> wrong tries, so the sign-in counters aren't touched here.
+        ''' A deactivated account can't unlock.
+        ''' </summary>
+        Public Function Unlock(session As SessionUser, password As String) As Result
+            If session Is Nothing Then Return Result.Fail("Sign in again.")
+            If String.IsNullOrEmpty(password) Then Return Result.Fail("Enter your password.")
+            Dim user = _users.FindById(session.UserId)
+            If user Is Nothing OrElse Not user.IsActive Then Return Result.Fail("This account was turned off. Sign out and ask the Owner.")
+            If Not PasswordHasher.Verify(password, user.PasswordHash) Then Return Result.Fail("That password isn't right.")
+            _audit.Record(user.UserId, AuditActions.ScreenUnlocked, "users", user.UserId, Nothing)
+            Return Result.Success()
+        End Function
+
+        Public Sub RecordLock(session As SessionUser, idleMinutes As Integer)
+            If session Is Nothing Then Return
+            _audit.Record(session.UserId, AuditActions.ScreenLocked, "users", session.UserId,
+                          If(idleMinutes > 0, $"After {idleMinutes} idle minutes", "Locked by the user"))
+        End Sub
+
         Public Sub Logout(session As SessionUser)
             If session Is Nothing Then Return
             _audit.Record(session.UserId, AuditActions.Logout, "users", session.UserId, Nothing)

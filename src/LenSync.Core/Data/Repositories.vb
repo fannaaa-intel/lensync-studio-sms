@@ -2,6 +2,7 @@ Option Strict On
 Option Explicit On
 Option Infer On
 
+Imports LenSync.Core.Common
 Imports LenSync.Core.Models
 
 Namespace Data
@@ -14,6 +15,24 @@ Namespace Data
         Sub SaveLoginFailure(userId As Integer, failedAttempts As Integer, lockedUntil As DateTime?)
         Sub SaveLoginSuccess(userId As Integer, at As DateTime)
         Sub UpdatePassword(userId As Integer, passwordHash As String, mustChange As Boolean)
+
+        ' Sprint 5: staff accounts (each write saves its audit row in the same transaction).
+        Function ListAll() As List(Of AppUser)
+        Function UsernameTaken(username As String, excludeId As Integer?) As Boolean
+        Function InsertUser(u As AppUser, audit As AuditEntry) As Integer
+        Sub UpdateAccount(userId As Integer, fullName As String, role As UserRole, audit As AuditEntry)
+        Sub SetActive(userId As Integer, active As Boolean, audit As AuditEntry)
+        ''' <summary>New temporary password: must change at next sign-in, failed count and lock cleared.</summary>
+        Sub ResetPassword(userId As Integer, passwordHash As String, audit As AuditEntry)
+    End Interface
+
+    ''' <summary>The report queries (Sprint 5). All read-only; ranges are [from, to).</summary>
+    Public Interface IReportRepository
+        ''' <summary>Appointments starting in the range, any status, with cancel details. <paramref name="clientId"/> narrows to one client.</summary>
+        Function Appointments(fromDate As DateTime?, toDate As DateTime?, clientId As Integer?) As List(Of ReportAppointment)
+        Function AddonLines(fromDate As DateTime?, toDate As DateTime?, clientId As Integer?) As List(Of ReportAddonLine)
+        Function Clients(includeArchived As Boolean, clientId As Integer?) As List(Of ReportClient)
+        Function Activity(fromDate As DateTime, toDate As DateTime, userId As Integer?, limit As Integer) As List(Of ReportActivity)
     End Interface
 
     ''' <summary>Audit storage used by <see cref="Services.AuditService"/>.</summary>
@@ -83,6 +102,42 @@ Namespace Data
         Function InsertPhotographer(p As Photographer, audit As AuditEntry) As Integer
         Sub UpdatePhotographer(p As Photographer, audit As AuditEntry)
         Sub SetPhotographerActive(photographerId As Integer, active As Boolean, audit As AuditEntry)
+        ''' <summary>Records a finished backup (studio_profile.last_backup_at) with its audit row.</summary>
+        Sub MarkBackup(at As DateTime, audit As AuditEntry)
+    End Interface
+
+    ''' <summary>Appointments and the data the scheduling rule reads (Sprint 3).</summary>
+    Public Interface IAppointmentRepository
+        ''' <summary>
+        ''' Slot step, buffer, hours, closed dates in [from, to) and the active appointments that overlap it.
+        ''' Appointments come from one query, so a whole month loads at once (PLAN.md §6.5A).
+        ''' </summary>
+        Function LoadSchedule(fromDate As DateTime, toDate As DateTime) As ScheduleSnapshot
+
+        ''' <summary>
+        ''' In one transaction: locks the single <c>studio_profile</c> row (<c>SELECT … FOR UPDATE</c>), reloads the
+        ''' schedule for the booking's day, and calls <paramref name="validate"/>. Only if it passes does it write:
+        ''' a new appointment (new ref code, add-on snapshots, status log), a reschedule (new linked appointment and
+        ''' the old one set to Rescheduled) or an edit (<see cref="BookingWrite.UpdateId"/>), plus the audit row.
+        ''' </summary>
+        Function Book(write As BookingWrite, validate As Func(Of ScheduleSnapshot, Result)) As Result(Of BookingOutcome)
+
+        Function Search(filter As AppointmentFilter) As List(Of AppointmentListItem)
+        Function GetDetail(appointmentId As Integer) As AppointmentDetail
+
+        ''' <summary>
+        ''' Per day and status: how many appointments start in [from, to) and their total minutes (one GROUP BY
+        ''' query). Feeds the Today KPIs and the bookings calendar (Sprint 4).
+        ''' </summary>
+        Function DayTotals(fromDate As DateTime, toDate As DateTime) As List(Of DayStatusTotal)
+
+        ''' <summary>
+        ''' Moves an appointment from <paramref name="expectedFrom"/> to <paramref name="toStatus"/> with its status-log
+        ''' and audit rows. Returns False (and changes nothing) when the row is no longer in <paramref name="expectedFrom"/>,
+        ''' e.g. another PC changed it first.
+        ''' </summary>
+        Function ChangeStatus(appointmentId As Integer, expectedFrom As AppointmentStatus, toStatus As AppointmentStatus,
+                              remark As String, cancelReason As String, userId As Integer, audit As AuditEntry) As Boolean
     End Interface
 
 End Namespace

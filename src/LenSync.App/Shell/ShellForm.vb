@@ -17,10 +17,20 @@ Namespace Shell
     ''' <summary>
     ''' The single main window (PLAN.md §5): dark top strip with text tabs, view host in the middle, an inspector
     ''' panel on the right and a status bar. Opens maximized. Views swap inside; drawers slide over the host.
-    ''' Sprint 1: every module is a <see cref="PlaceholderView"/>.
+    ''' Locks itself after the studio's idle time (PLAN.md §6.1) and reminds the Owner to back up (§6.7).
     ''' </summary>
     Public NotInheritable Class ShellForm
         Inherits Form
+        Implements IMessageFilter
+
+        Private Const WM_KEYDOWN As Integer = &H100, WM_SYSKEYDOWN As Integer = &H104, WM_MOUSEMOVE As Integer = &H200
+        Private Const WM_LBUTTONDOWN As Integer = &H201, WM_RBUTTONDOWN As Integer = &H204, WM_MOUSEWHEEL As Integer = &H20A
+
+        Private ReadOnly tmrIdle As New Timer With {.Interval = 10000}
+        Private _lastInput As Integer = Environment.TickCount
+        Private _lastMouse As Point
+        Private _idleMinutes As Integer
+        Private _locked As Boolean
 
         Private ReadOnly _services As AppServices
         Private ReadOnly _user As SessionUser
@@ -73,7 +83,100 @@ Namespace Shell
 
             AddHandler tmrClock.Tick, Sub(s, e) pnlStatus.Invalidate()
             tmrClock.Start()
+            AddHandler tmrIdle.Tick, Sub(s, e) CheckIdle()
+            AddHandler _services.ScheduleChanged, AddressOf OnScheduleChanged
+            LoadIdleMinutes()
             navMain.SelectKey("today")
+        End Sub
+
+        ' ---------------------------------------------------------------- idle lock
+        ''' <summary>The studio profile's idle-lock minutes (Settings → Studio profile).</summary>
+        Private Sub LoadIdleMinutes()
+            Try
+                Dim p = _services.StudioSettings.GetProfile()
+                _idleMinutes = If(p Is Nothing, 15, p.IdleLockMin)
+            Catch ex As Exception
+                AppLog.Error("Idle-lock minutes couldn't be read.", ex)
+                _idleMinutes = 15
+            End Try
+        End Sub
+
+        Private Sub OnScheduleChanged(source As Object)
+            ' A saved studio profile may change the idle-lock minutes.
+            If TypeOf source Is StudioProfilePage Then LoadIdleMinutes()
+        End Sub
+
+        ''' <summary>Notes keyboard and mouse activity anywhere in LenSync (an idle window locks; a busy one doesn't).</summary>
+        Public Function PreFilterMessage(ByRef m As Message) As Boolean Implements IMessageFilter.PreFilterMessage
+            Select Case m.Msg
+                Case WM_KEYDOWN, WM_SYSKEYDOWN, WM_LBUTTONDOWN, WM_RBUTTONDOWN, WM_MOUSEWHEEL
+                    _lastInput = Environment.TickCount
+                Case WM_MOUSEMOVE
+                    ' Ignore synthetic moves with no real change of position.
+                    Dim p = Cursor.Position
+                    If p <> _lastMouse Then
+                        _lastMouse = p
+                        _lastInput = Environment.TickCount
+                    End If
+            End Select
+            Return False
+        End Function
+
+        Private Sub CheckIdle()
+            If _locked OrElse _idleMinutes <= 0 Then Return
+            If CLng(Environment.TickCount - _lastInput) < CLng(_idleMinutes) * 60000L Then Return
+            ' Don't pop the lock over another dialog (print, save, a confirmation); it locks once that closes.
+            If Application.OpenForms.Cast(Of Form)().Any(Function(f) f IsNot Me AndAlso f.Modal) Then Return
+            Lock($"after {_idleMinutes} minutes without activity", _idleMinutes)
+        End Sub
+
+        ''' <summary>Locks now (Ctrl+L, My account, the account drawer).</summary>
+        Public Sub LockNow()
+            If drwAccount.IsOpen Then drwAccount.CloseDrawer()
+            Lock("by you at " & Clock.Now.ToString(Theme.TimeFormat, Globalization.CultureInfo.GetCultureInfo("en-US")), 0)
+        End Sub
+
+        Private Sub Lock(reason As String, idleMinutes As Integer)
+            If _locked OrElse IsDisposed Then Return
+            _locked = True
+            Try
+                _services.Auth.RecordLock(_user, idleMinutes)
+                If Not LockScreenForm.Run(Me, _services, _user, reason) Then
+                    SignOutQuietly()
+                    Return
+                End If
+            Finally
+                _locked = False
+                _lastInput = Environment.TickCount
+            End Try
+            Activate()
+        End Sub
+
+        ''' <summary>Ends the session without asking (after a restore, or from the lock screen).</summary>
+        Public Sub SignOutQuietly()
+            _services.Auth.Logout(_user)
+            ExitReason = ShellExit.SignedOut
+            Close()
+        End Sub
+
+        ' ---------------------------------------------------------------- backup reminder
+        Private Sub RemindAboutBackup()
+            Dim due As Boolean
+            Dim last As DateTime? = Nothing
+            Try
+                due = _services.Backup.ReminderDue(_user)
+                If due Then last = _services.StudioSettings.GetProfile().LastBackupAt
+            Catch ex As Exception
+                AppLog.Error("The backup reminder couldn't check the last backup.", ex)
+                Return
+            End Try
+            If Not due Then Return
+            Dim title = If(last.HasValue, $"It's been {CInt(Math.Floor((Clock.Now - last.Value).TotalDays))} days since the last backup.", "The studio's data hasn't been backed up yet.")
+            If LsDialog.Confirm(Me, title, "A backup takes a few seconds and protects every appointment, client and setting. Make one now?", "Open Backup", "Later") Then
+                navMain.SelectKey("settings")
+                Dim sv = TryCast(_current, SettingsView)
+                If sv IsNot Nothing Then sv.ShowSection("backup")
+            End If
         End Sub
 
         ' ---------------------------------------------------------------- views
@@ -99,9 +202,14 @@ Namespace Shell
         ''' <summary>Real modules from Sprint 2 on; the rest stay placeholders until their sprint.</summary>
         Private Function CreateView(key As String, info As ViewInfo) As Control
             Select Case key
+                Case "today" : Return New TodayView(_services, _user)
+                Case "availability" : Return New AvailabilityView(_services, _user)
+                Case "calendar" : Return New CalendarView(_services, _user)
+                Case "appointments" : Return New AppointmentsView(_services, _user)
                 Case "clients" : Return New ClientsView(_services, _user)
                 Case "services" : Return New ServicesView(_services, _user)
                 Case "settings" : Return New SettingsView(_services, _user)
+                Case "reports" : Return New ReportsView(_services, _user)
                 Case Else : Return New PlaceholderView(info)
             End Select
         End Function
@@ -209,7 +317,7 @@ Namespace Shell
             End Using
             Dim leftText = $"Connected · {_services.Settings.Describe()}      {_studioName}"
             Gfx.Text(g, leftText, Theme.Hint, Theme.Charcoal, New Rectangle(x + d + Theme.Dpi(8), 0, w \ 2, h))
-            Dim rightText = $"F5 Refresh · Ctrl+1–8 Switch tab · Esc Close      {Clock.Now.ToString(Theme.DateFormat)} · {Clock.Now.ToString(Theme.TimeFormat)}"
+            Dim rightText = $"Ctrl+N New appointment · Ctrl+F Search · F5 Refresh · Ctrl+L Lock · Esc Close      {Clock.Now.ToString(Theme.DateFormat)} · {Clock.Now.ToString(Theme.TimeFormat)}"
             Gfx.Text(g, rightText, Theme.Hint, Theme.Slate, New Rectangle(w \ 2, 0, w \ 2 - Theme.Dpi(20), h), TextFormatFlags.Right Or TextFormatFlags.VerticalCenter)
         End Sub
 
@@ -273,6 +381,10 @@ Namespace Shell
                                               End If
                                           End Sub
             body.Controls.Add(btnPassword)
+            Dim btnLock As New LsButton With {.Text = "Lock screen (Ctrl+L)", .Kind = LsButtonKind.Ghost, .Glyph = Glyphs.Lock}
+            btnLock.Bounds = New Rectangle(Theme.Dpi(Theme.Pad), btnPassword.Bottom + Theme.Dpi(8), w, Theme.Dpi(Theme.ButtonHeight))
+            AddHandler btnLock.Click, Sub(s, e) LockNow()
+            body.Controls.Add(btnLock)
 
             Dim btnSignOut As New LsButton With {.Text = "Sign out", .Kind = LsButtonKind.Primary, .Glyph = Glyphs.SignOut}
             btnSignOut.Dock = DockStyle.Fill
@@ -311,6 +423,10 @@ Namespace Shell
             Else
                 LsToast.Pop(Me, $"Welcome, {_user.FirstName}. Signed in as {_user.RoleName}.", LsToastKind.Info)
             End If
+            _lastInput = Environment.TickCount
+            Application.AddMessageFilter(Me)
+            tmrIdle.Start()
+            BeginInvoke(New Action(AddressOf RemindAboutBackup))
         End Sub
 
         Protected Overrides Function ProcessCmdKey(ByRef msg As Message, keyData As Keys) As Boolean
@@ -321,15 +437,26 @@ Namespace Shell
                     Return True
                 End If
                 If k = Keys.N Then
-                    LsToast.Pop(Me, "New appointments arrive in Sprint 3.")
+                    ' New appointment: Today, Calendar and Availability book over themselves (Availability with the
+                    ' picked time); other modules switch to Appointments first.
+                    Dim mv = TryCast(_current, ModuleView)
+                    If mv Is Nothing OrElse Not mv.TryNewAppointment() Then
+                        navMain.SelectKey("appointments")
+                        Dim av = TryCast(_current, ModuleView)
+                        If av IsNot Nothing Then av.TryNewAppointment()
+                    End If
+                    Return True
+                End If
+                If k = Keys.L Then
+                    LockNow()
                     Return True
                 End If
                 If k = Keys.F Then
-                    If TypeOf _current Is ModuleView Then
-                        DirectCast(_current, ModuleView).FocusSearch()
-                    Else
-                        LsToast.Pop(Me, "Search works in Clients now, and in Appointments from Sprint 3.")
-                    End If
+                    ' Search where there is a search box; elsewhere, Appointments' search.
+                    Dim mv = TryCast(_current, ModuleView)
+                    If mv Is Nothing OrElse Not mv.HasSearch Then navMain.SelectKey("appointments")
+                    mv = TryCast(_current, ModuleView)
+                    If mv IsNot Nothing Then mv.FocusSearch()
                     Return True
                 End If
             End If
@@ -340,15 +467,40 @@ Namespace Shell
                 LsToast.Pop(Me, "Refreshed.")
                 Return True
             End If
-            If keyData = Keys.Escape AndAlso drwAccount.IsOpen Then
-                drwAccount.CloseDrawer()
-                Return True
+            If keyData = Keys.Escape Then
+                ' Esc closes the top drawer wherever the focus is (drawers also close on Esc from inside).
+                If drwAccount.IsOpen Then
+                    drwAccount.CloseDrawer()
+                    Return True
+                End If
+                Dim open = OpenDrawers(pnlHost).FirstOrDefault()
+                If open IsNot Nothing Then
+                    open.CloseDrawer()
+                    Return True
+                End If
             End If
             Return MyBase.ProcessCmdKey(msg, keyData)
         End Function
 
+        ''' <summary>Open drawers under <paramref name="root"/>, topmost first (z-order: index 0 is in front).</summary>
+        Private Shared Iterator Function OpenDrawers(root As Control) As IEnumerable(Of LsDrawer)
+            For Each c As Control In root.Controls
+                Dim d = TryCast(c, LsDrawer)
+                If d IsNot Nothing AndAlso d.IsOpen AndAlso d.Visible Then Yield d
+            Next
+            For Each c As Control In root.Controls
+                If TypeOf c Is LsDrawer Then Continue For
+                For Each d In OpenDrawers(c)
+                    Yield d
+                Next
+            Next
+        End Function
+
         Protected Overrides Sub OnFormClosed(e As FormClosedEventArgs)
             tmrClock.Stop()
+            tmrIdle.Stop()
+            Application.RemoveMessageFilter(Me)
+            RemoveHandler _services.ScheduleChanged, AddressOf OnScheduleChanged
             If ExitReason = ShellExit.Quit Then _services.Auth.Logout(_user)
             MyBase.OnFormClosed(e)
         End Sub
@@ -356,6 +508,7 @@ Namespace Shell
         Protected Overrides Sub Dispose(disposing As Boolean)
             If disposing Then
                 tmrClock.Dispose()
+                tmrIdle.Dispose()
                 For Each v In _views.Values
                     v.Dispose()
                 Next

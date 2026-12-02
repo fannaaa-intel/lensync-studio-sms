@@ -195,6 +195,247 @@ Public Class DbIntegrationTests
         Assert.AreEqual(1L, Convert.ToInt64(Scalar("SELECT COUNT(*) FROM audit_log WHERE action = 'CLOSED_DATE_REMOVED'")))
     End Sub
 
+    ''' <summary>A set-up studio with one client and three Family bookings on a coming Tuesday (one cancelled).</summary>
+    Private Function SeedStudio(ByRef staff As SessionUser, ByRef owner As SessionUser, ByRef tue As DateTime) As Db
+        Assert.IsTrue(New ConnectionService(New ConfigStore(IO.Path.GetTempPath())).Install(_settings).Ok)
+        Dim db As New Db(_settings)
+        owner = New SetupService(New StudioRepository(db)).Complete(New SetupInput With {
+            .Profile = New StudioProfile With {.StudioName = "Harbor Light", .RefPrefix = "LS"}, .Hours = BusinessHour.Defaults(),
+            .OwnerFullName = "Studio Owner", .OwnerUsername = "owner", .OwnerPassword = "lensync26", .OwnerPasswordConfirm = "lensync26"}).Value
+        staff = New SessionUser(owner.UserId, "Studio Owner", "owner", UserRole.Owner, False)
+        Dim clock As New FixedClock(db.ServerNow())
+        tue = Bench.NextDow(clock.Now.Date.AddDays(3), DayOfWeek.Tuesday)
+        Dim clientId = New ClientService(New ClientRepository(db)).Save(staff, New ClientInput With {.FullName = "Rhea Agustin", .Mobile = "09175550140"}).Value
+        Dim appts As New AppointmentService(New AppointmentRepository(db), New CatalogRepository(db), New ClientRepository(db), New StudioRepository(db), clock)
+        Dim family = appts.ListPackages().Single(Function(p) p.Name = "Family / Barkada")
+        Dim ids As New List(Of Integer)
+        For Each hh In {9, 11, 15}
+            Dim r = appts.Create(staff, New AppointmentInput With {.ClientId = clientId, .PackageId = family.PackageId, .PaxCount = 4, .StartAt = tue.AddHours(hh)})
+            Assert.IsTrue(r.Ok, r.Message)
+            ids.Add(r.Value.AppointmentId)
+        Next
+        Assert.IsTrue(appts.Cancel(staff, ids(2), "Did not arrive").Ok)
+        Return db
+    End Function
+
+    <TestMethod>
+    Public Sub Reports_OnRealServer_EveryQueryRunsUnderStrictMode()
+        Dim staff As SessionUser = Nothing, owner As SessionUser = Nothing, tue As DateTime
+        Dim db = SeedStudio(staff, owner, tue)
+        Dim reports As New ReportService(New ReportRepository(db), New StudioRepository(db), New FixedClock(db.ServerNow()))
+        For Each k In ReportService.Available(owner)
+            Dim r = reports.Build(owner, New ReportRequest With {.Kind = k, .FromDate = tue.AddDays(-1), .ToDate = tue.AddDays(1), .IncludeArchived = True})
+            Assert.IsTrue(r.Ok, k.ToString() & ": " & r.Message)
+        Next
+        Dim cancellations = reports.Build(owner, New ReportRequest With {.Kind = ReportKind.Cancellations, .FromDate = tue, .ToDate = tue}).Value
+        Dim row = cancellations.DataSets("Rows").Cast(Of CancellationRow)().Single()
+        Assert.AreEqual("Did not arrive", row.Reason)
+        StringAssert.Contains(row.CancelledText, "by Studio Owner")
+        StringAssert.Contains(cancellations.SummaryText, "1 cancellation out of 3 bookings")
+        Dim directory = reports.Build(owner, New ReportRequest With {.Kind = ReportKind.ClientDirectory}).Value
+        Dim client = directory.DataSets("Rows").Cast(Of DirectoryRow)().Single()
+        Assert.AreEqual(2, client.Booked)
+        Assert.AreEqual(1, client.Cancelled)
+        Dim log = reports.Build(owner, New ReportRequest With {.Kind = ReportKind.ActivityLog, .FromDate = Date.Today.AddDays(-1), .ToDate = Date.Today.AddDays(1)}).Value
+        Assert.IsTrue(log.RowCount("Rows") >= 4, "setup, client and bookings are in the log")
+    End Sub
+
+    <TestMethod>
+    Public Sub Staff_OnRealServer_CreateSignInWithTempPassword_ResetAndTurnOff()
+        Dim staff As SessionUser = Nothing, owner As SessionUser = Nothing, tue As DateTime
+        Dim db = SeedStudio(staff, owner, tue)
+        Dim users As New UserRepository(db)
+        Dim svc As New StaffService(users)
+        Dim auth As New AuthService(users, New AuditService(New AuditRepository(db)))
+        Dim created = svc.Create(owner, New StaffInput With {.FullName = "Mika Santos", .Username = "mika", .Role = UserRole.Staff})
+        Assert.IsTrue(created.Ok, created.Message)
+        Assert.AreEqual("username", svc.Create(owner, New StaffInput With {.FullName = "Other", .Username = "MIKA"}).Field)
+        Dim login = auth.Login("mika", created.Value.TempPassword)
+        Assert.AreEqual(LoginOutcome.Success, login.Outcome)
+        Assert.IsTrue(login.User.MustChangePassword)
+        Dim reset = svc.ResetPassword(owner, created.Value.UserId)
+        Assert.IsTrue(reset.Ok)
+        Assert.AreEqual(LoginOutcome.InvalidCredentials, auth.Login("mika", created.Value.TempPassword).Outcome)
+        Assert.IsTrue(svc.SetActive(owner, created.Value.UserId, False).Ok)
+        Assert.AreEqual(LoginOutcome.Inactive, auth.Login("mika", reset.Value.TempPassword).Outcome)
+        Assert.IsFalse(svc.SetActive(owner, owner.UserId, False).Ok)
+        Assert.AreEqual(1L, Convert.ToInt64(Scalar("SELECT COUNT(*) FROM audit_log WHERE action = 'STAFF_CREATED'")))
+        Assert.AreEqual(0L, Convert.ToInt64(Scalar($"SELECT COUNT(*) FROM audit_log WHERE details LIKE '%{created.Value.TempPassword}%'")), "no password in the log")
+    End Sub
+
+    <TestMethod>
+    Public Sub Backup_OnRealServer_DumpsAndRestoresWithXamppTools()
+        If BackupService.ResolveToolsFolder(Nothing) Is Nothing Then Assert.Inconclusive("XAMPP's mysqldump.exe / mysql.exe aren't on this PC.")
+        Dim staff As SessionUser = Nothing, owner As SessionUser = Nothing, tue As DateTime
+        Dim db = SeedStudio(staff, owner, tue)
+        Dim folder = IO.Path.Combine(IO.Path.GetTempPath(), "lensync-it-bk-" & Guid.NewGuid().ToString("N").Substring(0, 8))
+        Try
+            Dim config As New ConfigStore(IO.Path.Combine(folder, "cfg"))
+            config.SaveBackupSettings(New BackupSettings With {.BackupFolder = IO.Path.Combine(folder, "files")})
+            Dim backup As New BackupService(_settings, New StudioRepository(db), config, New ProcessRunner(), New AuditService(New AuditRepository(db)))
+            Dim made = backup.BackupNow(owner)
+            Assert.IsTrue(made.Ok, made.Message)
+            Assert.IsTrue(BackupService.CheckDumpFile(made.Value.FilePath).Ok, "the dump is a complete LenSync backup")
+            Assert.IsNotNull(New StudioRepository(db).GetProfile().LastBackupAt)
+
+            ' Change the data, then restore: the change is gone and a safety copy exists.
+            Scalar("UPDATE clients SET full_name = 'Changed After Backup'")
+            Dim restored = backup.Restore(owner, made.Value.FilePath)
+            Assert.IsTrue(restored.Ok, restored.Message)
+            Assert.AreEqual("Rhea Agustin", CStr(Scalar("SELECT full_name FROM clients LIMIT 1")))
+            Assert.IsTrue(BackupService.ListFiles(IO.Path.Combine(folder, "files")).Any(Function(f) f.FileName.Contains("before-restore")))
+            Assert.AreEqual(1L, Convert.ToInt64(Scalar("SELECT COUNT(*) FROM audit_log WHERE action = 'DATABASE_RESTORED'")))
+        Finally
+            Try
+                IO.Directory.Delete(folder, True)
+            Catch
+            End Try
+        End Try
+    End Sub
+
+    <TestMethod>
+    Public Sub FrontDesk_OnRealServer_DayTotals_Week_Month_Confirmations_AndSlip()
+        Assert.IsTrue(New ConnectionService(New ConfigStore(IO.Path.GetTempPath())).Install(_settings).Ok)
+        Dim db As New Db(_settings)
+        Dim owner = New SetupService(New StudioRepository(db)).Complete(New SetupInput With {
+            .Profile = New StudioProfile With {.StudioName = "Harbor Light", .RefPrefix = "LS", .Address = "Rizal St., Aparri"}, .Hours = BusinessHour.Defaults(),
+            .OwnerFullName = "Studio Owner", .OwnerUsername = "owner", .OwnerPassword = "lensync26", .OwnerPasswordConfirm = "lensync26"}).Value
+        Dim staff As New SessionUser(owner.UserId, "Front Desk", "staff", UserRole.Staff, False)
+        Dim serverNow = db.ServerNow()
+        Dim clock As New FixedClock(serverNow)
+        Dim tue = Bench.NextDow(serverNow.Date.AddDays(3), DayOfWeek.Tuesday)
+        Dim clientId = New ClientService(New ClientRepository(db)).Save(staff, New ClientInput With {.FullName = "Rhea Agustin", .Mobile = "09175550140"}).Value
+        Dim appts As New AppointmentService(New AppointmentRepository(db), New CatalogRepository(db), New ClientRepository(db), New StudioRepository(db), clock)
+        Dim desk As New FrontDeskService(New AppointmentRepository(db), New StudioRepository(db), clock)
+        Dim family = appts.ListPackages().Single(Function(p) p.Name = "Family / Barkada")
+        Dim book = Function(hh As Integer) appts.Create(staff, New AppointmentInput With {.ClientId = clientId, .PackageId = family.PackageId, .PaxCount = 4, .StartAt = tue.AddHours(hh)})
+
+        Dim a = book(9) : Assert.IsTrue(a.Ok, a.Message)
+        Dim b = book(11) : Assert.IsTrue(b.Ok, b.Message)
+        Dim c = book(15) : Assert.IsTrue(c.Ok, c.Message)
+        Assert.IsTrue(appts.Confirm(staff, a.Value.AppointmentId).Ok)
+        Assert.IsTrue(appts.Cancel(staff, c.Value.AppointmentId, "Client asked to cancel").Ok)
+
+        ' The GROUP BY query runs under the strict session sql_mode (ONLY_FULL_GROUP_BY).
+        Dim totals = New AppointmentRepository(db).DayTotals(tue, tue.AddDays(1))
+        Assert.AreEqual(1, totals.Single(Function(t) t.Status = AppointmentStatus.Confirmed).Count)
+        Assert.AreEqual(1, totals.Single(Function(t) t.Status = AppointmentStatus.Pending).Count)
+        Assert.AreEqual(30, totals.Single(Function(t) t.Status = AppointmentStatus.Cancelled).Minutes)
+        Assert.AreEqual(tue, totals(0).Day)
+
+        Dim m = desk.GetMonth(tue)
+        Assert.AreEqual(2, m.DayOf(tue).Sessions)
+        Assert.AreEqual(1, m.DayOf(tue).Cancelled)
+        Assert.IsTrue(m.DayOf(tue.AddDays(-1)).IsClosed)
+
+        Dim week = desk.GetWeek(tue)
+        Assert.AreEqual(tue.AddDays(-1), week(0).Date)
+        CollectionAssert.AreEqual({a.Value.RefCode, b.Value.RefCode}, week(1).Items.Select(Function(x) x.RefCode).ToArray())
+        Assert.AreEqual("Family / Barkada", week(1).Items(0).PackageName)
+
+        Dim slip = desk.GetSlip(b.Value.AppointmentId)
+        Assert.AreEqual("Harbor Light", slip.StudioName)
+        Assert.AreEqual("0917 555 0140", slip.ClientMobile)
+        StringAssert.Contains(desk.ConfirmationText(b.Value.AppointmentId), b.Value.RefCode)
+        Assert.IsNotNull(desk.GetKpis())
+    End Sub
+
+    <TestMethod>
+    Public Sub Scheduling_OnRealServer_Book_Conflict_Reschedule_Cancel_AndTwoPcRace()
+        Assert.IsTrue(New ConnectionService(New ConfigStore(IO.Path.GetTempPath())).Install(_settings).Ok)
+        Dim db As New Db(_settings)
+        Dim owner = New SetupService(New StudioRepository(db)).Complete(New SetupInput With {
+            .Profile = New StudioProfile With {.StudioName = "Harbor Light", .RefPrefix = "LS"}, .Hours = BusinessHour.Defaults(),
+            .OwnerFullName = "Studio Owner", .OwnerUsername = "owner", .OwnerPassword = "lensync26", .OwnerPasswordConfirm = "lensync26"}).Value
+        Dim staff As New SessionUser(owner.UserId, "Front Desk", "staff", UserRole.Staff, False)
+        Dim serverNow = db.ServerNow()
+        Dim clock As New FixedClock(serverNow)
+        Dim tue = Bench.NextDow(serverNow.Date.AddDays(3), DayOfWeek.Tuesday)       ' default hours: 9 AM–6 PM
+        Dim clientId = New ClientService(New ClientRepository(db)).Save(staff, New ClientInput With {.FullName = "Rhea Agustin", .Mobile = "09175550140"}).Value
+        Dim makeService = Function() New AppointmentService(New AppointmentRepository(db), New CatalogRepository(db), New ClientRepository(db), New StudioRepository(db), clock)
+        Dim appts = makeService()
+        Dim avail As New AvailabilityService(New AppointmentRepository(db), clock)
+        Dim family = appts.ListPackages().Single(Function(p) p.Name = "Family / Barkada")
+        Dim add10 = appts.ListAddons().Single(Function(a) a.Name = "Additional 10 minutes")
+        Dim input = Function(hh As Integer, mm As Integer) New AppointmentInput With {.ClientId = clientId, .PackageId = family.PackageId, .PaxCount = 4, .StartAt = tue.AddHours(hh).AddMinutes(mm)}
+        Dim yymm = serverNow.ToString("yyMM")
+
+        ' 1. Book 9:00–9:30; with the 5-minute buffer the next 30-minute start is 9:35.
+        Dim first = appts.Create(staff, input(9, 0))
+        Assert.IsTrue(first.Ok, first.Message)
+        Assert.AreEqual($"LS-{yymm}-0001", first.Value.RefCode)
+        Dim clash = appts.Create(staff, input(9, 30))
+        Assert.IsFalse(clash.Ok)
+        Assert.AreEqual("time", clash.Field)
+        StringAssert.Contains(clash.Message, first.Value.RefCode)
+        Dim withAddon = input(9, 35)
+        withAddon.Addons.Add(New AddonChoice With {.AddonId = add10.AddonId, .Qty = 2})
+        Dim second = appts.Create(staff, withAddon)
+        Assert.IsTrue(second.Ok, second.Message)
+        Assert.AreEqual($"LS-{yymm}-0002", second.Value.RefCode)
+        Assert.AreEqual(tue.AddHours(10).AddMinutes(25), second.Value.EndAt, "30 + 2 × 10 minutes.")
+        Assert.AreEqual(1000D, Convert.ToDecimal(Scalar($"SELECT quoted_total FROM appointments WHERE appointment_id = {second.Value.AppointmentId}")))
+        Assert.AreEqual(100D, Convert.ToDecimal(Scalar($"SELECT unit_price FROM appointment_addons WHERE appointment_id = {second.Value.AppointmentId}")))
+
+        ' 2. The month view (one query) agrees with the bookings.
+        Dim m = avail.GetMonth(tue, 30)
+        Dim day = m.DayOf(tue)
+        Assert.IsFalse(day.FreeStarts.Contains(tue.AddHours(9).AddMinutes(30)))
+        Assert.AreEqual(tue.AddHours(10).AddMinutes(30), day.FreeStarts.First())
+        Assert.AreEqual(DayState.Closed, m.DayOf(tue.AddDays(-1)).State, "Mondays are closed.")
+
+        ' 3. Confirm, then reschedule: new code, old one Rescheduled, both linked, all logged.
+        Assert.IsTrue(appts.Confirm(staff, first.Value.AppointmentId).Ok)
+        Dim moved = appts.Reschedule(staff, first.Value.AppointmentId, input(14, 0))
+        Assert.IsTrue(moved.Ok, moved.Message)
+        Assert.AreEqual($"LS-{yymm}-0003", moved.Value.RefCode)
+        Assert.AreEqual("RESCHEDULED", CStr(Scalar($"SELECT status FROM appointments WHERE appointment_id = {first.Value.AppointmentId}")))
+        Assert.AreEqual(CLng(first.Value.AppointmentId), Convert.ToInt64(Scalar($"SELECT rescheduled_from_id FROM appointments WHERE appointment_id = {moved.Value.AppointmentId}")))
+        Dim oldDetail = appts.GetDetail(first.Value.AppointmentId)
+        Assert.AreEqual(moved.Value.RefCode, oldDetail.RescheduledToRef)
+        CollectionAssert.AreEqual({AppointmentStatus.Pending, AppointmentStatus.Confirmed, AppointmentStatus.Rescheduled}, oldDetail.Log.Select(Function(l) l.ToStatus).ToArray())
+        Assert.AreEqual("Studio Owner", oldDetail.Log.Last().ChangedByName, "The log names the user account that made the change.")
+        Assert.IsTrue(avail.GetDay(tue, 30).FreeStarts.Contains(tue.AddHours(9)), "The old 9:00 hold no longer blocks.")
+
+        ' 4. Cancel with a reason.
+        Assert.IsTrue(appts.Cancel(staff, moved.Value.AppointmentId, "Did not arrive").Ok)
+        Assert.AreEqual("Did not arrive", CStr(Scalar($"SELECT cancel_reason FROM appointments WHERE appointment_id = {moved.Value.AppointmentId}")))
+        Assert.IsFalse(appts.Confirm(staff, moved.Value.AppointmentId).Ok)
+
+        ' 5. Search by code and by client name.
+        Assert.AreEqual(1, appts.Search(second.Value.RefCode, AppointmentPeriod.All, Nothing).Count)
+        Assert.AreEqual(3, appts.Search("rhea", AppointmentPeriod.All, Nothing).Count)
+        Assert.AreEqual(1, appts.Search("", AppointmentPeriod.All, {AppointmentStatus.Cancelled}).Count)
+
+        ' 6. Two PCs press Save for the same time at the same moment: exactly one wins (studio row lock).
+        For round = 0 To 3
+            Dim startHour = 12 + round
+            Dim results(1) As Result(Of BookingOutcome)
+            Using gate As New Threading.Barrier(2)
+                Dim workers = Enumerable.Range(0, 2).Select(
+                    Function(i) Threading.Tasks.Task.Run(
+                        Sub()
+                            Dim pc = makeService()                     ' its own connections, like another PC
+                            gate.SignalAndWait()
+                            results(i) = pc.Create(staff, input(startHour, 15))
+                        End Sub)).ToArray()
+                Threading.Tasks.Task.WaitAll(workers)
+            End Using
+            Assert.AreEqual(1, results.Count(Function(r) r.Ok), $"Round {round}: exactly one PC may book {startHour}:15.")
+            Assert.AreEqual("time", results.Single(Function(r) Not r.Ok).Field)
+            Assert.AreEqual(1L, Convert.ToInt64(Scalar($"SELECT COUNT(*) FROM appointments WHERE status IN ('PENDING','CONFIRMED','CHECKED_IN') AND start_at = '{tue.AddHours(startHour).AddMinutes(15):yyyy-MM-dd HH:mm:ss}'")))
+        Next
+
+        ' Every booking and status change left a log row and an audit row; ref codes never repeat.
+        Assert.AreEqual(7L, Convert.ToInt64(Scalar("SELECT COUNT(*) FROM appointments")))
+        Assert.AreEqual(7L, Convert.ToInt64(Scalar("SELECT COUNT(DISTINCT ref_code) FROM appointments")))
+        Assert.AreEqual(7L, Convert.ToInt64(Scalar("SELECT last_no FROM ref_counters WHERE yymm = '" & yymm & "'")))
+        Assert.AreEqual(6L, Convert.ToInt64(Scalar("SELECT COUNT(*) FROM audit_log WHERE action = 'APPOINTMENT_CREATED'")))
+        Assert.AreEqual(1L, Convert.ToInt64(Scalar("SELECT COUNT(*) FROM audit_log WHERE action = 'APPOINTMENT_RESCHEDULED'")))
+        Assert.AreEqual(0L, Convert.ToInt64(Scalar("SELECT COUNT(*) FROM audit_log WHERE details LIKE '%{ref}%'")))
+        Assert.AreEqual(10L, Convert.ToInt64(Scalar("SELECT COUNT(*) FROM appointment_status_log")))
+    End Sub
+
     <TestMethod>
     Public Sub AnotherAppsDatabase_IsReported_AndNeverChanged()
         ' Mimic the billing app's database: it has its own users/packages/bookings tables.

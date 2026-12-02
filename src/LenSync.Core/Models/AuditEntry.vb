@@ -53,6 +53,50 @@ Namespace Models
         Public Const PhotographerActivated As String = "PHOTOGRAPHER_ACTIVATED"
         Public Const PhotographerDeactivated As String = "PHOTOGRAPHER_DEACTIVATED"
 
+        ' Sprint 3: appointments
+        Public Const AppointmentCreated As String = "APPOINTMENT_CREATED"
+        Public Const AppointmentUpdated As String = "APPOINTMENT_UPDATED"
+        Public Const AppointmentRescheduled As String = "APPOINTMENT_RESCHEDULED"
+        Public Const AppointmentConfirmed As String = "APPOINTMENT_CONFIRMED"
+        Public Const AppointmentCheckedIn As String = "APPOINTMENT_CHECKED_IN"
+        Public Const AppointmentCompleted As String = "APPOINTMENT_COMPLETED"
+        Public Const AppointmentCancelled As String = "APPOINTMENT_CANCELLED"
+
+        ' Sprint 5: staff, backup, lock, reports
+        Public Const StaffCreated As String = "STAFF_CREATED"
+        Public Const StaffUpdated As String = "STAFF_UPDATED"
+        Public Const StaffActivated As String = "STAFF_ACTIVATED"
+        Public Const StaffDeactivated As String = "STAFF_DEACTIVATED"
+        Public Const PasswordReset As String = "PASSWORD_RESET"
+        Public Const BackupCreated As String = "BACKUP_CREATED"
+        Public Const DatabaseRestored As String = "DATABASE_RESTORED"
+        Public Const ScreenLocked As String = "SCREEN_LOCKED"
+        Public Const ScreenUnlocked As String = "SCREEN_UNLOCKED"
+        Public Const ReportExported As String = "REPORT_EXPORTED"
+
+        ''' <summary>The action in plain words for the Activity Log ("APPOINTMENT_CHECKED_IN" → "Appointment checked in").</summary>
+        Public Shared Function Describe(action As String) As String
+            Select Case action
+                Case LoginSuccess : Return "Signed in"
+                Case LoginFailed : Return "Sign-in failed"
+                Case LoginLocked : Return "Account locked"
+                Case LoginBlocked : Return "Sign-in blocked"
+                Case Logout : Return "Signed out"
+                Case PasswordChanged : Return "Password changed"
+                Case SetupCompleted : Return "Studio set up"
+                Case DatabaseInstalled : Return "Tables created"
+                Case PasswordReset : Return "Password reset"
+                Case BackupCreated : Return "Backup made"
+                Case DatabaseRestored : Return "Database restored"
+                Case ScreenLocked : Return "Screen locked"
+                Case ScreenUnlocked : Return "Screen unlocked"
+                Case ReportExported : Return "Report exported"
+            End Select
+            If String.IsNullOrWhiteSpace(action) Then Return String.Empty
+            Dim words = action.Replace("_", " ").ToLowerInvariant()
+            Return Char.ToUpperInvariant(words(0)) & words.Substring(1)
+        End Function
+
     End Class
 
 End Namespace

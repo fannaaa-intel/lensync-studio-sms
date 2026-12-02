@@ -240,6 +240,7 @@ Namespace Views
                 Return
             End If
             Toast(r.Message)
+            Svc.NotifyScheduleChanged(Me)   ' slot step and buffer change the free times
         End Sub
 
         Private Sub ChooseLogo()
@@ -483,7 +484,10 @@ Namespace Views
             If Not LsDialog.Confirm(FindForm(), $"Open the studio on {d.Date.ToString("MMM d, yyyy", _en)}?", "The date becomes bookable again with the normal hours for that weekday.", "Remove closed date", "Keep it closed") Then Return
             Dim r As Result = Nothing
             If Not TryRun(Sub() r = Svc.StudioSettings.RemoveClosedDate(User, d.Date), "The closed date wasn't removed.") Then Return
-            If Report(r) Then LoadDates()
+            If Report(r) Then
+                LoadDates()
+                Svc.NotifyScheduleChanged(Me)
+            End If
         End Sub
 
         Private Sub AddDate()
@@ -498,6 +502,7 @@ Namespace Views
                 Return
             End If
             Toast(r.Message)
+            Svc.NotifyScheduleChanged(Me)
             txtReason.Text = String.Empty
             dtpClosed.Value = dtpClosed.Value.AddDays(1)
             LoadDates()
@@ -514,6 +519,7 @@ Namespace Views
                 Return
             End If
             Toast(r.Message)
+            Svc.NotifyScheduleChanged(Me)
         End Sub
 
     End Class
@@ -650,10 +656,16 @@ Namespace Views
 
         Private ReadOnly crdAccount As New LsCard With {.HasShadow = False, .Heading = "My account"}
         Private ReadOnly btnPassword As New LsButton With {.Text = "Change password", .Kind = LsButtonKind.Secondary, .Glyph = Glyphs.Key}
+        Private ReadOnly btnLock As New LsButton With {.Text = "Lock screen now", .Kind = LsButtonKind.Ghost, .Glyph = Glyphs.Lock}
 
         Public Sub New(svc As AppServices, user As SessionUser)
             MyBase.New(svc, user)
             crdAccount.Controls.Add(btnPassword)
+            crdAccount.Controls.Add(btnLock)
+            AddHandler btnLock.Click, Sub(s, e)
+                                          Dim shell = TryCast(FindForm(), ShellForm)
+                                          If shell IsNot Nothing Then shell.LockNow()
+                                      End Sub
             Controls.Add(crdAccount)
             AddHandler crdAccount.Paint, AddressOf PaintAccount
             AddHandler btnPassword.Click, Sub(s, e)
@@ -670,8 +682,9 @@ Namespace Views
 
         Public Overrides ReadOnly Property HelpText As String()
             Get
-                Return {"Change your own password here. If you forget it, the Owner can reset it (Sprint 5).",
-                        "Staff accounts are added by the Owner in Settings → Staff, coming in Sprint 5."}
+                Return {"Change your own password here. If you forget it, the Owner can reset it in Settings → Staff.",
+                        "Stepping away from the desk? Lock the screen (Ctrl+L). LenSync also locks itself after the idle time set in Studio profile.",
+                        "Staff accounts are added by the Owner in Settings → Staff."}
             End Get
         End Property
 
@@ -687,6 +700,8 @@ Namespace Views
             Dim y = crdAccount.ContentTop + Theme.Dpi(24) * 3 + Theme.Dpi(16)
             btnPassword.Width = btnPassword.PreferredWidth()
             btnPassword.Location = New Point(pad, y)
+            btnLock.Width = btnLock.PreferredWidth()
+            btnLock.Location = New Point(btnPassword.Right + Theme.Dpi(8), y)
             crdAccount.Bounds = New Rectangle(0, 0, w, y + btnPassword.Height + pad)
         End Sub
 

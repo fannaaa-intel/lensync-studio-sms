@@ -76,6 +76,7 @@ Namespace Common
             If settings Is Nothing Then Throw New ArgumentNullException(NameOf(settings))
             Directory.CreateDirectory(FolderPath)
             Dim pw = If(String.IsNullOrEmpty(settings.Password), String.Empty, Protect(settings.Password))
+            Dim keepBackup = ReadBackupElement()
             Dim doc As New XDocument(
                 New XComment(" LenSync database connection. The password is encrypted for this PC only (Windows DPAPI). "),
                 New XElement("lensync",
@@ -86,10 +87,51 @@ Namespace Common
                         New XElement("name", settings.Database),
                         New XElement("user", settings.User),
                         New XElement("password", New XAttribute("protection", "dpapi-machine"), pw))))
+            If keepBackup IsNot Nothing Then doc.Root.Add(keepBackup)
+            WriteAtomically(doc)
+        End Sub
+
+        Private Sub WriteAtomically(doc As XDocument)
+            Directory.CreateDirectory(FolderPath)
             Dim tmp = FilePath & ".tmp"
             doc.Save(tmp)
             If File.Exists(FilePath) Then File.Delete(FilePath)
             File.Move(tmp, FilePath)
+        End Sub
+
+        Private Function ReadBackupElement() As XElement
+            If Not Exists Then Return Nothing
+            Try
+                Dim e = XDocument.Load(FilePath).Root.Element("backup")
+                Return If(e Is Nothing, Nothing, New XElement(e))
+            Catch ex As Exception
+                Return Nothing
+            End Try
+        End Function
+
+        ''' <summary>This PC's backup folders (Sprint 5). Empty values mean "use the defaults".</summary>
+        Public Function LoadBackupSettings() As Models.BackupSettings
+            Dim e = ReadBackupElement()
+            If e Is Nothing Then Return New Models.BackupSettings()
+            Return New Models.BackupSettings With {
+                .ToolsFolder = Validators.Clean(CStr(e.Element("tools"))),
+                .BackupFolder = Validators.Clean(CStr(e.Element("folder")))}
+        End Function
+
+        Public Sub SaveBackupSettings(b As Models.BackupSettings)
+            If b Is Nothing Then Throw New ArgumentNullException(NameOf(b))
+            Dim doc As XDocument
+            If Exists Then
+                doc = XDocument.Load(FilePath)
+            Else
+                doc = New XDocument(New XElement("lensync", New XAttribute("version", "1")))
+            End If
+            Dim old = doc.Root.Element("backup")
+            If old IsNot Nothing Then old.Remove()
+            doc.Root.Add(New XElement("backup",
+                             New XElement("tools", If(b.ToolsFolder, String.Empty)),
+                             New XElement("folder", If(b.BackupFolder, String.Empty))))
+            WriteAtomically(doc)
         End Sub
 
         Private Shared Function ReadText(parent As XElement, name As String, fallback As String) As String

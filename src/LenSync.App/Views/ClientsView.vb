@@ -85,6 +85,19 @@ Namespace Views
             txtSearch.SelectAll()
         End Sub
 
+        Public Overrides ReadOnly Property HasSearch As Boolean
+            Get
+                Return True
+            End Get
+        End Property
+
+        ''' <summary>The profile inspector shows appointment history and counts.</summary>
+        Protected Overrides ReadOnly Property RefreshOnScheduleChange As Boolean
+            Get
+                Return True
+            End Get
+        End Property
+
         Public Overrides Sub RefreshView()
             LoadList(SelectedId())
         End Sub

@@ -47,6 +47,12 @@ Namespace Kit
         Public Const Key As String = ChrW(&HE8D7)
         Public Const Shop As String = ChrW(&HE719)
         Public Const Copy As String = ChrW(&HE8C8)
+        Public Const Print As String = ChrW(&HE749)
+        Public Const Save As String = ChrW(&HE74E)
+        Public Const Edit As String = ChrW(&HE70F)
+        Public Const Message As String = ChrW(&HE8BD)
+        Public Const Pending As String = ChrW(&HE916)
+        Public Const Stats As String = ChrW(&HE9D2)
 
     End Class
 

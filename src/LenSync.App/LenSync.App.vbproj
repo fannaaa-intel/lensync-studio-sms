@@ -127,6 +127,71 @@
     <Compile Include="Kit\LsDatePicker.vb" />
     <Compile Include="Kit\LsGrid.vb" />
     <Compile Include="Kit\LsTabs.vb" />
+    <Compile Include="Kit\AvailabilityMonthControl.vb" />
+    <Compile Include="Kit\SlotChipBoard.vb" />
+    <Compile Include="Kit\LsQtyList.vb" />
+    <Compile Include="Kit\LsLookup.vb" />
+    <Compile Include="Drawers\AppointmentDrawer.vb" />
+    <Compile Include="Drawers\CancelDrawer.vb" />
+    <Compile Include="Views\AppointmentInspector.vb" />
+    <Compile Include="Views\AppointmentsView.vb">
+      <SubType>UserControl</SubType>
+    </Compile>
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="Reports\SlipReport.vb" />
+    <Compile Include="Reports\ReportHost.vb" />
+    <Compile Include="Views\ReportsView.vb">
+      <SubType>UserControl</SubType>
+    </Compile>
+    <Compile Include="Views\SettingsAdminPages.vb" />
+    <Compile Include="Drawers\StaffDrawer.vb" />
+    <Compile Include="Shell\TempPasswordForm.vb">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="Shell\LockScreenForm.vb">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="Reports\SlipPreviewDialog.vb">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="Kit\LsStatCard.vb" />
+    <Compile Include="Kit\TimelineControl.vb" />
+    <Compile Include="Kit\MonthGridControl.vb" />
+    <Compile Include="Views\AppointmentDesk.vb" />
+    <Compile Include="Views\FrontDeskPanels.vb" />
+    <Compile Include="Views\TodayView.vb">
+      <SubType>UserControl</SubType>
+    </Compile>
+    <Compile Include="Views\AvailabilityView.vb">
+      <SubType>UserControl</SubType>
+    </Compile>
+    <Compile Include="Views\CalendarView.vb">
+      <SubType>UserControl</SubType>
+    </Compile>
+  </ItemGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="Reports\AppointmentSlip.rdlc">
+      <LogicalName>LenSync.App.AppointmentSlip.rdlc</LogicalName>
+    </EmbeddedResource>
+    <EmbeddedResource Include="Reports\DailySchedule.rdlc">
+      <LogicalName>LenSync.App.DailySchedule.rdlc</LogicalName>
+    </EmbeddedResource>
+    <EmbeddedResource Include="Reports\AppointmentSummary.rdlc">
+      <LogicalName>LenSync.App.AppointmentSummary.rdlc</LogicalName>
+    </EmbeddedResource>
+    <EmbeddedResource Include="Reports\ServiceDemand.rdlc">
+      <LogicalName>LenSync.App.ServiceDemand.rdlc</LogicalName>
+    </EmbeddedResource>
+    <EmbeddedResource Include="Reports\Cancellations.rdlc">
+      <LogicalName>LenSync.App.Cancellations.rdlc</LogicalName>
+    </EmbeddedResource>
+    <EmbeddedResource Include="Reports\ClientDirectory.rdlc">
+      <LogicalName>LenSync.App.ClientDirectory.rdlc</LogicalName>
+    </EmbeddedResource>
+    <EmbeddedResource Include="Reports\ActivityLog.rdlc">
+      <LogicalName>LenSync.App.ActivityLog.rdlc</LogicalName>
+    </EmbeddedResource>
   </ItemGroup>
   <ItemGroup>
     <None Include="App.config" />
@@ -142,6 +207,9 @@
     <!-- Same versions as Core, so the exe folder gets MySqlConnector and its dependencies. -->
     <PackageReference Include="BCrypt.Net-Next" Version="4.2.0" />
     <PackageReference Include="MySqlConnector" Version="2.6.2" />
+    <!-- RDLC slip and (Sprint 5) reports. Pinned in VERIFY §3; it brings Microsoft.SqlServer.Types. -->
+    <PackageReference Include="Microsoft.ReportingServices.ReportViewerControl.Winforms" Version="150.1652.0" />
+    <PackageReference Include="Microsoft.SqlServer.Types" Version="14.0.1016.290" />
   </ItemGroup>
   <Import Project="$(MSBuildToolsPath)\Microsoft.VisualBasic.targets" />
 </Project>

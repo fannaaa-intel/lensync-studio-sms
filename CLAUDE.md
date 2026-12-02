@@ -30,7 +30,7 @@ Read `PLAN.md` first. It is the source of truth for scope, screens, schema and s
 - Top-strip nav + right inspector, list + slide-in drawer CRUD, own owner-drawn kit (no Guna/Bunifu/MaterialSkin).
 
 ## Uniqueness
-- Write everything fresh. **Don't read, copy, or reference files outside this folder**, with one exception: the studio's LenSync billing repo (`..\LenSync`) may be read **for its theme only** (same company, so the look must match). Never copy its code or assets.
+- Write everything fresh. **Don't read, copy, or reference files outside this folder**, with one exception: the studio's LenSync billing repo (`..\LenSync`) may be read **for its theme and its sign-in screen's look only** (same company, so the look must match; the sign-in screen mirrors it so both apps share one front door, PLAN.md §14). Never copy its code or assets: rebuild with this app's kit.
 - Naming: views `*View`, drawers `*Drawer`, kit controls `Ls*`, control prefixes `txt/cbo/dgv/btn/chk/dtp/lbl`. `dtp` means the kit's `LsDatePicker`, used only for settings dates (closed dates) and report ranges, never for appointment times.
 - Views inherit `ModuleView` (header, body, inspector, F5/Ctrl+F hooks); add/edit drawers inherit `FormDrawer`.
 - AssemblyInfo: client names only. Release builds without PDB paths.

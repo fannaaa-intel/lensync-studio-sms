@@ -2,13 +2,19 @@
 
 Appointment scheduling for a photography studio's front desk. VB.NET WinForms on .NET Framework 4.8, with MariaDB (XAMPP) or MySQL 8.
 
-**Status:** Sprint 2, Master data (PLAN.md §10). Working now:
-- database setup, first-run setup and sign-in
-- **Clients**: live search, add and edit, duplicate-mobile warning, archive and restore (Owner)
+**Status:** Sprint 5, Reports & admin (PLAN.md §10). Working now:
+- database setup, first-run setup, and a sign-in screen that matches the studio's LenSync billing app
+- **Today**: KPI cards, the day's timeline with a "now" line, Needs confirmation with a ready-to-paste message
+- **Availability**: pick a day → pick a time for a package; copy free times; next available day; book this time
+- **Calendar**: month view with sessions and busy level per day, week view on the same timeline
+- **Appointments**: book with the availability calendar (only free times are offered), edit, confirm → check in → complete, cancel with a reason, reschedule (new linked booking with its own `LS-YYMM-####` code), A5 appointment slip (print or PDF). Overlaps are refused again inside the save, so two PCs can't book the same time.
+- **Clients**: live search, add and edit, duplicate-mobile warning, archive and restore (Owner), appointment history
 - **Services**: packages and add-ons (Owner edits, Staff view)
-- **Settings**: studio profile and logo, business hours, closed dates, photographers, My account
+- **Reports**: Daily Schedule, Appointment Summary, Service Demand, Cancellations, Client Directory & History, Activity Log (Owner); print, PDF, Excel, Word
+- **Settings**: studio profile and logo, business hours, closed dates, photographers, Staff accounts (Owner), Backup and restore (Owner), My account
+- idle lock (and `Ctrl+L`), backup reminder after 7 days
 
-Today, Availability, Calendar, Appointments and Reports are placeholders until Sprints 3–5.
+Shortcuts: `Ctrl+N` new appointment, `Ctrl+F` search, `F5` refresh, `Ctrl+L` lock, `Esc` close the drawer.
 
 ---
 
@@ -20,7 +26,9 @@ Today, Availability, Calendar, Appointments and Reports are placeholders until S
 | Visual Studio 2022 with **.NET desktop development** | Includes the .NET Framework 4.8 targeting pack. |
 | XAMPP | Only its **MySQL** (MariaDB 10.4) module is used. Apache isn't needed. |
 
-NuGet restores the packages (MySqlConnector 2.6.2, BCrypt.Net-Next 4.2.0, MSTest 3.11.1) on the first build.
+NuGet restores the packages (MySqlConnector 2.6.2, BCrypt.Net-Next 4.2.0, ReportViewer WinForms 150.1652.0, MSTest 3.11.1) on the first build.
+
+Backup and restore use XAMPP's `mysqldump.exe` and `mysql.exe` (`C:\xampp\mysql\bin`), so run them on the PC that hosts XAMPP.
 
 ## 2. Start the database (XAMPP)
 
@@ -63,7 +71,7 @@ Every main window opens full window (maximized).
    - *Ready* → **Save and continue**. The settings go to `%ProgramData%\LenSync\lensync.config`. The password is encrypted with Windows DPAPI for this PC.
 2. **First-run setup** (only while there is no Owner): studio profile → business hours → Owner account → done. You're signed in as the Owner straight away.
 3. **Sign in** on later runs. Five wrong passwords lock the account for five minutes. Accounts flagged *must change password* are asked for a new one right after signing in.
-4. **Shell.** The top strip has the modules (placeholders in Sprint 1). Your name at the top right opens *My account* (change password, sign out). Shortcuts: `Ctrl+1`…`Ctrl+8` switch tabs, `F5` refreshes, `Esc` closes the drawer.
+4. **Shell.** The top strip has the modules. Your name at the top right opens *My account* (change password, lock screen, sign out). Shortcuts: `Ctrl+1`…`Ctrl+8` switch tabs, `Ctrl+N` new appointment, `Ctrl+F` search, `F5` refreshes, `Ctrl+L` locks, `Esc` closes the drawer.
 
 To point a PC at another server later, use **Connection settings** on the sign-in screen.
 

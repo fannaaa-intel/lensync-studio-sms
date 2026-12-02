@@ -11,8 +11,8 @@ Imports LenSync.Core.Services
 Namespace Views
 
     ''' <summary>
-    ''' Settings (PLAN.md §6.7): Studio profile · Hours &amp; closed dates · Photographers · My account.
-    ''' Staff can see everything but change only their own password. Staff accounts and backup arrive in Sprint 5.
+    ''' Settings (PLAN.md §6.7): Studio profile · Hours &amp; closed dates · Photographers · Staff (Owner) ·
+    ''' Backup (Owner) · My account. Staff can see the studio pages but change only their own password.
     ''' </summary>
     Public NotInheritable Class SettingsView
         Inherits ModuleView
@@ -32,6 +32,9 @@ Namespace Views
             tabSections.AddTab("profile", "Studio profile")
             tabSections.AddTab("hours", "Hours & closed dates")
             tabSections.AddTab("photographers", "Photographers")
+            ' Staff accounts and backups are Owner-only (PLAN.md §4); the services refuse them to Staff as well.
+            If Permissions.Allows(user, Permission.ManageStaff) Then tabSections.AddTab("staff", "Staff")
+            If Permissions.Allows(user, Permission.BackupRestore) Then tabSections.AddTab("backup", "Backup")
             tabSections.AddTab("account", "My account")
             Body.Controls.Add(tabSections)
             AddHandler tabSections.SelectedChanged, Sub(s, e) ShowPage(tabSections.SelectedKey)
@@ -44,6 +47,8 @@ Namespace Views
                 Case "profile" : Return New StudioProfilePage(Svc, User)
                 Case "hours" : Return New HoursPage(Svc, User)
                 Case "photographers" : Return New PhotographersPage(Svc, User)
+                Case "staff" : Return New StaffPage(Svc, User)
+                Case "backup" : Return New BackupPage(Svc, User)
                 Case Else : Return New MyAccountPage(Svc, User)
             End Select
         End Function
@@ -74,6 +79,11 @@ Namespace Views
 
         Public Overrides Sub RefreshView()
             If _current IsNot Nothing Then _current.LoadData()
+        End Sub
+
+        ''' <summary>Opens a section from elsewhere (the backup reminder opens "backup").</summary>
+        Public Sub ShowSection(key As String)
+            tabSections.SelectKey(key)
         End Sub
 
         Protected Overrides Sub Dispose(disposing As Boolean)

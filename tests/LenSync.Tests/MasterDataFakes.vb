@@ -146,6 +146,11 @@ Friend NotInheritable Class FakeStudioSettingsRepository
         Audits.Add(audit)
     End Sub
 
+    Public Sub MarkBackup(at As DateTime, audit As AuditEntry) Implements IStudioSettingsRepository.MarkBackup
+        Profile.LastBackupAt = at
+        Audits.Add(audit)
+    End Sub
+
     Public Function GetLogo() As Byte() Implements IStudioSettingsRepository.GetLogo
         Return Logo
     End Function

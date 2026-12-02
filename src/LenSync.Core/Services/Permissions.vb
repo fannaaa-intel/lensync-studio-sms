@@ -23,6 +23,8 @@ Namespace Services
         BackupRestore
         ''' <summary>Activity log report (Owner).</summary>
         ViewActivityLog
+        ''' <summary>Book, edit, confirm, check in, complete, cancel and reschedule appointments (Owner and Staff).</summary>
+        ManageAppointments
     End Enum
 
     ''' <summary>
@@ -37,7 +39,7 @@ Namespace Services
         Public Shared Function Allows(user As SessionUser, permission As Permission) As Boolean
             If user Is Nothing Then Return False
             If user.Role = UserRole.Owner Then Return True
-            Return permission = Permission.EditClients
+            Return permission = Permission.EditClients OrElse permission = Permission.ManageAppointments
         End Function
 
         ''' <summary>Success, or a failure that says who may do it.</summary>

@@ -23,9 +23,10 @@ Public Class PermissionTests
     End Sub
 
     <TestMethod>
-    Public Sub Staff_MayOnlyEditClients()
+    Public Sub Staff_MayOnlyEditClientsAndRunAppointments()
         For Each p In [Enum].GetValues(GetType(Permission)).Cast(Of Permission)()
-            Assert.AreEqual(p = Permission.EditClients, Permissions.Allows(Sessions.Staff, p), p.ToString())
+            Dim expected = p = Permission.EditClients OrElse p = Permission.ManageAppointments
+            Assert.AreEqual(expected, Permissions.Allows(Sessions.Staff, p), p.ToString())
         Next
     End Sub
 

@@ -55,18 +55,76 @@ Namespace Kit
             End Set
         End Property
 
-        ''' <summary>Sets text, glyph and style for an appointment status (used from Sprint 3 on).</summary>
+        ''' <summary>Sets text, glyph and style for an appointment status.</summary>
         Public Sub ShowStatus(status As AppointmentStatus)
+            _style = StyleOf(status)
+            _glyph = GlyphOf(status)
             Text = StatusCodes.Display(status)
-            Select Case status
-                Case AppointmentStatus.Pending : _style = LsPillStyle.Outline : _glyph = Glyphs.Clock
-                Case AppointmentStatus.Confirmed : _style = LsPillStyle.Filled : _glyph = Glyphs.Check
-                Case AppointmentStatus.CheckedIn : _style = LsPillStyle.Filled : _glyph = Glyphs.Contact
-                Case AppointmentStatus.Completed : _style = LsPillStyle.Muted : _glyph = Glyphs.Completed
-                Case AppointmentStatus.Cancelled : _style = LsPillStyle.Struck : _glyph = Glyphs.Cancel
-                Case Else : _style = LsPillStyle.Dashed : _glyph = Glyphs.Refresh
-            End Select
             FitWidth()
+        End Sub
+
+        ''' <summary>Monochrome look of each status: fill, outline, dash or strike, plus a glyph.</summary>
+        Public Shared Function StyleOf(status As AppointmentStatus) As LsPillStyle
+            Select Case status
+                Case AppointmentStatus.Pending : Return LsPillStyle.Outline
+                Case AppointmentStatus.Confirmed, AppointmentStatus.CheckedIn : Return LsPillStyle.Filled
+                Case AppointmentStatus.Completed : Return LsPillStyle.Muted
+                Case AppointmentStatus.Cancelled : Return LsPillStyle.Struck
+                Case Else : Return LsPillStyle.Dashed
+            End Select
+        End Function
+
+        Public Shared Function GlyphOf(status As AppointmentStatus) As String
+            Select Case status
+                Case AppointmentStatus.Pending : Return Glyphs.Clock
+                Case AppointmentStatus.Confirmed : Return Glyphs.Check
+                Case AppointmentStatus.CheckedIn : Return Glyphs.Contact
+                Case AppointmentStatus.Completed : Return Glyphs.Completed
+                Case AppointmentStatus.Cancelled : Return Glyphs.Cancel
+                Case Else : Return Glyphs.Refresh
+            End Select
+        End Function
+
+        ''' <summary>Width a status pill needs.</summary>
+        Public Shared Function StatusWidth(status As AppointmentStatus) As Integer
+            Return Gfx.MeasureLine(StatusCodes.Display(status), Theme.Caption).Width + Theme.Dpi(38)
+        End Function
+
+        ''' <summary>Paints a status pill into <paramref name="r"/> (grid cells and inspectors use this too).</summary>
+        Public Shared Sub DrawStatus(g As Graphics, r As RectangleF, status As AppointmentStatus, Optional onInk As Boolean = False)
+            Draw(g, r, StyleOf(status), GlyphOf(status), StatusCodes.Display(status), onInk)
+        End Sub
+
+        ''' <summary>Paints a pill shape with text. <paramref name="onInk"/> inverts it for a selected (black) grid row.</summary>
+        Public Shared Sub Draw(g As Graphics, r As RectangleF, style As LsPillStyle, glyph As String, text As String, Optional onInk As Boolean = False)
+            Dim radius = r.Height / 2.0F
+            Dim fore As Color
+            Select Case style
+                Case LsPillStyle.Filled
+                    Gfx.FillRounded(g, If(onInk, Color.White, Theme.Ink), r, radius) : fore = If(onInk, Theme.Ink, Color.White)
+                Case LsPillStyle.Outline
+                    If Not onInk Then Gfx.FillRounded(g, Theme.White, r, radius)
+                    Gfx.DrawRounded(g, If(onInk, Color.White, Theme.Ink), r, radius, Theme.DpiF(1.25F)) : fore = If(onInk, Color.White, Theme.Ink)
+                Case LsPillStyle.Muted
+                    Gfx.FillRounded(g, If(onInk, Theme.Charcoal, Theme.Mist), r, radius) : fore = If(onInk, Theme.Mist, Theme.Charcoal)
+                Case LsPillStyle.Dashed
+                    Gfx.DrawRounded(g, If(onInk, Theme.Silver, Theme.Slate), r, radius, Theme.DpiF(1.25F), dashed:=True) : fore = If(onInk, Theme.Mist, Theme.Slate)
+                Case Else
+                    Gfx.DrawRounded(g, Theme.Silver, r, radius, Theme.DpiF(1)) : fore = If(onInk, Theme.Silver, Theme.Slate)
+            End Select
+            Dim x = CInt(r.X) + Theme.Dpi(10)
+            Dim box = Rectangle.Round(r)
+            If Not String.IsNullOrEmpty(glyph) Then
+                Gfx.Glyph(g, glyph, 7.5F, fore, New Rectangle(x, box.Y, Theme.Dpi(14), box.Height))
+                x += Theme.Dpi(18)
+            End If
+            If style = LsPillStyle.Struck Then
+                Using f As New Font(Theme.Caption, FontStyle.Strikeout)
+                    Gfx.Text(g, text, f, fore, New Rectangle(x, box.Y, box.Right - x, box.Height))
+                End Using
+            Else
+                Gfx.Text(g, text, Theme.Caption, fore, New Rectangle(x, box.Y, box.Right - x, box.Height))
+            End If
         End Sub
 
         Protected Overrides Sub OnTextChanged(e As EventArgs)
@@ -85,30 +143,7 @@ Namespace Kit
             Dim g = e.Graphics
             Gfx.HighQuality(g)
             g.Clear(If(Parent IsNot Nothing, Parent.BackColor, Theme.White))
-            Dim r As New RectangleF(0, 0, Width, Height)
-            Dim radius = Height / 2.0F
-            Dim fore As Color
-            Select Case _style
-                Case LsPillStyle.Filled
-                    Gfx.FillRounded(g, Theme.Ink, r, radius) : fore = Color.White
-                Case LsPillStyle.Outline
-                    Gfx.FillRounded(g, Theme.White, r, radius)
-                    Gfx.DrawRounded(g, Theme.Ink, r, radius, Theme.DpiF(1.25F)) : fore = Theme.Ink
-                Case LsPillStyle.Muted
-                    Gfx.FillRounded(g, Theme.Mist, r, radius) : fore = Theme.Charcoal
-                Case LsPillStyle.Dashed
-                    Gfx.DrawRounded(g, Theme.Slate, r, radius, Theme.DpiF(1.25F), dashed:=True) : fore = Theme.Slate
-                Case Else
-                    Gfx.DrawRounded(g, Theme.Silver, r, radius, Theme.DpiF(1)) : fore = Theme.Slate
-            End Select
-            Dim x = Theme.Dpi(10)
-            If _glyph.Length > 0 Then
-                Gfx.Glyph(g, _glyph, 7.5F, fore, New Rectangle(x, 0, Theme.Dpi(14), Height))
-                x += Theme.Dpi(18)
-            End If
-            Dim font = If(_style = LsPillStyle.Struck, New Font(Theme.Caption, FontStyle.Strikeout), Theme.Caption)
-            Gfx.Text(g, Text, font, fore, New Rectangle(x, 0, Width - x, Height))
-            If _style = LsPillStyle.Struck Then font.Dispose()
+            Draw(g, New RectangleF(0, 0, Width, Height), _style, _glyph, Text)
         End Sub
 
     End Class

@@ -23,7 +23,30 @@ Namespace Shell
         Public ReadOnly Property Clients As ClientService
         Public ReadOnly Property Catalog As CatalogService
         Public ReadOnly Property StudioSettings As StudioService
+        ''' <summary>Booking, edits, reschedules and the status workflow (times checked by its SchedulingService).</summary>
+        Public ReadOnly Property Appointments As AppointmentService
+        ''' <summary>Day states and free times for the availability calendar (same rule as the booking check).</summary>
+        Public ReadOnly Property Availability As AvailabilityService
+        ''' <summary>Today board, bookings calendar, confirmation list and slip (Sprint 4).</summary>
+        Public ReadOnly Property FrontDesk As FrontDeskService
+        ''' <summary>Staff accounts (Owner only, Sprint 5).</summary>
+        Public ReadOnly Property Staff As StaffService
+        ''' <summary>The six RDLC reports' data (Sprint 5).</summary>
+        Public ReadOnly Property Reports As ReportService
+        ''' <summary>Backup and restore with XAMPP's mysqldump / mysql (Owner only, Sprint 5).</summary>
+        Public ReadOnly Property Backup As BackupService
         Private ReadOnly _db As Db
+
+        ''' <summary>
+        ''' Raised after an appointment is booked, changed or moved, or after hours and closed dates change, so other
+        ''' open views reload (PLAN.md §6.5A "refreshes automatically"). <paramref name="source"/> is the view that
+        ''' made the change; it has already reloaded itself.
+        ''' </summary>
+        Public Event ScheduleChanged(source As Object)
+
+        Public Sub NotifyScheduleChanged(source As Object)
+            RaiseEvent ScheduleChanged(source)
+        End Sub
 
         Public Property CurrentUser As SessionUser
 
@@ -35,9 +58,18 @@ Namespace Shell
             Dim studioRepo As New StudioRepository(_db)
             Studio = studioRepo
             Setup = New SetupService(studioRepo)
-            Clients = New ClientService(New ClientRepository(_db))
-            Catalog = New CatalogService(New CatalogRepository(_db))
+            Dim clientRepo As New ClientRepository(_db)
+            Dim catalogRepo As New CatalogRepository(_db)
+            Clients = New ClientService(clientRepo)
+            Catalog = New CatalogService(catalogRepo)
             StudioSettings = New StudioService(studioRepo)
+            Dim appointmentRepo As New AppointmentRepository(_db)
+            Appointments = New AppointmentService(appointmentRepo, catalogRepo, clientRepo, studioRepo)
+            Availability = New AvailabilityService(appointmentRepo)
+            FrontDesk = New FrontDeskService(appointmentRepo, studioRepo)
+            Staff = New StaffService(New UserRepository(_db))
+            Reports = New ReportService(New ReportRepository(_db), studioRepo)
+            Backup = New BackupService(settings, studioRepo, New ConfigStore(), New ProcessRunner(), Audit)
         End Sub
 
         ''' <summary>Aligns the app clock with the database server (VERIFY R12). Failure keeps the PC clock.</summary>

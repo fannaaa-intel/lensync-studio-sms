@@ -25,6 +25,13 @@
     <PackageReference Include="MSTest.TestFramework" Version="3.11.1" />
     <PackageReference Include="MySqlConnector" Version="2.6.2" />
     <PackageReference Include="BCrypt.Net-Next" Version="4.2.0" />
+    <PackageReference Include="Microsoft.ReportingServices.ReportViewerControl.Winforms" Version="150.1652.0" />
+    <PackageReference Include="Microsoft.SqlServer.Types" Version="14.0.1016.290" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Reference Include="System.Drawing" />
+    <Reference Include="System.Windows.Forms" />
   </ItemGroup>
 
   <ItemGroup>
@@ -33,6 +40,8 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\LenSync.Core\LenSync.Core.vbproj" />
+    <!-- Only for rendering the RDLC slip (SlipReportTests); views aren't unit-tested. -->
+    <ProjectReference Include="..\..\src\LenSync.App\LenSync.App.vbproj" />
   </ItemGroup>
 
 </Project>

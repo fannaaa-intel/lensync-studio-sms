@@ -49,6 +49,10 @@ Namespace Kit
         Public Shared ReadOnly TitleLarge As New Font(FontFamilySemibold, 22.0F, FontStyle.Regular)
         Public Shared ReadOnly Wordmark As New Font(FontFamilySemibold, 12.0F, FontStyle.Regular)
         Public Shared ReadOnly WordmarkLarge As New Font(FontFamilySemibold, 26.0F, FontStyle.Regular)
+        ''' <summary>Day numbers in the full-size availability calendar.</summary>
+        Public Shared ReadOnly DayNumber As New Font(FontFamilyName, 12.0F, FontStyle.Regular)
+        ''' <summary>Large one-off values: a temporary password, the lock screen's clock.</summary>
+        Public Shared ReadOnly Display As New Font(FontFamilySemibold, 24.0F, FontStyle.Regular)
 
         Private Shared ReadOnly GlyphCache As New Dictionary(Of Single, Font)
 

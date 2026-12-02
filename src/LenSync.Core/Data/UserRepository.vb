@@ -82,6 +82,77 @@ Namespace Data
             End Using
         End Sub
 
+        ' ---------------------------------------------------------------- staff accounts (Sprint 5)
+        Public Function ListAll() As List(Of AppUser) Implements IUserRepository.ListAll
+            Dim list As New List(Of AppUser)
+            Using conn = _db.Open()
+                Using cmd = Db.Command(conn, SelectColumns & "ORDER BY is_active DESC, role DESC, full_name")
+                    Using r = cmd.ExecuteReader()
+                        While r.Read()
+                            list.Add(Map(r))
+                        End While
+                    End Using
+                End Using
+            End Using
+            Return list
+        End Function
+
+        Public Function UsernameTaken(username As String, excludeId As Integer?) As Boolean Implements IUserRepository.UsernameTaken
+            Using conn = _db.Open()
+                Using cmd = Db.Command(conn, "SELECT COUNT(*) FROM users WHERE username = @u AND (@x IS NULL OR user_id <> @x)")
+                    Db.Param(cmd, "@u", username)
+                    Db.Param(cmd, "@x", If(excludeId.HasValue, CObj(excludeId.Value), Nothing))
+                    Return Convert.ToInt32(cmd.ExecuteScalar()) > 0
+                End Using
+            End Using
+        End Function
+
+        Public Function InsertUser(u As AppUser, audit As AuditEntry) As Integer Implements IUserRepository.InsertUser
+            Return _db.InTransaction(
+                Function(conn, tx)
+                    Dim id = Insert(conn, tx, u)
+                    If audit IsNot Nothing Then
+                        audit.EntityId = id
+                        AuditRepository.Insert(conn, tx, audit)
+                    End If
+                    Return id
+                End Function)
+        End Function
+
+        Public Sub UpdateAccount(userId As Integer, fullName As String, role As UserRole, audit As AuditEntry) Implements IUserRepository.UpdateAccount
+            _db.WriteWithAudit(
+                Sub(conn, tx)
+                    Using cmd = Db.Command(conn, "UPDATE users SET full_name = @n, role = @r WHERE user_id = @id", tx)
+                        Db.Param(cmd, "@n", fullName)
+                        Db.Param(cmd, "@r", RoleCodes.ToDb(role))
+                        Db.Param(cmd, "@id", userId)
+                        cmd.ExecuteNonQuery()
+                    End Using
+                End Sub, audit)
+        End Sub
+
+        Public Sub SetActive(userId As Integer, active As Boolean, audit As AuditEntry) Implements IUserRepository.SetActive
+            _db.WriteWithAudit(
+                Sub(conn, tx)
+                    Using cmd = Db.Command(conn, "UPDATE users SET is_active = @a, failed_attempts = 0, locked_until = NULL WHERE user_id = @id", tx)
+                        Db.Param(cmd, "@a", active)
+                        Db.Param(cmd, "@id", userId)
+                        cmd.ExecuteNonQuery()
+                    End Using
+                End Sub, audit)
+        End Sub
+
+        Public Sub ResetPassword(userId As Integer, passwordHash As String, audit As AuditEntry) Implements IUserRepository.ResetPassword
+            _db.WriteWithAudit(
+                Sub(conn, tx)
+                    Using cmd = Db.Command(conn, "UPDATE users SET password_hash = @h, must_change_pw = 1, failed_attempts = 0, locked_until = NULL WHERE user_id = @id", tx)
+                        Db.Param(cmd, "@h", passwordHash)
+                        Db.Param(cmd, "@id", userId)
+                        cmd.ExecuteNonQuery()
+                    End Using
+                End Sub, audit)
+        End Sub
+
         ''' <summary>Inserts a user inside the caller's transaction and returns its id.</summary>
         Friend Shared Function Insert(conn As MySqlConnection, tx As MySqlTransaction, u As AppUser) As Integer
             Const sql As String =
@@ -102,6 +173,11 @@ Namespace Data
         Private Shared Function ReadOne(cmd As MySqlCommand) As AppUser
             Using r = cmd.ExecuteReader()
                 If Not r.Read() Then Return Nothing
+                Return Map(r)
+            End Using
+        End Function
+
+        Private Shared Function Map(r As MySqlDataReader) As AppUser
                 Return New AppUser With {
                     .UserId = Db.GetInt(r, "user_id"),
                     .FullName = Db.GetString(r, "full_name"),
@@ -115,7 +191,6 @@ Namespace Data
                     .LastLoginAt = Db.GetDateTime(r, "last_login_at"),
                     .CreatedAt = Db.GetDateTime(r, "created_at").GetValueOrDefault()
                 }
-            End Using
         End Function
 
     End Class

@@ -223,6 +223,16 @@ Namespace Data
                 End Sub, audit)
         End Sub
 
+        Public Sub MarkBackup(at As DateTime, audit As AuditEntry) Implements IStudioSettingsRepository.MarkBackup
+            _db.WriteWithAudit(
+                Sub(conn As MySqlConnection, tx As MySqlTransaction)
+                    Using cmd = Db.Command(conn, "UPDATE studio_profile SET last_backup_at = @at WHERE profile_id = 1", tx)
+                        Db.Param(cmd, "@at", at)
+                        cmd.ExecuteNonQuery()
+                    End Using
+                End Sub, audit)
+        End Sub
+
         Private Shared Function ReadPhotographers(cmd As MySqlCommand) As List(Of Photographer)
             Dim list As New List(Of Photographer)
             Using r = cmd.ExecuteReader()
