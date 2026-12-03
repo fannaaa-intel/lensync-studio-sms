@@ -21,6 +21,7 @@ The prototype was a good starting point: it showed the screens the studio needs.
 | L | The time picker saves odd times with seconds (for example 1:30:04). | Start times come only from the free-slot list, in 5-minute steps. | Clean, bookable times that always line up with the schedule. |
 | M | Clients, bookings and packages can be permanently deleted. | Records are archived or deactivated, never deleted. | Deleting a client would erase their history and break reports. |
 | N | The studio's details are fixed in the design. | Studio name, logo, hours, closed dates, sets and price list are all settings. | Any of the studios that evaluate the system can run it without changes. |
+| O | *(Your revision, December 2026: not a problem in the prototype.)* | A **navy blue and white**, minimalist look: white work areas, a navy top bar, navy buttons and headings, soft navy-grey lines and backgrounds, and a warm **gold** accent (about half white, a third navy, the rest gold) for the main button on each screen, the open tab, today and the current time, and the day and time you pick when booking. Screens, steps and rules stay the same. | The look you asked for. It stays easy to read (high contrast), and statuses are still shown in words and icons, so nothing depends on telling colors apart. |
 
 **All diagrams were redrawn from scratch** in LenSync's own style. No images from the prototype were reused.
 

@@ -141,8 +141,11 @@ Namespace Views
             End Get
         End Property
 
-        ''' <summary>Adds a button to the header's right side (rightmost first).</summary>
+        ''' <summary>Adds a button to the header's right side (rightmost first). The header is a navy band, so
+        ''' secondary and ghost buttons switch to the on-navy style; primary stays gold.</summary>
         Protected Sub AddHeaderAction(c As Control)
+            Dim b = TryCast(c, LsButton)
+            If b IsNot Nothing AndAlso b.Kind <> LsButtonKind.Primary Then b.Kind = LsButtonKind.OnDark
             _actions.Add(c)
             Controls.Add(c)
             PerformLayout()
@@ -156,7 +159,8 @@ Namespace Views
 
         Protected Overrides Sub OnLayout(e As LayoutEventArgs)
             MyBase.OnLayout(e)
-            Body.Bounds = New Rectangle(Gutter, HeaderHeight, Math.Max(0, Width - Gutter * 2), Math.Max(0, Height - HeaderHeight - Theme.Dpi(20)))
+            Dim top = HeaderHeight + Theme.Dpi(16)   ' breathing room under the gold rule
+            Body.Bounds = New Rectangle(Gutter, top, Math.Max(0, Width - Gutter * 2), Math.Max(0, Height - top - Theme.Dpi(20)))
             Dim x = Width - Gutter
             For Each c In _actions
                 If Not c.Visible Then Continue For
@@ -164,7 +168,7 @@ Namespace Views
                 If b IsNot Nothing Then b.Width = b.PreferredWidth()
                 c.Height = Theme.Dpi(Theme.ButtonHeight)
                 x -= c.Width
-                c.Location = New Point(x, Theme.Dpi(28))
+                c.Location = New Point(x, (HeaderHeight - Theme.Dpi(Theme.AccentRule) - c.Height) \ 2)
                 x -= Theme.Dpi(10)
             Next
         End Sub
@@ -173,8 +177,16 @@ Namespace Views
             MyBase.OnPaint(e)
             Dim g = e.Graphics
             Gfx.HighQuality(g)
-            Gfx.Text(g, _title, Theme.Title, Theme.Ink, New Rectangle(Gutter, Theme.Dpi(24), Width \ 2, Theme.Dpi(36)))
-            If _subtitle.Length > 0 Then Gfx.Text(g, _subtitle, Theme.Small, Theme.Slate, New Rectangle(Gutter, Theme.Dpi(60), Width \ 2, Theme.Dpi(20)))
+            ' Navy title band with a gold rule along its bottom edge.
+            Dim rule = Theme.Dpi(Theme.AccentRule)
+            Using b As New SolidBrush(Theme.Ink)
+                g.FillRectangle(b, 0, 0, Width, HeaderHeight - rule)
+            End Using
+            Using b As New SolidBrush(Theme.Gold)
+                g.FillRectangle(b, 0, HeaderHeight - rule, Width, rule)
+            End Using
+            Gfx.Text(g, _title, Theme.Title, Color.White, New Rectangle(Gutter, Theme.Dpi(20), Width \ 2, Theme.Dpi(36)))
+            If _subtitle.Length > 0 Then Gfx.Text(g, _subtitle, Theme.Small, Theme.OnInkMuted, New Rectangle(Gutter, Theme.Dpi(56), Width \ 2, Theme.Dpi(20)))
         End Sub
 
         ''' <summary>Runs a data call; on failure logs it and shows a friendly error. Returns False on failure.</summary>

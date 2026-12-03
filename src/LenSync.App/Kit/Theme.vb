@@ -5,31 +5,48 @@ Option Infer On
 Namespace Kit
 
     ''' <summary>
-    ''' LenSync design tokens (PLAN.md §8.2, v1.2). Monochrome, shared with the studio's LenSync billing app:
-    ''' black, white and greys only. Meaning never depends on color: text, glyphs, weight, outline vs fill and
+    ''' LenSync design tokens (PLAN.md §8.2, v1.3). Navy and white, minimalist: one navy hue for the brand
+    ''' (top strip, primary actions, headings) on white surfaces, with cool navy-tinted greys for text, borders
+    ''' and backgrounds, plus one small gold accent for "now" (see Gold below). No other hues. Meaning never depends on color: text, glyphs, weight, outline vs fill and
     ''' hatching carry it. Every color, font and size used by the UI lives here.
+    ''' The token names are roles kept from v1.2 (Ink = the navy brand color, Charcoal = body text, and so on),
+    ''' so no control needs to know which palette is in use.
     ''' </summary>
     Public NotInheritable Class Theme
 
         Private Sub New()
         End Sub
 
-        ' ---------------------------------------------------------------- palette
-        Public Shared ReadOnly Ink As Color = ColorTranslator.FromHtml("#111111")        ' top strip, primary buttons, headings
-        Public Shared ReadOnly Charcoal As Color = ColorTranslator.FromHtml("#2B2B2B")   ' body text, primary hover
-        Public Shared ReadOnly Slate As Color = ColorTranslator.FromHtml("#6B6B6B")      ' secondary text
-        Public Shared ReadOnly Silver As Color = ColorTranslator.FromHtml("#A3A3A3")     ' borders, disabled text
-        Public Shared ReadOnly Mist As Color = ColorTranslator.FromHtml("#E5E5E5")       ' dividers, card borders
-        Public Shared ReadOnly Snow As Color = ColorTranslator.FromHtml("#F5F5F5")       ' page background
+        ' ---------------------------------------------------------------- palette (contrast on White in brackets)
+        Public Shared ReadOnly Ink As Color = ColorTranslator.FromHtml("#102A4C")        ' Navy: top strip, primary buttons, headings (14.4:1)
+        Public Shared ReadOnly Charcoal As Color = ColorTranslator.FromHtml("#243B5E")   ' Navy 700: body text, primary hover (11.2:1)
+        Public Shared ReadOnly Slate As Color = ColorTranslator.FromHtml("#5A6B85")      ' secondary text (5.4:1, AA)
+        Public Shared ReadOnly Silver As Color = ColorTranslator.FromHtml("#97A6BB")     ' borders, disabled text
+        Public Shared ReadOnly Mist As Color = ColorTranslator.FromHtml("#E1E7EF")       ' dividers, card borders
+        Public Shared ReadOnly Snow As Color = ColorTranslator.FromHtml("#F4F7FB")       ' page background
         Public Shared ReadOnly White As Color = Color.White                              ' cards, inputs
 
-        ' Interaction shades (still grey) so hover and press never need a new hue.
-        Public Shared ReadOnly InkPressed As Color = Color.Black
-        Public Shared ReadOnly SnowHover As Color = ColorTranslator.FromHtml("#EDEDED")
-        Public Shared ReadOnly MistPressed As Color = ColorTranslator.FromHtml("#DCDCDC")
-        Public Shared ReadOnly InkRaised As Color = ColorTranslator.FromHtml("#1F1F1F")   ' hover on the dark strip
-        Public Shared ReadOnly InkLine As Color = ColorTranslator.FromHtml("#2E2E2E")     ' dividers on the dark strip
-        Public Shared ReadOnly OnInkMuted As Color = ColorTranslator.FromHtml("#9A9A9A")  ' secondary text on Ink
+        ' Interaction shades (navy family) so hover and press never need a new hue.
+        Public Shared ReadOnly InkPressed As Color = ColorTranslator.FromHtml("#0A1C33")
+        Public Shared ReadOnly SnowHover As Color = ColorTranslator.FromHtml("#EAF0F7")
+        Public Shared ReadOnly MistPressed As Color = ColorTranslator.FromHtml("#D8E1EC")
+        Public Shared ReadOnly InkRaised As Color = ColorTranslator.FromHtml("#1B3A63")   ' hover on the navy strip
+        Public Shared ReadOnly InkLine As Color = ColorTranslator.FromHtml("#234069")     ' dividers on the navy strip
+        Public Shared ReadOnly OnInkMuted As Color = ColorTranslator.FromHtml("#A9BCD6")  ' secondary text on navy (7.4:1)
+
+        ' Accent: warm "golden hour" gold, the one color beside navy (v1.3). Balance on screen: about 50 % white,
+        ' 35 % navy (top strip, page and drawer title bands, table headers, KPI cards, status bar), 15 % gold.
+        ' Gold means FOCUS: the main action (primary buttons), where you are (active tab, today, now) and the
+        ' current pick in the booking flow (chosen day and time). Never a status and never body text on white.
+        ' Gold is for navy backgrounds and for fills behind navy text (navy on Gold 7.4:1);
+        ' GoldDeep is for lines and rings on white (3.8:1, enough for graphics).
+        Public Shared ReadOnly Gold As Color = ColorTranslator.FromHtml("#E0B455")
+        Public Shared ReadOnly GoldHover As Color = ColorTranslator.FromHtml("#E9C677")
+        Public Shared ReadOnly GoldPressed As Color = ColorTranslator.FromHtml("#C99A3A")
+        Public Shared ReadOnly GoldDeep As Color = ColorTranslator.FromHtml("#A97A1C")
+
+        ''' <summary>Thickness of the gold rule under navy title bands and under the active tab (96-dpi px).</summary>
+        Public Const AccentRule As Integer = 3
 
         ' ---------------------------------------------------------------- typography (Segoe UI only)
         Public Const FontFamilyName As String = "Segoe UI"

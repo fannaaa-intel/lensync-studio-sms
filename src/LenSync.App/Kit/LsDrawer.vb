@@ -32,10 +32,10 @@ Namespace Kit
 
             _header.Dock = DockStyle.Top
             _header.Height = Theme.Dpi(76)
-            _header.BackColor = Theme.White
+            _header.BackColor = Theme.Ink          ' navy title band with a gold rule, like the module pages
             AddHandler _header.Paint, AddressOf PaintHeader
 
-            _btnClose.Kind = LsButtonKind.Ghost
+            _btnClose.Kind = LsButtonKind.OnDark
             _btnClose.Glyph = Glyphs.Close
             _btnClose.Text = String.Empty
             _btnClose.Size = Theme.Dpi(36, 36)
@@ -161,8 +161,12 @@ Namespace Kit
             Gfx.HighQuality(g)
             Dim x = Theme.Dpi(Theme.Pad)
             Dim w = _header.Width - x - Theme.Dpi(64)
-            Gfx.Text(g, _title, Theme.TitleSmall, Theme.Ink, New Rectangle(x, Theme.Dpi(18), w, Theme.Dpi(28)))
-            If _subtitle.Length > 0 Then Gfx.Text(g, _subtitle, Theme.Small, Theme.Slate, New Rectangle(x, Theme.Dpi(46), w, Theme.Dpi(20)))
+            Gfx.Text(g, _title, Theme.TitleSmall, Color.White, New Rectangle(x, Theme.Dpi(16), w, Theme.Dpi(28)))
+            If _subtitle.Length > 0 Then Gfx.Text(g, _subtitle, Theme.Small, Theme.OnInkMuted, New Rectangle(x, Theme.Dpi(44), w, Theme.Dpi(20)))
+            Dim rule = Theme.Dpi(Theme.AccentRule)
+            Using b As New SolidBrush(Theme.Gold)
+                g.FillRectangle(b, 0, _header.Height - rule, _header.Width, rule)
+            End Using
         End Sub
 
         Protected Overrides Sub OnPaintBackground(e As PaintEventArgs)

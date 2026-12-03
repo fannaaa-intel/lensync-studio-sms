@@ -255,7 +255,7 @@ Namespace Kit
                 Dim hover = _hover.HasValue AndAlso _hover.Value = c.Chip.StartAt
                 Dim radius = Theme.DpiF(Theme.RadiusSmall)
                 If selected Then
-                    Gfx.FillRounded(g, Theme.Ink, r, radius)
+                    Gfx.FillRounded(g, Theme.Gold, r, radius)
                 ElseIf hover Then
                     Gfx.FillRounded(g, Theme.SnowHover, r, radius)
                     Gfx.DrawRounded(g, Theme.Slate, r, radius, Theme.DpiF(1.25F))
@@ -266,7 +266,7 @@ Namespace Kit
                 If Focused AndAlso i = _cursor AndAlso Not selected Then
                     Gfx.DrawRounded(g, Theme.Charcoal, New RectangleF(r.X + 3, r.Y + 3, r.Width - 6, r.Height - 6), radius, Theme.DpiF(1), dashed:=True)
                 End If
-                Gfx.Text(g, c.Chip.StartAt.ToString("h:mm tt", _en), If(selected, Theme.BodyBold, Theme.Body), If(selected, Color.White, Theme.Ink),
+                Gfx.Text(g, c.Chip.StartAt.ToString("h:mm tt", _en), If(selected, Theme.BodyBold, Theme.Body), Theme.Ink,
                          c.Box, TextFormatFlags.HorizontalCenter Or TextFormatFlags.VerticalCenter)
             Next
         End Sub

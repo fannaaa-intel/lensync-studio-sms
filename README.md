@@ -87,16 +87,26 @@ The database tests are skipped unless `LENSYNC_TEST_SERVER` is set. Each run cre
 $env:LENSYNC_TEST_SERVER = "Server=127.0.0.1;Port=3306;User ID=root;Password="
 ```
 
+### Sample data for screen reviews
+
+To see the screens with content, load invented clients and appointments (around today's date) into an **empty** `lensync_sms_db`. The script refuses to run if the database already has clients or appointments.
+
+```powershell
+powershell -ExecutionPolicy Bypass -File tools\seed-sample-data.ps1
+# options: -User / -Password (default XAMPP root, blank), -Port 3307, -DaysBack 35, -DaysAhead 28
+```
+
 ## 7. Where things are
 
 | Path | What |
 |---|---|
 | `PLAN.md` | Scope, screens, schema, sprints and the decision log (§14). Read first. |
 | `CLAUDE.md` | Rules for working on the code. |
-| `design/` | Phase 1 design pack (HTML prototype, style guide, diagrams). The prototype still shows the v1.1 look; the app follows PLAN.md v1.2 (monochrome, one studio space). |
+| `design/` | Phase 1 design pack (HTML prototype, style guide, diagrams). The prototype still shows the v1.1 look; the app follows PLAN.md v1.3 (navy and white, one studio space). |
 | `src/LenSync.Core` | Models, data access (MySqlConnector, parameterized SQL), services, `schema.sql`, `seed.sql`. |
 | `src/LenSync.App` | WinForms UI: `Kit/` (owner-drawn controls, `Theme.vb`, `Glyphs.vb`), `Shell/` (connection, setup, sign-in, shell), `Views/`. |
 | `tests/LenSync.Tests` | MSTest unit and database tests. |
+| `tools/seed-sample-data.ps1` | Loads sample clients and appointments for screen reviews (demo only). |
 | `%LocalAppData%\LenSync\logs` | Error log (never contains passwords or connection strings). |
 
 Set `LENSYNC_CONFIG_DIR` to a folder to use a different `lensync.config`, for demos or tests.

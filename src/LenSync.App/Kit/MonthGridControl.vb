@@ -252,7 +252,7 @@ Namespace Kit
                 Gfx.DrawRounded(g, Theme.Mist, r, radius)
             End If
             If d = today Then
-                Gfx.DrawRounded(g, Theme.Ink, r, radius, Theme.DpiF(2))
+                Gfx.DrawRounded(g, Theme.GoldDeep, r, radius, Theme.DpiF(2))
             ElseIf _hover.HasValue AndAlso _hover.Value = d Then
                 Gfx.DrawRounded(g, Theme.Slate, r, radius, Theme.DpiF(1.25F))
                 Gfx.Viewfinder(g, New RectangleF(cell.X, cell.Y, cell.Width, cell.Height), Theme.Ink, Theme.DpiF(8), Theme.DpiF(1.5F))

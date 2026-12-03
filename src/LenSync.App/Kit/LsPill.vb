@@ -20,7 +20,7 @@ Namespace Kit
     End Enum
 
     ''' <summary>
-    ''' Small rounded status label. In monochrome, status is told apart by fill, outline, dash, strike and glyph
+    ''' Small rounded status label. With one hue, status is told apart by fill, outline, dash, strike and glyph
     ''' (PLAN.md §7 Interaction capability: never by color alone).
     ''' </summary>
     Public Class LsPill
@@ -63,7 +63,7 @@ Namespace Kit
             FitWidth()
         End Sub
 
-        ''' <summary>Monochrome look of each status: fill, outline, dash or strike, plus a glyph.</summary>
+        ''' <summary>Single-hue look of each status: fill, outline, dash or strike, plus a glyph.</summary>
         Public Shared Function StyleOf(status As AppointmentStatus) As LsPillStyle
             Select Case status
                 Case AppointmentStatus.Pending : Return LsPillStyle.Outline

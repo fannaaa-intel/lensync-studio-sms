@@ -9,7 +9,7 @@ Namespace Kit
 
     ''' <summary>
     ''' Step 1 of the availability picker (PLAN.md §6.5A): a month of large day cells that say in words how many
-    ''' start times are left for the chosen session length. Monochrome: Open = white, Filling up = light grey,
+    ''' start times are left for the chosen session length. One hue (navy): Open = white, Filling up = light grey,
     ''' Full = grey with the date struck, Closed = hatched, Past = faded. Today has a black ring; the picked day is
     ''' solid black with viewfinder brackets. The host loads the numbers (<see cref="SetData"/>) and answers
     ''' <see cref="MonthRequested"/> and <see cref="NextAvailableRequested"/>.
@@ -426,12 +426,13 @@ Namespace Kit
                     Gfx.DrawRounded(g, Theme.Mist, r, radius)
             End Select
             If selected Then
-                Gfx.FillRounded(g, Theme.Ink, r, radius)
-                dateColor = Color.White
-                labelColor = Theme.Mist
+                ' The chosen day: gold with navy text (the state is still written in words), navy brackets around it.
+                Gfx.FillRounded(g, Theme.Gold, r, radius)
+                dateColor = Theme.Ink
+                labelColor = Theme.Ink
                 Gfx.Viewfinder(g, New RectangleF(cell.X, cell.Y, cell.Width, cell.Height), Theme.Ink, Theme.DpiF(8), Theme.DpiF(1.5F))
             ElseIf d = today Then
-                Gfx.DrawRounded(g, Theme.Ink, r, radius, Theme.DpiF(2))
+                Gfx.DrawRounded(g, Theme.GoldDeep, r, radius, Theme.DpiF(2))
             ElseIf hover Then
                 Gfx.DrawRounded(g, Theme.Slate, r, radius, Theme.DpiF(1.25F))
             End If

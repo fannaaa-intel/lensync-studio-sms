@@ -18,7 +18,7 @@ Namespace Shell
             _user = user
             SetStyle(ControlStyles.AllPaintingInWmPaint Or ControlStyles.OptimizedDoubleBuffer Or ControlStyles.ResizeRedraw Or
                      ControlStyles.UserPaint Or ControlStyles.Selectable Or ControlStyles.StandardClick, True)
-            BackColor = Theme.Ink
+            BackColor = Theme.InkPressed   ' same as the top strip it sits on
             Cursor = Cursors.Hand
             TabStop = True
             Dim nameW = Math.Max(Gfx.MeasureLine(user.FullName, Theme.Label).Width, Gfx.MeasureLine(user.RoleName, Theme.Hint).Width)
@@ -63,7 +63,7 @@ Namespace Shell
             If _hover OrElse Focused Then Gfx.FillRounded(g, Theme.InkRaised, New RectangleF(0, 0, Width, Height), Theme.DpiF(Theme.RadiusSmall))
             Dim d = Theme.Dpi(34)
             Dim disc As New Rectangle(Theme.Dpi(4), (Height - d) \ 2, d, d)
-            Using b As New SolidBrush(Color.White)
+            Using b As New SolidBrush(Theme.Gold)
                 g.FillEllipse(b, disc)
             End Using
             Gfx.Text(g, _user.Initials, Theme.Caption, Theme.Ink, disc, TextFormatFlags.HorizontalCenter Or TextFormatFlags.VerticalCenter)

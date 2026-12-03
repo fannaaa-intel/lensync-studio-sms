@@ -190,7 +190,7 @@ Namespace Kit
                 ElseIf Not disabled AndAlso _hoverDay.HasValue AndAlso _hoverDay.Value = d Then
                     Gfx.FillRounded(g, Theme.SnowHover, cell, Theme.DpiF(6))
                 End If
-                If d = today AndAlso Not selected Then Gfx.DrawRounded(g, Theme.Ink, cell, Theme.DpiF(6), Theme.DpiF(1.25F))
+                If d = today AndAlso Not selected Then Gfx.DrawRounded(g, Theme.GoldDeep, cell, Theme.DpiF(6), Theme.DpiF(1.25F))
                 If Focused AndAlso d = _cursor AndAlso Not selected Then Gfx.DrawRounded(g, Theme.Slate, cell, Theme.DpiF(6), Theme.DpiF(1), dashed:=True)
                 Gfx.Text(g, d.Day.ToString(), If(selected OrElse d = today, Theme.Label, Theme.Small), fore, r, TextFormatFlags.HorizontalCenter Or TextFormatFlags.VerticalCenter)
             Next

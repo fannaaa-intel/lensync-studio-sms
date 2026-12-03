@@ -7,7 +7,7 @@ Imports LenSync.App.Kit
 Namespace Shell
 
     ''' <summary>
-    ''' The dark left panel of the pre-sign-in screens: aperture mark, spaced LENSYNC wordmark, tagline,
+    ''' The navy left panel of the pre-sign-in screens: aperture mark, spaced LENSYNC wordmark, tagline,
     ''' an optional content area (the wizard's steps) and a film-strip edge at the bottom.
     ''' </summary>
     Public Class BrandPanel
@@ -109,8 +109,8 @@ Namespace Shell
 
             ' Footer line and film-strip perforations along the bottom edge.
             Dim stripH = Theme.Dpi(34)
-            Gfx.Text(g, _footer, Theme.Hint, Theme.Slate, New Rectangle(x, Height - stripH - Theme.Dpi(48), Width - x * 2, Theme.Dpi(20)))
-            Using b As New SolidBrush(Color.Black)
+            Gfx.Text(g, _footer, Theme.Hint, Theme.OnInkMuted, New Rectangle(x, Height - stripH - Theme.Dpi(48), Width - x * 2, Theme.Dpi(20)))
+            Using b As New SolidBrush(Theme.InkPressed)
                 g.FillRectangle(b, 0, Height - stripH, Width, stripH)
             End Using
             Dim holeW = Theme.Dpi(20), holeH = Theme.Dpi(13), stepX = Theme.Dpi(36)

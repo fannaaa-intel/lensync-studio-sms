@@ -11,7 +11,7 @@ Namespace Kit
     ''' <summary>
     ''' Vertical day timeline (PLAN.md §6.5): one column per day for the single studio space (Today shows one day,
     ''' the Calendar's week view seven). 15-minute gridlines, hours on the left, sessions as blocks styled by status
-    ''' in monochrome (outline, fill, hatching, glyph and the status in words), a "now" line, hatched time outside
+    ''' in one hue (outline, fill, hatching, glyph and the status in words), a "now" line, hatched time outside
     ''' opening hours, closed days collapsed to a narrow hatched strip. Click a block to open it; click an empty
     ''' quarter hour during opening hours to book there. Day headers stay put while the hours scroll.
     ''' </summary>
@@ -428,6 +428,18 @@ Namespace Kit
                 End If
             Next
 
+            ' Where "now" is, if it's on screen: the time pill in the gutter takes the place of a colliding hour label.
+            Dim todayIndex = _days.ToList().FindIndex(Function(x) x.Date = now.Date)
+            Dim nowMin = now.TimeOfDay.TotalMinutes
+            Dim showNow = todayIndex >= 0 AndAlso nowMin >= _startMin AndAlso nowMin <= _endMin
+            Dim nowY = YOf(nowMin)
+            Dim pill As RectangleF = RectangleF.Empty
+            If showNow Then
+                Dim label = now.ToString("h:mm", _en)
+                Dim lw = Gfx.MeasureLine(label, Theme.Caption).Width + Theme.Dpi(12)
+                pill = New RectangleF(GutterW - lw - Theme.Dpi(6), nowY - Theme.Dpi(9), lw, Theme.Dpi(18))
+            End If
+
             ' Gridlines and hour labels.
             Dim quarter As Color = Theme.Blend(Theme.Mist, Theme.White, 0.45)
             Using pq As New Pen(quarter, 1), ph As New Pen(Theme.Mist, 1)
@@ -438,8 +450,11 @@ Namespace Kit
                         Dim isHour = m Mod 60 = 0
                         g.DrawLine(If(isHour, ph, pq), If(isHour, GutterW - Theme.Dpi(6), GutterW), y, Width - ScrollW, y)
                         If isHour AndAlso m < _endMin Then
-                            Dim label = New DateTime(2000, 1, 1).AddMinutes(m).ToString("h tt", _en)
-                            Gfx.Text(g, label, Theme.Hint, Theme.Slate, New Rectangle(Theme.Dpi(8), CInt(y) + Theme.Dpi(2), GutterW - Theme.Dpi(18), Theme.Dpi(16)), TextFormatFlags.Right Or TextFormatFlags.Top)
+                            Dim labelRect As New Rectangle(Theme.Dpi(8), CInt(y) + Theme.Dpi(3), GutterW - Theme.Dpi(18), Theme.Dpi(16))
+                            If pill.IsEmpty OrElse Not pill.IntersectsWith(New RectangleF(labelRect.X, labelRect.Y - Theme.Dpi(2), labelRect.Width, labelRect.Height + Theme.Dpi(4))) Then
+                                Dim label = New DateTime(2000, 1, 1).AddMinutes(m).ToString("h tt", _en)
+                                Gfx.Text(g, label, Theme.Hint, Theme.Slate, labelRect, TextFormatFlags.Right Or TextFormatFlags.Top)
+                            End If
                         End If
                     End If
                     m += SlotMin
@@ -451,7 +466,28 @@ Namespace Kit
                 Next
             End Using
 
-            ' Closed and empty notes.
+            ' "Now", drawn under the sessions and notes so it never crosses their text. A faint dotted guide runs
+            ' from the gutter pill across the week; only today's column gets the solid line.
+            If showNow Then
+                Dim tc = cols(todayIndex)
+                If MultiDay Then
+                    Using guide As New Pen(Theme.Silver, 1) With {.DashPattern = {2.0F, 3.0F}}
+                        g.DrawLine(guide, GutterW, nowY, tc.X, nowY)
+                        g.DrawLine(guide, tc.X + tc.W, nowY, Width - ScrollW, nowY)
+                    End Using
+                End If
+                Using p As New Pen(Theme.GoldDeep, Theme.DpiF(2))
+                    g.DrawLine(p, tc.X, nowY, tc.X + tc.W, nowY)
+                End Using
+                Dim dot = Theme.DpiF(8)
+                Using b As New SolidBrush(Theme.GoldDeep)
+                    g.FillEllipse(b, tc.X - dot / 2, nowY - dot / 2, dot, dot)
+                End Using
+                Gfx.FillRounded(g, Theme.Gold, pill, pill.Height / 2)
+                Gfx.Text(g, now.ToString("h:mm", _en), Theme.Caption, Theme.Ink, Rectangle.Round(pill), TextFormatFlags.HorizontalCenter Or TextFormatFlags.VerticalCenter)
+            End If
+
+            ' Closed and empty notes (opaque, so the "now" line passes under them, never through the words).
             For i = 0 To _days.Count - 1
                 Dim d = _days(i)
                 Dim c = cols(i)
@@ -463,8 +499,13 @@ Namespace Kit
                         NoteBox(g, New Rectangle(CInt(c.X) + Theme.Dpi(24), HeaderH + Theme.Dpi(24), CInt(c.W) - Theme.Dpi(48), Theme.Dpi(56)), Glyphs.Lock, $"Closed: {d.ClosedReason}", "Nothing can be booked on this day.")
                     End If
                 ElseIf Not MultiDay AndAlso d.Items.Count = 0 AndAlso _emptyText.Length > 0 AndAlso d.OpensAt.HasValue Then
-                    Dim y = Math.Max(HeaderH + Theme.Dpi(16), CInt(YOf(d.OpensAt.Value.TotalMinutes)) + Theme.Dpi(16))
-                    NoteBox(g, New Rectangle(CInt(c.X) + Theme.Dpi(24), y, Math.Min(CInt(c.W) - Theme.Dpi(48), Theme.Dpi(460)), Theme.Dpi(48)), Glyphs.Calendar, _emptyText, Nothing)
+                    ' Middle of what's on screen, moved below the "now" line if it would sit on it.
+                    Dim boxH = Theme.Dpi(48)
+                    Dim boxW = Math.Min(CInt(c.W) - Theme.Dpi(48), Theme.Dpi(440))
+                    Dim y = HeaderH + (AreaH - boxH) \ 2
+                    If showNow AndAlso nowY > y - Theme.Dpi(16) AndAlso nowY < y + boxH + Theme.Dpi(16) Then y = CInt(nowY) + Theme.Dpi(24)
+                    y = Math.Min(y, Height - boxH - Theme.Dpi(12))
+                    NoteBox(g, New Rectangle(CInt(c.X + (c.W - boxW) / 2), y, boxW, boxH), Glyphs.Calendar, _emptyText, Nothing)
                 End If
             Next
 
@@ -487,27 +528,6 @@ Namespace Kit
                 PaintBlock(g, b.Item, BlockRect(b, cols))
             Next
 
-            ' Now line.
-            Dim nowMin = now.TimeOfDay.TotalMinutes
-            If nowMin >= _startMin AndAlso nowMin <= _endMin Then
-                For i = 0 To _days.Count - 1
-                    If _days(i).Date <> now.Date Then Continue For
-                    Dim c = cols(i)
-                    Dim y = YOf(nowMin)
-                    Using p As New Pen(Theme.Ink, Theme.DpiF(2))
-                        g.DrawLine(p, c.X, y, c.X + c.W, y)
-                    End Using
-                    Dim dot = Theme.DpiF(9)
-                    Using b As New SolidBrush(Theme.Ink)
-                        g.FillEllipse(b, c.X - dot / 2, y - dot / 2, dot, dot)
-                    End Using
-                    Dim label = now.ToString("h:mm", _en)
-                    Dim lw = Gfx.MeasureLine(label, Theme.Caption).Width + Theme.Dpi(10)
-                    Dim lr As New RectangleF(GutterW - lw - Theme.Dpi(6), y - Theme.Dpi(9), lw, Theme.Dpi(18))
-                    Gfx.FillRounded(g, Theme.Ink, lr, Theme.DpiF(4))
-                    Gfx.Text(g, label, Theme.Caption, Color.White, Rectangle.Round(lr), TextFormatFlags.HorizontalCenter Or TextFormatFlags.VerticalCenter)
-                Next
-            End If
             g.ResetClip()
 
             If MultiDay Then PaintHeaders(g, cols, now)
@@ -520,22 +540,38 @@ Namespace Kit
             Using b As New SolidBrush(Theme.White)
                 g.FillRectangle(b, 0, 0, Width, HeaderH)
             End Using
+            ' Weekday on top, date below. Today's date sits in a black pill; past days are grey; a count shows only
+            ' when the day has sessions (an empty column already says it).
             For i = 0 To _days.Count - 1
                 Dim d = _days(i)
                 Dim c = cols(i)
-                Dim r As New Rectangle(CInt(c.X) + Theme.Dpi(8), 0, CInt(c.W) - Theme.Dpi(12), HeaderH)
+                Dim r As New Rectangle(CInt(c.X) + Theme.Dpi(10), 0, CInt(c.W) - Theme.Dpi(16), HeaderH)
                 Dim isToday = d.Date = now.Date
+                Dim isPast = d.Date < now.Date
                 Dim narrow = c.W < Theme.Dpi(80)
                 Gfx.Text(g, d.Date.ToString("ddd", _en).ToUpperInvariant(), Theme.Caption, If(isToday, Theme.Ink, Theme.Slate), New Rectangle(r.X, Theme.Dpi(8), r.Width, Theme.Dpi(16)))
-                Gfx.Text(g, If(narrow, d.Date.Day.ToString(), d.Date.ToString("MMM d", _en)), If(isToday, Theme.BodyBold, Theme.Body), Theme.Ink, New Rectangle(r.X, Theme.Dpi(24), r.Width, Theme.Dpi(20)))
-                If Not narrow Then
-                    Dim note = If(d.IsClosed, "Closed", If(d.Items.Count = 0, "No sessions", If(d.Items.Count = 1, "1 session", $"{d.Items.Count} sessions")))
-                    Gfx.Text(g, note, Theme.Hint, Theme.Slate, New Rectangle(r.X, Theme.Dpi(24), r.Width, Theme.Dpi(20)), TextFormatFlags.Right Or TextFormatFlags.VerticalCenter)
-                End If
+                Dim dateText = If(narrow, d.Date.Day.ToString(), d.Date.ToString("MMM d", _en))
+                Dim dateBox As New Rectangle(r.X, Theme.Dpi(26), r.Width, Theme.Dpi(22))
                 If isToday Then
-                    Using b As New SolidBrush(Theme.Ink)
-                        g.FillRectangle(b, c.X + Theme.Dpi(4), HeaderH - Theme.Dpi(3), c.W - Theme.Dpi(8), Theme.Dpi(3))
-                    End Using
+                    Dim tw = Gfx.MeasureLine(dateText, Theme.BodyBold).Width + Theme.Dpi(16)
+                    Dim pr As New RectangleF(r.X - Theme.Dpi(6), dateBox.Y, tw, dateBox.Height)
+                    Gfx.FillRounded(g, Theme.Gold, pr, pr.Height / 2)
+                    Gfx.Text(g, dateText, Theme.BodyBold, Theme.Ink, Rectangle.Round(pr), TextFormatFlags.HorizontalCenter Or TextFormatFlags.VerticalCenter)
+                Else
+                    Gfx.Text(g, dateText, Theme.Body, If(isPast OrElse d.IsClosed, Theme.Slate, Theme.Ink), dateBox)
+                End If
+                If Not narrow AndAlso d.Items.Count > 0 Then
+                    Dim words = If(d.Items.Count = 1, "1 session", $"{d.Items.Count} sessions")
+                    If c.W >= Theme.Dpi(170) Then
+                        Gfx.Text(g, words, Theme.Hint, Theme.Charcoal, dateBox, TextFormatFlags.Right Or TextFormatFlags.VerticalCenter)
+                    Else
+                        ' Narrow columns (1280-px screens): just the number in an outlined badge; the tooltip on a block has the rest.
+                        Dim n = d.Items.Count.ToString()
+                        Dim bw = Math.Max(Theme.Dpi(22), Gfx.MeasureLine(n, Theme.Caption).Width + Theme.Dpi(12))
+                        Dim br As New RectangleF(r.Right - bw, dateBox.Y + Theme.Dpi(1), bw, Theme.Dpi(20))
+                        Gfx.DrawRounded(g, Theme.Silver, br, br.Height / 2)
+                        Gfx.Text(g, n, Theme.Caption, Theme.Charcoal, Rectangle.Round(br), TextFormatFlags.HorizontalCenter Or TextFormatFlags.VerticalCenter)
+                    End If
                 End If
             Next
             Using p As New Pen(Theme.Mist, 1)
@@ -561,7 +597,7 @@ Namespace Kit
         End Sub
 
         ''' <summary>
-        ''' Monochrome status styles: Pending = white with an Ink outline; Confirmed = solid Ink; Checked-in = Ink with
+        ''' Single-hue status styles: Pending = white with an Ink outline; Confirmed = solid Ink; Checked-in = Ink with
         ''' diagonal hatching; Completed = grey. Each also carries its glyph, and the status in words when there's room.
         ''' </summary>
         Private Sub PaintBlock(g As Graphics, a As AppointmentListItem, r As RectangleF)
@@ -614,7 +650,13 @@ Namespace Kit
                 End If
             Else
                 Gfx.Text(g, a.ClientName, Theme.Label, fore, New Rectangle(tx, top, tw, lineH))
-                If twoLines Then Gfx.Text(g, $"{a.StartAt.ToString("h:mm", _en)}–{a.EndAt.ToString("h:mm", _en)} · {status}", Theme.Hint, sub2, New Rectangle(box.X + pad, top + lineH, box.Width - pad - Theme.Dpi(4), Theme.Dpi(18)))
+                If twoLines Then
+                    ' Narrow week columns: drop the status word rather than cut it ("Confir…"); fill, outline and glyph still say it.
+                    Dim timeText = $"{a.StartAt.ToString("h:mm", _en)}–{a.EndAt.ToString("h:mm", _en)}"
+                    Dim full = $"{timeText} · {status}"
+                    Dim room = box.Width - pad - Theme.Dpi(4)
+                    Gfx.Text(g, If(Gfx.MeasureLine(full, Theme.Hint).Width <= room, full, timeText), Theme.Hint, sub2, New Rectangle(box.X + pad, top + lineH, room, Theme.Dpi(18)))
+                End If
             End If
             g.Restore(state)
         End Sub

@@ -254,7 +254,7 @@ Namespace Shell
         Private Sub BuildTopStrip()
             pnlTop.Dock = DockStyle.Top
             pnlTop.Height = Theme.Dpi(Theme.TopStripHeight)
-            pnlTop.BackColor = Theme.Ink
+            pnlTop.BackColor = Theme.InkPressed   ' deepest navy, so the page's navy title band reads as its own layer
             AddHandler pnlTop.Paint, AddressOf PaintTop
             navMain.Height = pnlTop.Height
             For Each info In _infos
@@ -299,7 +299,7 @@ Namespace Shell
         Private Sub BuildStatusBar()
             pnlStatus.Dock = DockStyle.Bottom
             pnlStatus.Height = Theme.Dpi(Theme.StatusBarHeight)
-            pnlStatus.BackColor = Theme.White
+            pnlStatus.BackColor = Theme.Ink
             AddHandler pnlStatus.Paint, AddressOf PaintStatus
         End Sub
 
@@ -307,18 +307,15 @@ Namespace Shell
             Dim g = e.Graphics
             Gfx.HighQuality(g)
             Dim w = pnlStatus.Width, h = pnlStatus.Height
-            Using p As New Pen(Theme.Mist, 1)
-                g.DrawLine(p, 0, 0, w, 0)
-            End Using
             Dim x = Theme.Dpi(20)
             Dim d = Theme.Dpi(8)
-            Using b As New SolidBrush(Theme.Ink)
+            Using b As New SolidBrush(Theme.Gold)
                 g.FillEllipse(b, x, (h - d) \ 2, d, d)
             End Using
             Dim leftText = $"Connected · {_services.Settings.Describe()}      {_studioName}"
-            Gfx.Text(g, leftText, Theme.Hint, Theme.Charcoal, New Rectangle(x + d + Theme.Dpi(8), 0, w \ 2, h))
+            Gfx.Text(g, leftText, Theme.Hint, Color.White, New Rectangle(x + d + Theme.Dpi(8), 0, w \ 2, h))
             Dim rightText = $"Ctrl+N New appointment · Ctrl+F Search · F5 Refresh · Ctrl+L Lock · Esc Close      {Clock.Now.ToString(Theme.DateFormat)} · {Clock.Now.ToString(Theme.TimeFormat)}"
-            Gfx.Text(g, rightText, Theme.Hint, Theme.Slate, New Rectangle(w \ 2, 0, w \ 2 - Theme.Dpi(20), h), TextFormatFlags.Right Or TextFormatFlags.VerticalCenter)
+            Gfx.Text(g, rightText, Theme.Hint, Theme.OnInkMuted, New Rectangle(w \ 2, 0, w \ 2 - Theme.Dpi(20), h), TextFormatFlags.Right Or TextFormatFlags.VerticalCenter)
         End Sub
 
         ' ---------------------------------------------------------------- inspector

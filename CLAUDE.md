@@ -22,8 +22,8 @@ Read `PLAN.md` first. It is the source of truth for scope, screens, schema and s
 - Never use `MessageBox.Show`; use `LsDialog` / `LsToast`.
 - **Out of scope:** billing/payments, accounting, inventory, SMS/email gateways, web/client self-booking.
 
-## Look and feel (PLAN.md §8.2, v1.2)
-- **Monochrome**, shared with the same studio's LenSync billing app: Ink `#111111`, Charcoal `#2B2B2B`, Slate `#6B6B6B`, Silver `#A3A3A3`, Mist `#E5E5E5`, Snow `#F5F5F5`, White. No color accents.
+## Look and feel (PLAN.md §8.2, v1.3)
+- **Navy and white, minimalist** (client revision v1.3): Ink/Navy `#102A4C`, Charcoal/Navy 700 `#243B5E`, Slate `#5A6B85`, Silver `#97A6BB`, Mist `#E1E7EF`, Snow `#F4F7FB`, White. Plus **one accent: gold** (`Gold #E0B455` on navy or behind navy text, `GoldDeep #A97A1C` for lines/rings on white). Balance about **50 % white · 35 % navy · 15 % gold**: navy = top strip, page/drawer title bands, table headers, KPI cards, status bar; gold = **focus**: primary buttons (gold, navy text), active tab, the gold rule under title bands, chosen day/time, KPI icons, today/now. Gold is never a status and never body text on white. No other hues. White work areas, thin borders, one primary action per area.
 - Meaning never depends on color: use text, Segoe MDL2 glyphs, weight, outline vs fill, and hatching.
 - Fonts: Segoe UI / Segoe UI Semibold only. Viewfinder corner brackets mark the active item.
 - All colors, fonts and sizes live in `Kit/Theme.vb`; glyph code points in `Kit/Glyphs.vb`. Scale code-set pixel sizes with `Theme.Dpi()`.

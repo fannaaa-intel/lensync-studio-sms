@@ -347,9 +347,9 @@ Namespace Shell
             Invalidate()
         End Sub
 
-        ''' <summary>The lens mark: a lens (outer and inner ring) inside viewfinder brackets.</summary>
-        Public Shared Sub DrawLensMark(g As Graphics, r As RectangleF, color As Color, stroke As Single)
-            Gfx.Viewfinder(g, r, color, r.Width * 0.28F, stroke)
+        ''' <summary>The lens mark: a lens (outer and inner ring) inside viewfinder brackets (brackets may take the accent).</summary>
+        Public Shared Sub DrawLensMark(g As Graphics, r As RectangleF, color As Color, stroke As Single, Optional bracketColor As Color = Nothing)
+            Gfx.Viewfinder(g, r, If(bracketColor.IsEmpty, color, bracketColor), r.Width * 0.28F, stroke)
             Using pen As New Pen(color, stroke)
                 Dim cx = r.X + r.Width / 2, cy = r.Y + r.Height / 2
                 Dim d1 = r.Width * 0.52F, d2 = r.Width * 0.24F
@@ -378,7 +378,7 @@ Namespace Shell
             ' Viewfinder frame; its corners grow in.
             Dim inset = Theme.DpiF(32)
             Dim arm = CSng(Theme.DpiF(30) * k)
-            If arm > 0.5F Then Gfx.Viewfinder(g, New RectangleF(inset, inset, w - inset * 2, h - inset * 2), Theme.Slate, arm, Theme.DpiF(1.5F))
+            If arm > 0.5F Then Gfx.Viewfinder(g, New RectangleF(inset, inset, w - inset * 2, h - inset * 2), Theme.Gold, arm, Theme.DpiF(2))
 
             ' Captions in the top corners; the motto gives way on a narrow panel.
             Dim capTop = CInt(inset + Theme.Dpi(18))
@@ -389,11 +389,11 @@ Namespace Shell
             If mottoW + todayW + Theme.Dpi(24) <= w - inset * 2 - Theme.Dpi(36) Then
                 BrandPanel.DrawSpaced(g, Motto, Theme.Caption, Theme.Silver, inset + Theme.Dpi(18), capTop, tracking)
             End If
-            BrandPanel.DrawSpaced(g, today, Theme.Caption, Theme.Silver, w - inset - Theme.Dpi(18) - todayW, capTop, tracking)
+            BrandPanel.DrawSpaced(g, today, Theme.Caption, Theme.Gold, w - inset - Theme.Dpi(18) - todayW, capTop, tracking)
 
             ' Mark centred on the rings; wordmark and tagline under it.
             Dim markS = Theme.DpiF(58)
-            DrawLensMark(g, New RectangleF(c.X - markS / 2, c.Y - markS / 2, markS, markS), Color.White, Theme.DpiF(2))
+            DrawLensMark(g, New RectangleF(c.X - markS / 2, c.Y - markS / 2, markS, markS), Color.White, Theme.DpiF(2), Theme.Gold)
             Dim wordTop = CInt(c.Y + markS / 2 + Theme.Dpi(30))
             Dim wordTracking = Theme.DpiF(9)
             Dim wordW = BrandPanel.SpacedWidth("LENSYNC", Theme.TitleLarge, wordTracking)

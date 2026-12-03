@@ -6,7 +6,7 @@ Namespace Kit
 
     ''' <summary>
     ''' Applies the kit's table look to a DataGridView: no grid lines except row hairlines, roomy rows, caps
-    ''' header in grey, Ink selection. Lists from Sprint 2 on use it.
+    ''' header in white on a navy band, navy selection. Lists from Sprint 2 on use it.
     ''' </summary>
     Public NotInheritable Class LsGridStyle
 
@@ -34,11 +34,11 @@ Namespace Kit
             dgv.ScrollBars = ScrollBars.Vertical
 
             With dgv.ColumnHeadersDefaultCellStyle
-                .BackColor = Theme.White
-                .ForeColor = Theme.Slate
+                .BackColor = Theme.Ink
+                .ForeColor = Color.White
                 .Font = Theme.Caption
-                .SelectionBackColor = Theme.White
-                .SelectionForeColor = Theme.Slate
+                .SelectionBackColor = Theme.Ink
+                .SelectionForeColor = Color.White
                 .Padding = New Padding(Theme.Dpi(12), 0, Theme.Dpi(12), 0)
             End With
             With dgv.DefaultCellStyle

@@ -150,7 +150,12 @@ Namespace Kit
                     Dim cx = it.Bounds.Left + it.Bounds.Width / 2.0F
                     Dim cy = it.Bounds.Top + it.Bounds.Height / 2.0F
                     Dim fr As New RectangleF(cx - tw / 2.0F - Theme.DpiF(10), cy - th / 2.0F - Theme.DpiF(8), tw + Theme.DpiF(20), th + Theme.DpiF(16))
-                    Gfx.Viewfinder(g, fr, Color.White, Theme.DpiF(6), Theme.DpiF(1.5F))
+                    Gfx.Viewfinder(g, fr, Theme.Gold, Theme.DpiF(6), Theme.DpiF(1.75F))
+                    ' Gold bar along the strip's bottom edge under the active tab.
+                    Dim barH = Theme.Dpi(Theme.AccentRule)
+                    Using b As New SolidBrush(Theme.Gold)
+                        g.FillRectangle(b, it.Bounds.Left + Theme.Dpi(6), Height - barH, it.Bounds.Width - Theme.Dpi(12), barH)
+                    End Using
                 End If
                 If Focused AndAlso ShowFocusCues AndAlso active Then
                     Using p As New Pen(Theme.OnInkMuted, 1) With {.DashStyle = Drawing2D.DashStyle.Dot}

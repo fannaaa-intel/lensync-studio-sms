@@ -55,7 +55,7 @@ Namespace Kit
                 Dim alpha = CInt(10 * (1 - (i - 1) / depth)) + 2
                 Dim grow = Theme.DpiF(i)
                 Dim rr As New RectangleF(r.X - grow / 2, r.Y + grow / 2, r.Width + grow, r.Height + grow)
-                FillRounded(g, Color.FromArgb(alpha, 0, 0, 0), rr, radius + grow / 2)
+                FillRounded(g, Color.FromArgb(alpha, Theme.InkPressed), rr, radius + grow / 2)
             Next
         End Sub
 

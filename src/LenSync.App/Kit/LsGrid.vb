@@ -99,7 +99,7 @@ Namespace Kit
             End If
         End Sub
 
-        ''' <summary>Draws an Active/Inactive style pill in a cell (monochrome: filled vs outlined).</summary>
+        ''' <summary>Draws an Active/Inactive style pill in a cell (one hue: filled vs outlined).</summary>
         Public Shared Sub PaintPill(e As DataGridViewCellPaintingEventArgs, text As String, filled As Boolean)
             e.PaintBackground(e.CellBounds, (e.State And DataGridViewElementStates.Selected) <> 0)
             Dim g = e.Graphics

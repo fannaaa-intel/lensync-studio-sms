@@ -7,7 +7,7 @@ Imports System.ComponentModel
 Namespace Kit
 
     Public Enum LsButtonKind
-        ''' <summary>Ink fill, white text: the one main action on a screen.</summary>
+        ''' <summary>Gold fill, navy text: the one main action on a screen (works on white and on navy).</summary>
         Primary
         ''' <summary>White fill, grey outline.</summary>
         Secondary
@@ -195,9 +195,9 @@ Namespace Kit
             Dim fill As Color, border As Color, fore As Color
             Select Case _kind
                 Case LsButtonKind.Primary
-                    fill = If(_pressed, Theme.InkPressed, If(_hover, Theme.Charcoal, Theme.Ink))
+                    fill = If(_pressed, Theme.GoldPressed, If(_hover, Theme.GoldHover, Theme.Gold))
                     border = fill
-                    fore = Color.White
+                    fore = Theme.Ink
                 Case LsButtonKind.Secondary
                     fill = If(_pressed, Theme.MistPressed, If(_hover, Theme.Snow, Theme.White))
                     border = If(_hover OrElse Focused, Theme.Ink, Theme.Silver)
@@ -227,7 +227,7 @@ Namespace Kit
             If border.A > 0 AndAlso border <> fill Then Gfx.DrawRounded(g, border, r, radius, Theme.DpiF(1))
             If Focused AndAlso ShowFocusCues AndAlso Enabled Then
                 Dim ring As New RectangleF(Theme.DpiF(3), Theme.DpiF(3), Width - Theme.DpiF(6), Height - Theme.DpiF(6))
-                Gfx.DrawRounded(g, If(_kind = LsButtonKind.Primary OrElse _kind = LsButtonKind.OnDark, Color.White, Theme.Ink), ring, radius - Theme.DpiF(2), Theme.DpiF(1), dashed:=True)
+                Gfx.DrawRounded(g, If(_kind = LsButtonKind.OnDark, Color.White, Theme.Ink), ring, radius - Theme.DpiF(2), Theme.DpiF(1), dashed:=True)
             End If
 
             ' Content: glyph + text, centered as one group.

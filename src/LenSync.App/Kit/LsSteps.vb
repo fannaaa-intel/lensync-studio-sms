@@ -55,7 +55,7 @@ Namespace Kit
                 Dim d = Theme.Dpi(26)
                 Dim disc As New Rectangle(row.Left + Theme.Dpi(12), row.Top + (row.Height - d) \ 2, d, d)
                 If isCurrent Then
-                    Using b As New SolidBrush(Color.White)
+                    Using b As New SolidBrush(Theme.Gold)
                         g.FillEllipse(b, disc)
                     End Using
                     Gfx.Text(g, (i + 1).ToString(), Theme.Caption, Theme.Ink, disc, TextFormatFlags.HorizontalCenter Or TextFormatFlags.VerticalCenter)
