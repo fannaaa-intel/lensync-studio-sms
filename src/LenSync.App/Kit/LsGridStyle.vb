@@ -29,25 +29,26 @@ Namespace Kit
             dgv.SelectionMode = DataGridViewSelectionMode.FullRowSelect
             dgv.AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill
             dgv.ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.DisableResizing
-            dgv.ColumnHeadersHeight = Theme.Dpi(40)
-            dgv.RowTemplate.Height = Theme.Dpi(44)
+            dgv.ColumnHeadersHeight = Theme.Dpi(44)
+            dgv.RowTemplate.Height = Theme.Dpi(46)
             dgv.ScrollBars = ScrollBars.Vertical
 
             With dgv.ColumnHeadersDefaultCellStyle
                 .BackColor = Theme.Ink
-                .ForeColor = Color.White
+                .ForeColor = Theme.OnInkMuted
                 .Font = Theme.Caption
                 .SelectionBackColor = Theme.Ink
-                .SelectionForeColor = Color.White
-                .Padding = New Padding(Theme.Dpi(12), 0, Theme.Dpi(12), 0)
+                .SelectionForeColor = Theme.OnInkMuted
+                .Padding = New Padding(Theme.Dpi(16), 0, Theme.Dpi(12), 0)
             End With
+            ' Selection is a light navy tint with navy text (a gold bar marks it, see LsGrid), not a solid block.
             With dgv.DefaultCellStyle
                 .BackColor = Theme.White
                 .ForeColor = Theme.Ink
                 .Font = Theme.Body
-                .SelectionBackColor = Theme.Ink
-                .SelectionForeColor = Color.White
-                .Padding = New Padding(Theme.Dpi(12), 0, Theme.Dpi(12), 0)
+                .SelectionBackColor = Theme.RowSelected
+                .SelectionForeColor = Theme.Ink
+                .Padding = New Padding(Theme.Dpi(16), 0, Theme.Dpi(12), 0)
             End With
             dgv.AlternatingRowsDefaultCellStyle.BackColor = Theme.White
         End Sub

@@ -19,6 +19,7 @@
     <Deterministic>true</Deterministic>
     <LangVersion>latest</LangVersion>
     <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>Assets\lensync.ico</ApplicationIcon>
     <RestoreProjectStyle>PackageReference</RestoreProjectStyle>
     <AutoGenerateBindingRedirects>true</AutoGenerateBindingRedirects>
     <GenerateBindingRedirectsOutputType>true</GenerateBindingRedirectsOutputType>
@@ -73,6 +74,7 @@
     <Compile Include="Kit\LsGridStyle.vb" />
     <Compile Include="Kit\LsInput.vb" />
     <Compile Include="Kit\LsLink.vb" />
+    <Compile Include="Kit\LsScrollBar.vb" />
     <Compile Include="Kit\LsNavStrip.vb" />
     <Compile Include="Kit\LsNotice.vb" />
     <Compile Include="Kit\LsPill.vb" />
@@ -84,6 +86,9 @@
     <Compile Include="Shell\AppServices.vb" />
     <Compile Include="Shell\BrandPanel.vb" />
     <Compile Include="Shell\ChangePasswordForm.vb">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="Shell\ForgotPasswordForm.vb">
       <SubType>Form</SubType>
     </Compile>
     <Compile Include="Shell\ConnectionForm.vb">
@@ -169,6 +174,14 @@
     <Compile Include="Views\CalendarView.vb">
       <SubType>UserControl</SubType>
     </Compile>
+  </ItemGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="Assets\logo.png">
+      <LogicalName>LenSync.App.logo.png</LogicalName>
+    </EmbeddedResource>
+    <EmbeddedResource Include="Assets\lensync.ico">
+      <LogicalName>LenSync.App.lensync.ico</LogicalName>
+    </EmbeddedResource>
   </ItemGroup>
   <ItemGroup>
     <EmbeddedResource Include="Reports\AppointmentSlip.rdlc">

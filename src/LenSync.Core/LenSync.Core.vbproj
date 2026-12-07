@@ -98,6 +98,10 @@
     <Compile Include="Services\ConnectionService.vb" />
     <Compile Include="Services\PasswordHasher.vb" />
     <Compile Include="Services\SetupService.vb" />
+    <Compile Include="Models\Email.vb" />
+    <Compile Include="Data\PasswordResetRepository.vb" />
+    <Compile Include="Services\EmailService.vb" />
+    <Compile Include="Services\PasswordResetService.vb" />
   </ItemGroup>
   <ItemGroup>
     <EmbeddedResource Include="Data\schema.sql">

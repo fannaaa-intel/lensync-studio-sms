@@ -122,11 +122,14 @@ Namespace Shell
             MyBase.OnPaint(e)
             Dim g = e.Graphics
             Gfx.HighQuality(g)
-            Using p As New Pen(Theme.Silver, 1)
-                g.DrawRectangle(p, 0, 0, ClientSize.Width - 1, ClientSize.Height - 1)
-            End Using
-            Dim m = Theme.DpiF(10)
-            Gfx.Viewfinder(g, New RectangleF(m, m, ClientSize.Width - m * 2, ClientSize.Height - m * 2), Theme.Ink, Theme.DpiF(18), Theme.DpiF(1.75F))
+            Gfx.PopupFrame(g, ClientSize, _nativeRound)
+        End Sub
+
+        Private _nativeRound As Boolean
+
+        Protected Overrides Sub OnHandleCreated(e As EventArgs)
+            MyBase.OnHandleCreated(e)
+            _nativeRound = Gfx.RoundWindow(Me, Theme.Dpi(Theme.Radius))
         End Sub
 
         ''' <summary>Shows the card centered over <paramref name="owner"/> with the window dimmed behind it.</summary>

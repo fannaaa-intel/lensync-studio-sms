@@ -20,10 +20,30 @@ Namespace Data
         Function ListAll() As List(Of AppUser)
         Function UsernameTaken(username As String, excludeId As Integer?) As Boolean
         Function InsertUser(u As AppUser, audit As AuditEntry) As Integer
-        Sub UpdateAccount(userId As Integer, fullName As String, role As UserRole, audit As AuditEntry)
+        Sub UpdateAccount(userId As Integer, fullName As String, role As UserRole, email As String, audit As AuditEntry)
         Sub SetActive(userId As Integer, active As Boolean, audit As AuditEntry)
         ''' <summary>New temporary password: must change at next sign-in, failed count and lock cleared.</summary>
         Sub ResetPassword(userId As Integer, passwordHash As String, audit As AuditEntry)
+        ''' <summary>v1.4: a user's own email address (My account).</summary>
+        Sub UpdateEmail(userId As Integer, email As String, audit As AuditEntry)
+    End Interface
+
+    ''' <summary>One-time codes for emailed password resets (v1.4), used by <see cref="Services.PasswordResetService"/>.</summary>
+    Public Interface IPasswordResetRepository
+        ''' <summary>When the user's codes were created since <paramref name="since"/> (newest first), for rate limits.</summary>
+        Function RequestTimes(userId As Integer, since As DateTime) As List(Of DateTime)
+        ''' <summary>Stores a new code and retires every older unused one, in one transaction. Returns the new id.</summary>
+        Function Insert(userId As Integer, codeHash As String, createdAt As DateTime, expiresAt As DateTime) As Integer
+        ''' <summary>Removes a code whose email could not be sent (it was never delivered, so it shouldn't count).</summary>
+        Sub Discard(resetId As Integer)
+        ''' <summary>The newest unused, unexpired code for the user, or Nothing.</summary>
+        Function FindActive(userId As Integer, now As DateTime) As PasswordResetCode
+        Sub AddAttempt(resetId As Integer)
+        ''' <summary>
+        ''' In one transaction: marks every unused code of the user as used, sets the new password (no forced change,
+        ''' failed count and lock cleared) and writes the audit row.
+        ''' </summary>
+        Sub CompleteReset(userId As Integer, passwordHash As String, at As DateTime, audit As AuditEntry)
     End Interface
 
     ''' <summary>The report queries (Sprint 5). All read-only; ranges are [from, to).</summary>

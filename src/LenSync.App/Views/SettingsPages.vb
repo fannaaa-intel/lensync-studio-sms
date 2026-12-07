@@ -1,4 +1,4 @@
-Option Strict On
+﻿Option Strict On
 Option Explicit On
 Option Infer On
 
@@ -132,11 +132,10 @@ Namespace Views
             crdLogo.Invalidate()
         End Sub
 
-        Protected Overrides Sub OnLayout(e As LayoutEventArgs)
-            MyBase.OnLayout(e)
+        Protected Overrides Sub ArrangeContent()
             ' The base constructor triggers layout before this class's fields exist.
             If crdProfile Is Nothing Then Return
-            Dim total = ClientSize.Width - Theme.Dpi(4)
+            Dim total = ContentWidth
             Dim cardGap = Theme.Dpi(18)
             ' Logo card sits beside the profile on wide screens, below it otherwise.
             Dim side = total >= Theme.Dpi(860)
@@ -184,7 +183,6 @@ Namespace Views
             btnRemove.Location = New Point(btnChoose.Right + Theme.Dpi(8), btnChoose.Top)
             _logoHintBelow = stacked
             crdLogo.Bounds = New Rectangle(logoLeft, logoTop, logoW, lh)
-            AutoScrollMinSize = New Size(0, Math.Max(crdProfile.Bottom, crdLogo.Bottom))
         End Sub
 
         Private _logoHintBelow As Boolean
@@ -380,12 +378,11 @@ Namespace Views
             End Get
         End Property
 
-        Protected Overrides Sub OnLayout(e As LayoutEventArgs)
-            MyBase.OnLayout(e)
+        Protected Overrides Sub ArrangeContent()
             ' The base constructor triggers layout before this class's fields exist.
             If crdHours Is Nothing Then Return
             Dim gap = Theme.Dpi(18)
-            Dim total = ClientSize.Width - Theme.Dpi(4)
+            Dim total = ContentWidth
             Dim twoCols = total >= Theme.Dpi(880)
             Dim hoursW = If(twoCols, Math.Max(Theme.Dpi(520), Math.Min(Theme.Dpi(600), (total - gap) * 11 \ 20)), Math.Min(Theme.Dpi(640), total))
             Dim pad = Theme.Dpi(Theme.Pad)
@@ -442,7 +439,6 @@ Namespace Views
                 End If
             End If
             crdClosed.Bounds = New Rectangle(cx, cyTop, cw, Math.Max(ay + Theme.Dpi(8), If(twoCols, crdHours.Height, 0)))
-            AutoScrollMinSize = New Size(0, Math.Max(crdHours.Bottom, crdClosed.Bottom))
         End Sub
 
         Private Function RemoveHit(p As Point) As Integer
@@ -593,11 +589,10 @@ Namespace Views
             PerformLayout()
         End Sub
 
-        Protected Overrides Sub OnLayout(e As LayoutEventArgs)
-            MyBase.OnLayout(e)
+        Protected Overrides Sub ArrangeContent()
             ' The base constructor triggers layout before this class's fields exist.
             If crdList Is Nothing Then Return
-            Dim w = Math.Min(Theme.Dpi(640), ClientSize.Width - Theme.Dpi(4))
+            Dim w = Math.Min(Theme.Dpi(640), ContentWidth)
             Dim pad = Theme.Dpi(Theme.Pad)
             chkInactive.Bounds = New Rectangle(w - pad - Theme.Dpi(130), Theme.Dpi(18), Theme.Dpi(130), Theme.Dpi(26))
             Dim y = crdList.ContentTop
@@ -657,11 +652,17 @@ Namespace Views
         Private ReadOnly crdAccount As New LsCard With {.HasShadow = False, .Heading = "My account"}
         Private ReadOnly btnPassword As New LsButton With {.Text = "Change password", .Kind = LsButtonKind.Secondary, .Glyph = Glyphs.Key}
         Private ReadOnly btnLock As New LsButton With {.Text = "Lock screen now", .Kind = LsButtonKind.Ghost, .Glyph = Glyphs.Lock}
+        Private ReadOnly txtEmail As New LsInput With {.LabelText = "Email for password resets", .MaxLength = 120, .Glyph = Glyphs.Mail, .Placeholder = "name@gmail.com",
+                                                      .HintText = "Forgot password? emails a 6-digit code here."}
+        Private ReadOnly btnSaveEmail As New LsButton With {.Text = "Save email", .Kind = LsButtonKind.Primary, .Glyph = Glyphs.Save}
 
         Public Sub New(svc As AppServices, user As SessionUser)
             MyBase.New(svc, user)
+            crdAccount.Controls.Add(txtEmail)
+            crdAccount.Controls.Add(btnSaveEmail)
             crdAccount.Controls.Add(btnPassword)
             crdAccount.Controls.Add(btnLock)
+            AddHandler btnSaveEmail.Click, Sub(s, e) SaveEmail()
             AddHandler btnLock.Click, Sub(s, e)
                                           Dim shell = TryCast(FindForm(), ShellForm)
                                           If shell IsNot Nothing Then shell.LockNow()
@@ -683,25 +684,43 @@ Namespace Views
         Public Overrides ReadOnly Property HelpText As String()
             Get
                 Return {"Change your own password here. If you forget it, the Owner can reset it in Settings → Staff.",
+                        "Add your email and Forgot password? on the sign-in screen can email you a reset code (once the Owner sets up Settings → Email).",
                         "Stepping away from the desk? Lock the screen (Ctrl+L). LenSync also locks itself after the idle time set in Studio profile.",
                         "Staff accounts are added by the Owner in Settings → Staff."}
             End Get
         End Property
 
         Public Overrides Sub LoadData()
+            Dim email As String = Nothing
+            If Not TryRun(Sub() email = Svc.Staff.OwnEmail(User), "Your account couldn't load.") Then Return
+            txtEmail.Text = If(email, String.Empty)
         End Sub
 
-        Protected Overrides Sub OnLayout(e As LayoutEventArgs)
-            MyBase.OnLayout(e)
+        Private Sub SaveEmail()
+            Dim r As Result = Nothing
+            If Not TryRun(Sub() r = Svc.Staff.UpdateOwnEmail(User, txtEmail.Text), "Your email wasn't saved.") Then Return
+            If Not r.Ok Then
+                txtEmail.SetError(r.Message)
+                txtEmail.Focus()
+                Return
+            End If
+            If r.Message.Length > 0 Then Toast(r.Message)
+        End Sub
+
+        Protected Overrides Sub ArrangeContent()
             ' The base constructor triggers layout before this class's fields exist.
             If crdAccount Is Nothing Then Return
-            Dim w = Math.Min(Theme.Dpi(520), ClientSize.Width - Theme.Dpi(4))
+            Dim w = Math.Min(Theme.Dpi(600), ContentWidth)
             Dim pad = Theme.Dpi(Theme.Pad)
-            Dim y = crdAccount.ContentTop + Theme.Dpi(24) * 3 + Theme.Dpi(16)
-            btnPassword.Width = btnPassword.PreferredWidth()
-            btnPassword.Location = New Point(pad, y)
-            btnLock.Width = btnLock.PreferredWidth()
-            btnLock.Location = New Point(btnPassword.Right + Theme.Dpi(8), y)
+            Dim y = crdAccount.ContentTop + Theme.Dpi(24) * 3 + Theme.Dpi(12)
+            txtEmail.Bounds = New Rectangle(pad, y, w - pad * 2, txtEmail.Height)
+            y = txtEmail.Bottom + Theme.Dpi(10)
+            Dim x = pad
+            For Each b In {btnSaveEmail, btnPassword, btnLock}
+                b.Width = b.PreferredWidth()
+                b.Location = New Point(x, y)
+                x += b.Width + Theme.Dpi(8)
+            Next
             crdAccount.Bounds = New Rectangle(0, 0, w, y + btnPassword.Height + pad)
         End Sub
 

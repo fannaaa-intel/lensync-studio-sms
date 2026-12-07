@@ -203,7 +203,7 @@ Namespace Views
             Gfx.HighQuality(g)
             Dim w = LsPill.StatusWidth(item.Status)
             Dim h = Theme.Dpi(24)
-            LsPill.DrawStatus(g, New RectangleF(e.CellBounds.Left + Theme.Dpi(12), e.CellBounds.Top + (e.CellBounds.Height - h) / 2.0F, w, h), item.Status, selected)
+            LsPill.DrawStatus(g, New RectangleF(e.CellBounds.Left + Theme.Dpi(12), e.CellBounds.Top + (e.CellBounds.Height - h) / 2.0F, w, h), item.Status)
             e.Handled = True
         End Sub
 

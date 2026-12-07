@@ -17,6 +17,20 @@ Namespace Data
         Public Property ForeignTables As New List(Of String)
         Public Property HasActiveOwner As Boolean
         Public Property ServerNow As DateTime
+        ''' <summary>Columns added after v1.3 that this database lacks, as "table.column".</summary>
+        Public Property MissingColumns As New List(Of String)
+
+        ''' <summary>
+        ''' True when the database is LenSync's and is only behind by the v1.4 additions (a table and a column), so it
+        ''' can be upgraded in place without the connection screen.
+        ''' </summary>
+        Public ReadOnly Property OnlyNeedsUpgrade As Boolean
+            Get
+                If Not DatabaseExists OrElse ForeignTables.Count > 0 Then Return False
+                If MissingTables.Count = 0 AndAlso MissingColumns.Count = 0 Then Return False
+                Return MissingTables.All(Function(t) SqlScripts.UpgradeTables.Contains(t, StringComparer.OrdinalIgnoreCase))
+            End Get
+        End Property
     End Class
 
     ''' <summary>Reads the database's shape and installs the embedded scripts. Talks to information_schema only.</summary>
@@ -55,8 +69,11 @@ Namespace Data
                 info.MissingTables.AddRange(SqlScripts.RequiredTables.Where(Function(t) Not present.Contains(t)))
                 Dim own As New HashSet(Of String)(SqlScripts.RequiredTables, StringComparer.OrdinalIgnoreCase)
                 info.ForeignTables.AddRange(present.Where(Function(t) Not own.Contains(t)).OrderBy(Function(t) t))
+                For Each c In SqlScripts.UpgradeColumns
+                    If present.Contains(c.Table) AndAlso Not ColumnExists(conn, dbName, c.Table, c.Column) Then info.MissingColumns.Add(c.Table & "." & c.Column)
+                Next
             End Using
-            If info.DatabaseExists AndAlso info.MissingTables.Count = 0 AndAlso info.ForeignTables.Count = 0 Then
+            If info.DatabaseExists AndAlso info.MissingTables.Count = 0 AndAlso info.ForeignTables.Count = 0 AndAlso info.MissingColumns.Count = 0 Then
                 Using conn = _db.Open()
                     info.HasActiveOwner = UserRepository.CountActiveOwners(conn, Nothing) > 0
                 End Using
@@ -95,8 +112,46 @@ Namespace Data
                         cmd.ExecuteNonQuery()
                     End Using
                 Next
+                AddMissingColumns(conn, dbName)
             End Using
         End Sub
+
+        ''' <summary>
+        ''' Brings a v1.3 database up to date: adds the new tables (CREATE TABLE IF NOT EXISTS) and columns. Never
+        ''' drops or changes existing data. Needs CREATE and ALTER rights (root on XAMPP).
+        ''' </summary>
+        Public Sub Upgrade()
+            Dim dbName = _db.Settings.Database
+            Using conn = _db.Open()
+                ' Columns first: the new tables' foreign keys only need users.user_id, but keep users complete before anything else.
+                AddMissingColumns(conn, dbName)
+                For Each stmt In SqlScripts.TableStatements(SqlScripts.ReadResource(SqlScripts.SchemaResource))
+                    Using cmd = Db.Command(conn, stmt)
+                        cmd.ExecuteNonQuery()
+                    End Using
+                Next
+            End Using
+        End Sub
+
+        ' MySQL 8 has no ADD COLUMN IF NOT EXISTS, so check information_schema first (works on MariaDB too).
+        Private Shared Sub AddMissingColumns(conn As MySqlConnection, dbName As String)
+            For Each c In SqlScripts.UpgradeColumns
+                If ColumnExists(conn, dbName, c.Table, c.Column) Then Continue For
+                ' Identifiers come from the constant list above, never from input.
+                Using cmd = Db.Command(conn, $"ALTER TABLE `{c.Table}` ADD COLUMN `{c.Column}` {c.Definition}")
+                    cmd.ExecuteNonQuery()
+                End Using
+            Next
+        End Sub
+
+        Private Shared Function ColumnExists(conn As MySqlConnection, dbName As String, table As String, column As String) As Boolean
+            Using cmd = Db.Command(conn, "SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = @d AND TABLE_NAME = @t AND COLUMN_NAME = @c")
+                Db.Param(cmd, "@d", dbName)
+                Db.Param(cmd, "@t", table)
+                Db.Param(cmd, "@c", column)
+                Return Convert.ToInt32(cmd.ExecuteScalar()) > 0
+            End Using
+        End Function
 
     End Class
 

@@ -1,4 +1,4 @@
-Option Strict On
+﻿Option Strict On
 Option Explicit On
 Option Infer On
 
@@ -15,6 +15,7 @@ Namespace Common
     ''' on this PC can open LenSync but the file is useless if copied to another PC (PLAN.md §6.7, VERIFY R15).
     ''' </summary>
     Public NotInheritable Class ConfigStore
+        Implements Services.IEmailSettingsStore
 
         Public Const FileName As String = "lensync.config"
         Private Shared ReadOnly Entropy As Byte() = Encoding.UTF8.GetBytes("LenSync.Studio.SMS/config/v1")
@@ -76,7 +77,7 @@ Namespace Common
             If settings Is Nothing Then Throw New ArgumentNullException(NameOf(settings))
             Directory.CreateDirectory(FolderPath)
             Dim pw = If(String.IsNullOrEmpty(settings.Password), String.Empty, Protect(settings.Password))
-            Dim keepBackup = ReadBackupElement()
+            Dim keep = ReadOtherSections()
             Dim doc As New XDocument(
                 New XComment(" LenSync database connection. The password is encrypted for this PC only (Windows DPAPI). "),
                 New XElement("lensync",
@@ -87,7 +88,66 @@ Namespace Common
                         New XElement("name", settings.Database),
                         New XElement("user", settings.User),
                         New XElement("password", New XAttribute("protection", "dpapi-machine"), pw))))
-            If keepBackup IsNot Nothing Then doc.Root.Add(keepBackup)
+            For Each e In keep
+                doc.Root.Add(e)
+            Next
+            WriteAtomically(doc)
+        End Sub
+
+        ''' <summary>Every section other than &lt;database&gt; (backup, email), so saving the connection keeps them.</summary>
+        Private Function ReadOtherSections() As List(Of XElement)
+            Dim list As New List(Of XElement)
+            If Not Exists Then Return list
+            Try
+                For Each e In XDocument.Load(FilePath).Root.Elements()
+                    If e.Name.LocalName <> "database" Then list.Add(New XElement(e))
+                Next
+            Catch ex As Exception
+                AppLog.Error("lensync.config could not be read before saving.", ex)
+            End Try
+            Return list
+        End Function
+
+        ''' <summary>This PC's email settings for reset codes (v1.4). Empty values mean "not set up".</summary>
+        Public Function LoadEmailSettings() As Models.EmailSettings Implements Services.IEmailSettingsStore.LoadEmailSettings
+            Dim s As New Models.EmailSettings()
+            If Not Exists Then Return s
+            Try
+                Dim e = XDocument.Load(FilePath).Root.Element("email")
+                If e Is Nothing Then Return s
+                s.SenderAddress = If(Validators.Clean(CStr(e.Element("sender"))), String.Empty)
+                s.SenderName = If(Validators.Clean(CStr(e.Element("name"))), String.Empty)
+                Dim host = Validators.Clean(CStr(e.Element("host")))
+                If Not String.IsNullOrEmpty(host) Then s.Host = host
+                Dim port As Integer
+                If Integer.TryParse(CStr(e.Element("port")), port) AndAlso port > 0 AndAlso port < 65536 Then s.Port = port
+                Dim protectedPw = If(CStr(e.Element("password")), String.Empty).Trim()
+                s.AppPassword = If(protectedPw.Length = 0, String.Empty, Unprotect(protectedPw))
+            Catch ex As Exception
+                AppLog.Error("The email settings in lensync.config could not be read.", ex)
+                Return New Models.EmailSettings()
+            End Try
+            Return s
+        End Function
+
+        Public Sub SaveEmailSettings(s As Models.EmailSettings) Implements Services.IEmailSettingsStore.SaveEmailSettings
+            If s Is Nothing Then Throw New ArgumentNullException(NameOf(s))
+            Dim doc As XDocument
+            If Exists Then
+                doc = XDocument.Load(FilePath)
+            Else
+                doc = New XDocument(New XElement("lensync", New XAttribute("version", "1")))
+            End If
+            Dim old = doc.Root.Element("email")
+            If old IsNot Nothing Then old.Remove()
+            doc.Root.Add(New XElement("email",
+                             New XComment(" Sends password reset codes. The app password is encrypted for this PC only (Windows DPAPI). "),
+                             New XElement("sender", If(s.SenderAddress, String.Empty)),
+                             New XElement("name", If(s.SenderName, String.Empty)),
+                             New XElement("host", If(s.Host, Models.EmailSettings.GmailHost)),
+                             New XElement("port", s.Port),
+                             New XElement("password", New XAttribute("protection", "dpapi-machine"),
+                                          If(String.IsNullOrEmpty(s.AppPassword), String.Empty, Protect(s.AppPassword)))))
             WriteAtomically(doc)
         End Sub
 

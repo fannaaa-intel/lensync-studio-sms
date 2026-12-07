@@ -6,6 +6,8 @@ VB.NET (WinForms) + XAMPP (MariaDB/MySQL) · Plan v1 · 30 Nov 2026
 > **Plan v1.1:** adds the adviser's recommendation, a visual date and time availability calendar (§6.5A).
 > **Plan v1.2 (1 Dec 2026, client revisions):** one studio space (no Set A / Set B), a simpler availability picker, no "No-show" status, a black-and-white monochrome theme shared with the studio's LenSync billing app, and every main window opens full window (maximized). See §14.
 > **Plan v1.3 (2 Dec 2026, client revision):** the theme becomes **navy and white, minimalist**. Same layout, controls and rules; only the palette changes (navy replaces black, cool navy-greys replace the neutral greys). See §8.2 and §14.
+>
+> **Plan v1.4 (7 Dec 2026, client revision):** modern finish (gradients, rounded corners, light motion), the studio's aperture logo, and a sign-in screen that mirrors the billing app's new login. Palette and rules unchanged. See §14.
 > Solution `LenSync.sln` · Database `lensync_sms_db` · Root namespace `LenSync`
 
 ---
@@ -106,7 +108,7 @@ The thesis objectives map to modules as follows:
 | Multi-server scheduling (RRL Theme 4, Kuiper & Lee) | Single-server queue (one studio space, v1.2); the engine keeps the overlap rule in one place so a second space could be added later |
 | ISO 25010 evaluation | Built-in quality features (§7) |
 
-**Out of scope** (thesis §1.7): billing and payments, accounting, inventory, online payment, SMS/email gateways, client self-service web booking.
+**Out of scope** (thesis §1.7): billing and payments, accounting, inventory, online payment, SMS/email gateways, client self-service web booking. *(v1.4 exception: LenSync emails password reset codes to staff through the studio's own Gmail account; nothing is ever emailed to clients.)*
 
 ---
 
@@ -158,6 +160,7 @@ Global: `Ctrl+N` new appointment, `Ctrl+F` search, `F5` refresh, `Esc` close dra
 - **First-run wizard** appears when the `users` table has no Owner. It creates the studio profile, business hours and the Owner account.
 - **Login:** username + password, show/hide toggle. 5 failed attempts locks the account for 5 minutes. Passwords are bcrypt-hashed.
 - **Staff accounts are created by the Owner** with a temporary password, and the staff member must change it on first login.
+- **Forgot password (v1.4):** when the Owner has set up Settings → Email on that PC, the sign-in screen emails a 6-digit code to the account's email address; the person enters it with a new password. Otherwise the Owner resets it in Settings → Staff.
 - **Session:** the user's name and role show in the header. Logout asks for confirmation. The app auto-locks after 15 idle minutes (configurable).
 
 ### 6.2 Clients
@@ -310,7 +313,7 @@ Fill in the right-hand column from your other project and make sure no row match
 
 | Aspect | LenSync choice | Other commission (fill in) |
 |---|---|---|
-| Visual theme | **Navy and white, minimalist (v1.3)**: Ink/Navy `#102A4C`, Charcoal/Navy 700 `#243B5E`, Slate `#5A6B85`, Silver `#97A6BB`, Mist `#E1E7EF`, Snow `#F4F7FB`, White, plus one gold accent (`#E0B455` / deep `#A97A1C`) that marks only "now": the active tab, today and the current time. Meaning is carried by text, icons, weight, outline and pattern, never by color. Viewfinder corner brackets mark the active item. *(Was "Darkroom" in v1.1, monochrome black/white in v1.2.)* | |
+| Visual theme | **Navy and white, minimalist (v1.3)**: Ink/Navy `#102A4C`, Charcoal/Navy 700 `#243B5E`, Slate `#5A6B85`, Silver `#97A6BB`, Mist `#E1E7EF`, Snow `#F4F7FB`, White, plus one gold accent (`#E0B455` / deep `#A97A1C`) that marks only "now": the active tab, today and the current time. Meaning is carried by text, icons, weight, outline and pattern, never by color. Viewfinder corner brackets mark the active item. **v1.4 modern finish:** navy gradients, glows, glass chips on navy, rounded corners, soft inputs with a gold focus halo, and light motion; the studio's aperture logo (its orange arc is allowed in the logo only). *(Was "Darkroom" in v1.1, monochrome black/white in v1.2.)* | |
 | Headings / body font | **Segoe UI Semibold** / Segoe UI, same as the billing app *(was Bahnschrift in v1.1)* | |
 | Navigation | Top strip with text tabs + right-side inspector panel | |
 | CRUD pattern | List + slide-in drawer form (no "form above grid") | |
@@ -411,7 +414,7 @@ studio_profile        (profile_id PK=1, studio_name, address, contact_no, email,
                        last_backup_at NULL, updated_at)
 business_hours        (weekday 1-7 PK [ISO: 1 = Monday], opens_at TIME, closes_at TIME, is_closed)
 closed_dates          (closed_date PK, reason)
-users                 (user_id PK, full_name, username UQ, password_hash, role ENUM('OWNER','STAFF'),
+users                 (user_id PK, full_name, email NULL [v1.4], username UQ, password_hash, role ENUM('OWNER','STAFF'),
                        is_active, must_change_pw, failed_attempts, locked_until, last_login_at,
                        created_at, updated_at)
 clients               (client_id PK, full_name, mobile_no IDX, email, social_handle, notes,
@@ -432,6 +435,8 @@ appointment_addons    (appointment_id FK, addon_id FK, qty, unit_price, extra_mi
 appointment_status_log(log_id PK, appointment_id FK, from_status NULL, to_status, remark, changed_by FK, changed_at)
 audit_log             (audit_id PK, user_id FK NULL, action, entity, entity_id, details TEXT, created_at)
 ref_counters          (yymm CHAR(4) PK, last_no INT UNSIGNED)   -- locked FOR UPDATE when a code is issued
+password_resets       (code_id PK, user_id FK, code_hash CHAR(60), expires_at, attempts, used_at NULL,
+                       created_at)                                -- v1.4: emailed reset codes, BCrypt hash only
 ```
 
 `utf8mb4_unicode_ci` on the database and every table (exists on both MariaDB 10.4 and MySQL 8). Every connection sets a strict session `sql_mode` so XAMPP behaves like MySQL 8. The exact DDL is `LenSync.Core/Data/schema.sql`.
@@ -476,7 +481,10 @@ Prices and minutes are **snapshotted** into `appointments` and `appointment_addo
 | 2026-12-02 | **One accent color: gold.** After seeing navy and white the client found it plain and asked for one more color. Gold ("golden hour", the classic pair for navy) was added as `Theme.Gold #E0B455` (on navy, or as a fill behind navy text: 7.4:1) and `Theme.GoldDeep #A97A1C` (rings and lines on white: 3.8:1, above the 3:1 needed for graphics). It has **one meaning, "where you are now"**: the active top-strip tab's viewfinder brackets, today's ring in the availability calendar, bookings calendar and date picker, the timeline's "now" line and time pill, today's date pill in the timeline header, and the brackets of the sign-in lens mark. It is never used for a status, body text or a button, so the status rules and the color-blind safety above are unchanged. Reports stay navy only (print-friendly). | Client revision (v1.3) |
 | 2026-12-02 | **Color balance 50 % white · 35 % navy · 15 % gold** (client: the gold was too small to notice). *Navy:* the top strip is the deepest navy (`InkPressed`), every page gets a navy title band (white title, muted subtitle) with a 3 px gold rule under it, drawers get the same band, table headers are navy with white caps, the Today KPI cards are navy, and the status bar is navy. *Gold* now means **focus**: primary buttons are gold with navy text (hover/press shades `#E9C677` / `#C99A3A`), the active tab has gold brackets plus a gold bar, the chosen day in the availability calendar and the chosen time chip are gold with navy text, the KPI icons are gold (filled = needs attention, outlined = normal, so meaning still isn't color-only), the user's initials disc and the "connected" dot are gold, and the current setup step is gold. White stays for every work area (lists, forms, calendars, inspector). The body starts 16 px under the title band. Supersedes "gold = now only" above. | Client revision (v1.3) |
 | 2026-12-02 | **Sample data for reviews:** `tools/seed-sample-data.ps1` loads 46 invented clients (one archived), 3 photographers and about 320 appointments from five weeks back to four weeks ahead into an *empty* database, following the booking rules (hours, step, buffer, no overlaps, statuses vs. now, status log, ref codes, snapshots) with one packed Saturday. It refuses to run on a database that has clients or appointments. Demo use only; not shipped. | Developer |
+| 2026-12-07 | **Modern UI (v1.4).** The client found the look dated and unfriendly to first-time users and asked for a modern, higher-quality feel with some motion. Same palette, layout and rules; the kit gains navy gradients (`InkDeep → Ink → InkLift`), soft glows, frosted "glass" chips on navy, rounded corners (radii 10/14/18), softer shadows, soft-filled inputs with a gold focus halo, row hover and a gold selection bar in grids, and motion (hover fades, a sliding gold tab indicator, title fade-and-rise, KPI count-up, toast slide, dialog rise, staggered sign-in intro). Pop-ups (dialogs, toasts, password cards) get rounded window corners (native on Windows 11, a rounded region elsewhere). **Sign-in mirrors the billing app's new login** (`..\LenSyncAccounting`, read for its look only, rebuilt with this app's kit and our navy/white/gold): brand panel left with headline, three feature rows and a studio card; "Welcome back" form right with Remember me (saves only the username, per PC) and Forgot password. No public sign-up: accounts still come from the Owner. **Logo:** the studio's aperture logo (black blades, orange arc) replaces the drawn mark everywhere (`Assets\logo.png`, `Assets\lensync.ico` as the app icon). Its orange arc is allowed as part of the brand logo only; the palette still has no other hues. On navy the logo sits on a white disc. | Client revision (v1.4) |
+| 2026-12-07 | **Forgot password by email (v1.4, scope change).** The client asked for self-service password resets by email. *Exception to "no email gateways":* LenSync emails only reset codes, only to staff accounts, through the studio's own Gmail account; clients are never emailed. **Setup:** Settings → Email (Owner only): Gmail address, sender name and a Google app password (16 letters; needs 2-Step Verification), with Send test email and Turn off. Kept **per PC** in `lensync.config`, app password DPAPI-encrypted like the database password, so each PC where people sign in is set up once. SMTP `smtp.gmail.com:587` with STARTTLS (`System.Net.Mail`, no new package). **Accounts:** optional `users.email`, set by the Owner in Staff or by the person in My account. **Codes:** 6 digits from a secure generator, BCrypt-hashed in `password_resets` (never stored, logged or audited in plain text); valid 10 minutes, once; a newer code retires older ones; 5 wrong tries block the code; one code per minute and 5 per hour per account; a failed send leaves no code. The new password is checked before the code, so typos don't use a try. A reset clears the lock and the forced-change flag. Unknown usernames, accounts without email and turned-off accounts get the same message. Without email set up, Forgot password? still says "ask the Owner". This also lets the Owner recover their own account. **Upgrade:** a v1.3 database gets the column and table automatically at start-up (`SchemaRepository.Upgrade`; MySQL 8 has no `ADD COLUMN IF NOT EXISTS`, so it checks `information_schema`); if the database user can't ALTER, the connection screen offers Create tables. Update every PC together: an older LenSync sees `password_resets` as another app's table. | Client request (v1.4) |
 | 2026-12-01 | The HTML prototype in `/design` still shows the v1.1 look (Darkroom colors, Set A/B, No-show). The WinForms build follows v1.2; the prototype gets refreshed only if the client needs to re-approve screens. | Developer |
+| 2026-12-07 | Settings pages center their cards on wide windows and scroll with the kit's thin `LsScrollBar` (no grey Windows bar). The status bar drops its left side (connected dot, server/database, studio name); it shows only shortcuts and the date/time. | Client feedback |
 
 ---
 

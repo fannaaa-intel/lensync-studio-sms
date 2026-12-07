@@ -32,6 +32,7 @@ Namespace Shell
         Private ReadOnly tmrClock As New Timer With {.Interval = 15000}
         Private _tries As Integer
         Private _done As Boolean
+        Private _backdrop As Bitmap
 
         ''' <summary>True when the user chose (or was forced) to sign out instead of unlocking.</summary>
         Public Property SignOutRequested As Boolean
@@ -51,6 +52,10 @@ Namespace Shell
             Text = "LenSync · Locked"
 
             pnlCard.Size = Theme.Dpi(420, 380)
+            ' Rounded card corners.
+            Using path = Gfx.RoundedRect(New RectangleF(0, 0, pnlCard.Width, pnlCard.Height), Theme.DpiF(Theme.RadiusLarge))
+                pnlCard.Region = New Region(path)
+            End Using
             AddHandler pnlCard.Paint, AddressOf PaintCard
             Dim pad = Theme.Dpi(36)
             Dim inner = pnlCard.Width - pad * 2
@@ -139,10 +144,18 @@ Namespace Shell
 
         Protected Overrides Sub OnPaint(e As PaintEventArgs)
             Dim g = e.Graphics
+            If ClientSize.Width <= 0 OrElse ClientSize.Height <= 0 Then Return
+            If _backdrop Is Nothing OrElse _backdrop.Size <> ClientSize Then
+                _backdrop?.Dispose()
+                _backdrop = Gfx.Backdrop(ClientSize.Width, ClientSize.Height)
+            End If
+            g.DrawImageUnscaled(_backdrop, 0, 0)
             Gfx.HighQuality(g)
-            g.Clear(Theme.Ink)
             Dim m = Theme.DpiF(32)
-            Gfx.Viewfinder(g, New RectangleF(m, m, ClientSize.Width - m * 2, ClientSize.Height - m * 2), Theme.Slate, Theme.DpiF(30), Theme.DpiF(1.5F))
+            Gfx.Viewfinder(g, New RectangleF(m, m, ClientSize.Width - m * 2, ClientSize.Height - m * 2), Color.FromArgb(90, Theme.Gold), Theme.DpiF(30), Theme.DpiF(1.5F))
+            Dim ls = Theme.DpiF(40)
+            Gfx.LogoBadge(g, New RectangleF(m + Theme.DpiF(24), m + Theme.DpiF(24), ls, ls))
+            BrandPanel.DrawSpaced(g, "LENSYNC", Theme.TitleSmall, Color.White, m + Theme.DpiF(24) + ls + Theme.DpiF(14), m + Theme.DpiF(24) + (ls - Theme.TitleSmall.Height) / 2, Theme.DpiF(4))
             Dim now = Clock.Now
             Dim timeTop = pnlCard.Top - Theme.Dpi(110)
             Gfx.Text(g, now.ToString("h:mm tt", _en), Theme.Display, Color.White, New Rectangle(0, timeTop, ClientSize.Width, Theme.Dpi(44)), TextFormatFlags.HorizontalCenter Or TextFormatFlags.VerticalCenter)
@@ -166,7 +179,10 @@ Namespace Shell
         End Sub
 
         Protected Overrides Sub Dispose(disposing As Boolean)
-            If disposing Then tmrClock.Dispose()
+            If disposing Then
+                tmrClock.Dispose()
+                _backdrop?.Dispose()
+            End If
             MyBase.Dispose(disposing)
         End Sub
 

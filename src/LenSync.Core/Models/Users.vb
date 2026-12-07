@@ -34,6 +34,8 @@ Namespace Models
         Public Property UserId As Integer
         Public Property FullName As String = String.Empty
         Public Property Username As String = String.Empty
+        ''' <summary>Where "Forgot password?" codes go (v1.4). Nothing when not set.</summary>
+        Public Property Email As String
         Public Property PasswordHash As String = String.Empty
         Public Property Role As UserRole
         Public Property IsActive As Boolean = True

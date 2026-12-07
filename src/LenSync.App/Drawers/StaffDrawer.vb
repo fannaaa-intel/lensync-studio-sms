@@ -22,6 +22,8 @@ Namespace Drawers
         Private ReadOnly txtName As New LsInput With {.LabelText = "Full name", .Required = True, .MaxLength = 120, .Placeholder = "As it should appear in the log"}
         Private ReadOnly txtUsername As New LsInput With {.LabelText = "Username", .Required = True, .MaxLength = 40, .Glyph = Glyphs.Contact,
                                                          .HintText = "Letters, numbers, dots or underscores. Used to sign in."}
+        Private ReadOnly txtEmail As New LsInput With {.LabelText = "Email (optional)", .MaxLength = 120, .Glyph = Glyphs.Mail, .Placeholder = "name@gmail.com",
+                                                      .HintText = "Forgot password? emails a reset code here."}
         Private ReadOnly cboRole As New LsSelect With {.LabelText = "Role"}
         Private ReadOnly lblRole As LsText = LsText.Para(String.Empty, Theme.Small)
 
@@ -43,12 +45,14 @@ Namespace Drawers
             If existing IsNot Nothing Then
                 txtName.Text = existing.FullName
                 txtUsername.Text = existing.Username
+                txtEmail.Text = If(existing.Email, String.Empty)
                 txtUsername.Enabled = False
                 txtUsername.HintText = "Usernames can't change; make a new account if needed."
             End If
             Section("Person")
             Stack(txtName)
             Stack(txtUsername)
+            Stack(txtEmail)
             Section("Access")
             Stack(cboRole, 8)
             Stack(lblRole)
@@ -72,7 +76,7 @@ Namespace Drawers
             If btnSave.IsBusy Then Return
             Dim input As New StaffInput With {
                 .UserId = If(_existing Is Nothing, CType(Nothing, Integer?), _existing.UserId),
-                .FullName = txtName.Text, .Username = txtUsername.Text,
+                .FullName = txtName.Text, .Username = txtUsername.Text, .Email = txtEmail.Text,
                 .Role = CType(If(cboRole.SelectedValue, UserRole.Staff), UserRole)}
             Try
                 btnSave.SetBusy(True, "Saving…")
@@ -80,7 +84,7 @@ Namespace Drawers
                     Dim r = _svc.Staff.Create(_user, input)
                     btnSave.SetBusy(False)
                     If Not r.Ok Then
-                        ShowError(r.Message, If(r.Field = "fullName", txtName, If(r.Field = "username", txtUsername, Nothing)))
+                        ShowError(r.Message, If(r.Field = "fullName", txtName, If(r.Field = "username", txtUsername, If(r.Field = "email", txtEmail, Nothing))))
                         Return
                     End If
                     RaiseEvent Saved(r.Value.UserId, r.Value, r.Message)
@@ -88,7 +92,7 @@ Namespace Drawers
                     Dim r = _svc.Staff.Update(_user, input)
                     btnSave.SetBusy(False)
                     If Not r.Ok Then
-                        ShowError(r.Message, If(r.Field = "fullName", txtName, Nothing))
+                        ShowError(r.Message, If(r.Field = "fullName", txtName, If(r.Field = "email", txtEmail, Nothing)))
                         Return
                     End If
                     RaiseEvent Saved(_existing.UserId, Nothing, r.Message)

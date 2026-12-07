@@ -347,10 +347,8 @@ Namespace Kit
             End If
             Dim b = BoxRect
             Dim isOpen = _popup IsNot Nothing AndAlso _popup.Visible
-            Gfx.FillRounded(g, If(Enabled, Theme.White, Theme.Snow), b, Theme.DpiF(Theme.RadiusSmall))
             Dim hasError = _error.Length > 0
-            Dim border = If(Not Enabled, Theme.Mist, If(hasError OrElse Focused OrElse isOpen, Theme.Ink, If(_hover, Theme.Slate, Theme.Silver)))
-            Gfx.DrawRounded(g, border, b, Theme.DpiF(Theme.RadiusSmall), If(hasError, Theme.DpiF(2), If(Focused OrElse isOpen, Theme.DpiF(1.5F), Theme.DpiF(1))))
+            Gfx.FieldBox(g, b, Enabled, Focused OrElse isOpen, _hover, hasError)
             Gfx.Glyph(g, Glyphs.Calendar, 10.0F, If(Enabled, Theme.Charcoal, Theme.Silver), New Rectangle(b.Left + Theme.Dpi(10), b.Top, Theme.Dpi(20), b.Height))
             Gfx.Text(g, _value.ToString(Theme.DateFormat, CultureInfo.GetCultureInfo("en-US")), Theme.Body, If(Enabled, Theme.Ink, Theme.Silver), New Rectangle(b.Left + Theme.Dpi(38), b.Top, b.Width - Theme.Dpi(64), b.Height))
             Gfx.Glyph(g, Glyphs.ChevronDown, 8.0F, If(Enabled, Theme.Charcoal, Theme.Silver), New Rectangle(b.Right - Theme.Dpi(30), b.Top, Theme.Dpi(20), b.Height))

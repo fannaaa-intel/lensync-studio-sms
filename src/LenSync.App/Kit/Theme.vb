@@ -48,6 +48,24 @@ Namespace Kit
         ''' <summary>Thickness of the gold rule under navy title bands and under the active tab (96-dpi px).</summary>
         Public Const AccentRule As Integer = 3
 
+        ' v1.4 modern surfaces: every shade below is mixed from the navy, white and gold above (no new hues).
+        ''' <summary>Darkest stop of navy gradients (brand panels, title bands, KPI cards).</summary>
+        Public Shared ReadOnly InkDeep As Color = ColorTranslator.FromHtml("#0A1C35")
+        ''' <summary>Lightest stop of navy gradients.</summary>
+        Public Shared ReadOnly InkLift As Color = ColorTranslator.FromHtml("#1E3F6C")
+        ''' <summary>Frosted-glass fill and edge of chips and cards drawn on navy.</summary>
+        Public Shared ReadOnly GlassOnInk As Color = Color.FromArgb(20, 255, 255, 255)
+        Public Shared ReadOnly GlassLineOnInk As Color = Color.FromArgb(44, 255, 255, 255)
+        ''' <summary>Soft gold ring around the focused input (gold means focus).</summary>
+        Public Shared ReadOnly FocusHalo As Color = ColorTranslator.FromHtml("#F5E3B5")
+        ''' <summary>Fill of an input that is not focused (it turns white on focus).</summary>
+        Public Shared ReadOnly InputFill As Color = ColorTranslator.FromHtml("#F8FAFD")
+        ''' <summary>Grid row under the mouse, and the selected grid row (navy tints, navy text stays readable).</summary>
+        Public Shared ReadOnly RowHover As Color = ColorTranslator.FromHtml("#F2F6FB")
+        Public Shared ReadOnly RowSelected As Color = ColorTranslator.FromHtml("#E3EBF6")
+        ''' <summary>Light gold wash behind navy text (today / chosen highlights on white).</summary>
+        Public Shared ReadOnly GoldWash As Color = ColorTranslator.FromHtml("#FBF4E2")
+
         ' ---------------------------------------------------------------- typography (Segoe UI only)
         Public Const FontFamilyName As String = "Segoe UI"
         Public Const FontFamilySemibold As String = "Segoe UI Semibold"
@@ -70,6 +88,10 @@ Namespace Kit
         Public Shared ReadOnly DayNumber As New Font(FontFamilyName, 12.0F, FontStyle.Regular)
         ''' <summary>Large one-off values: a temporary password, the lock screen's clock.</summary>
         Public Shared ReadOnly Display As New Font(FontFamilySemibold, 24.0F, FontStyle.Regular)
+        ''' <summary>Big headline on the sign-in brand panel.</summary>
+        Public Shared ReadOnly Hero As New Font(FontFamilySemibold, 30.0F, FontStyle.Regular)
+        ''' <summary>Large page heading on the sign-in form ("Welcome back").</summary>
+        Public Shared ReadOnly Heading As New Font(FontFamilySemibold, 24.0F, FontStyle.Regular)
 
         Private Shared ReadOnly GlyphCache As New Dictionary(Of Single, Font)
 
@@ -86,8 +108,9 @@ Namespace Kit
         End Function
 
         ' ---------------------------------------------------------------- sizes (96-dpi values; wrap with Dpi())
-        Public Const RadiusSmall As Integer = 6
-        Public Const Radius As Integer = 8
+        Public Const RadiusSmall As Integer = 10
+        Public Const Radius As Integer = 14
+        Public Const RadiusLarge As Integer = 18
         Public Const ButtonHeight As Integer = 40
         Public Const ButtonMinWidth As Integer = 112
         Public Const InputHeight As Integer = 40
@@ -105,6 +128,11 @@ Namespace Kit
         Public Const OpenMs As Integer = 200
         Public Const CloseMs As Integer = 150
         Public Const ShakeMs As Integer = 240
+        Public Const HoverMs As Integer = 140
+        Public Const SlideMs As Integer = 240
+        Public Const CountUpMs As Integer = 650
+        ''' <summary>Staggered fade-in of the sign-in brand panel.</summary>
+        Public Const IntroMs As Integer = 1100
         Public Const ToastVisibleMs As Integer = 3200
         Public Const SuccessAutoCloseMs As Integer = 2500
 

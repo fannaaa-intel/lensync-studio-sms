@@ -253,9 +253,7 @@ Namespace Kit
             End If
             Dim b = BoxRect
             Dim isOpen = _popup IsNot Nothing AndAlso _popup.Visible
-            Gfx.FillRounded(g, If(Enabled, Theme.White, Theme.Snow), b, Theme.DpiF(Theme.RadiusSmall))
-            Dim border = If(Not Enabled, Theme.Mist, If(Focused OrElse isOpen, Theme.Ink, If(_hover, Theme.Slate, Theme.Silver)))
-            Gfx.DrawRounded(g, border, b, Theme.DpiF(Theme.RadiusSmall), If(Focused OrElse isOpen, Theme.DpiF(1.5F), Theme.DpiF(1)))
+            Gfx.FieldBox(g, b, Enabled, Focused OrElse isOpen, _hover)
             Dim it = SelectedItem
             Dim textColor = If(Not Enabled, Theme.Silver, If(it Is Nothing, Theme.Slate, Theme.Ink))
             Gfx.Text(g, If(it Is Nothing, _placeholder, it.Text), Theme.Body, textColor, New Rectangle(b.Left + Theme.Dpi(12), b.Top, b.Width - Theme.Dpi(44), b.Height))

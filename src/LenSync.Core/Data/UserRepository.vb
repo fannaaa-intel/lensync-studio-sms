@@ -11,7 +11,7 @@ Namespace Data
         Implements IUserRepository
 
         Private Const SelectColumns As String =
-            "SELECT user_id, full_name, username, password_hash, role, is_active, must_change_pw, " &
+            "SELECT user_id, full_name, email, username, password_hash, role, is_active, must_change_pw, " &
             "failed_attempts, locked_until, last_login_at, created_at FROM users "
 
         Private ReadOnly _db As Db
@@ -119,12 +119,13 @@ Namespace Data
                 End Function)
         End Function
 
-        Public Sub UpdateAccount(userId As Integer, fullName As String, role As UserRole, audit As AuditEntry) Implements IUserRepository.UpdateAccount
+        Public Sub UpdateAccount(userId As Integer, fullName As String, role As UserRole, email As String, audit As AuditEntry) Implements IUserRepository.UpdateAccount
             _db.WriteWithAudit(
                 Sub(conn, tx)
-                    Using cmd = Db.Command(conn, "UPDATE users SET full_name = @n, role = @r WHERE user_id = @id", tx)
+                    Using cmd = Db.Command(conn, "UPDATE users SET full_name = @n, role = @r, email = @e WHERE user_id = @id", tx)
                         Db.Param(cmd, "@n", fullName)
                         Db.Param(cmd, "@r", RoleCodes.ToDb(role))
+                        Db.Param(cmd, "@e", If(String.IsNullOrEmpty(email), Nothing, email))
                         Db.Param(cmd, "@id", userId)
                         cmd.ExecuteNonQuery()
                     End Using
@@ -153,13 +154,25 @@ Namespace Data
                 End Sub, audit)
         End Sub
 
+        Public Sub UpdateEmail(userId As Integer, email As String, audit As AuditEntry) Implements IUserRepository.UpdateEmail
+            _db.WriteWithAudit(
+                Sub(conn, tx)
+                    Using cmd = Db.Command(conn, "UPDATE users SET email = @e WHERE user_id = @id", tx)
+                        Db.Param(cmd, "@e", If(String.IsNullOrEmpty(email), Nothing, email))
+                        Db.Param(cmd, "@id", userId)
+                        cmd.ExecuteNonQuery()
+                    End Using
+                End Sub, audit)
+        End Sub
+
         ''' <summary>Inserts a user inside the caller's transaction and returns its id.</summary>
         Friend Shared Function Insert(conn As MySqlConnection, tx As MySqlTransaction, u As AppUser) As Integer
             Const sql As String =
-                "INSERT INTO users (full_name, username, password_hash, role, is_active, must_change_pw) " &
-                "VALUES (@n, @u, @h, @r, @a, @m)"
+                "INSERT INTO users (full_name, email, username, password_hash, role, is_active, must_change_pw) " &
+                "VALUES (@n, @e, @u, @h, @r, @a, @m)"
             Using cmd = Db.Command(conn, sql, tx)
                 Db.Param(cmd, "@n", u.FullName)
+                Db.Param(cmd, "@e", If(String.IsNullOrEmpty(u.Email), Nothing, u.Email))
                 Db.Param(cmd, "@u", u.Username)
                 Db.Param(cmd, "@h", u.PasswordHash)
                 Db.Param(cmd, "@r", RoleCodes.ToDb(u.Role))
@@ -181,6 +194,7 @@ Namespace Data
                 Return New AppUser With {
                     .UserId = Db.GetInt(r, "user_id"),
                     .FullName = Db.GetString(r, "full_name"),
+                    .Email = Db.GetString(r, "email"),
                     .Username = Db.GetString(r, "username"),
                     .PasswordHash = Db.GetString(r, "password_hash"),
                     .Role = RoleCodes.FromDb(Db.GetString(r, "role")),

@@ -42,10 +42,62 @@ Namespace Kit
                 Return _value
             End Get
             Set(v As String)
-                _value = If(v, String.Empty)
+                v = If(v, String.Empty)
+                If v = _value Then Return
+                _value = v
+                StartCountUp()
                 Invalidate()
             End Set
         End Property
+
+        ' ---------------------------------------------------------------- count-up
+        ' A number such as "40" or "11%" counts up from zero when it first appears or changes.
+        Private ReadOnly _count As New Timer With {.Interval = Theme.FrameMs}
+        Private _countStart As DateTime
+        Private _countT As Double = 1
+        Private _countHooked As Boolean
+
+        Private Sub StartCountUp()
+            Dim n As Integer, suffix As String = Nothing
+            If Not SplitNumber(_value, n, suffix) OrElse n <= 0 Then
+                _countT = 1
+                Return
+            End If
+            If Not _countHooked Then
+                AddHandler _count.Tick, Sub(s, e)
+                                            _countT = Math.Min(1.0, (DateTime.Now - _countStart).TotalMilliseconds / Theme.CountUpMs)
+                                            If _countT >= 1 Then _count.Stop()
+                                            Invalidate()
+                                        End Sub
+                _countHooked = True
+            End If
+            _countT = 0
+            _countStart = DateTime.Now
+            _count.Start()
+        End Sub
+
+        ''' <summary>"40" → 40 and ""; "11%" → 11 and "%". False for anything else (shown as is).</summary>
+        Private Shared Function SplitNumber(s As String, ByRef n As Integer, ByRef suffix As String) As Boolean
+            Dim i = 0
+            While i < s.Length AndAlso Char.IsDigit(s(i))
+                i += 1
+            End While
+            suffix = s.Substring(i)
+            If i = 0 OrElse i > 6 OrElse suffix.Length > 1 Then Return False
+            Return Integer.TryParse(s.Substring(0, i), n)
+        End Function
+
+        Private Function ShownValue() As String
+            If _countT >= 1 Then Return _value
+            Dim n As Integer, suffix As String = Nothing
+            If Not SplitNumber(_value, n, suffix) Then Return _value
+            Return CInt(Math.Round(n * Theme.EaseOut(_countT))).ToString() & suffix
+        End Function
+
+        Protected Overrides Sub Dispose(disposing As Boolean)
+            If disposing Then _count.Dispose()
+            MyBase.Dispose(disposing)
+        End Sub
 
         Public Property Label As String
             Get
@@ -109,22 +161,34 @@ Namespace Kit
             g.Clear(If(Parent IsNot Nothing, Parent.BackColor, Theme.Snow))
             Dim r As New RectangleF(0, 0, Width - 1, Height - 1)
             Dim radius = Theme.DpiF(Theme.Radius)
-            ' Navy card; the glyph disc is gold (filled when the card needs attention, outlined otherwise).
-            Gfx.FillRounded(g, If(_hover, Theme.InkRaised, Theme.Ink), r, radius)
-            If _hover Then Gfx.Viewfinder(g, New RectangleF(Theme.DpiF(5), Theme.DpiF(5), Width - Theme.DpiF(11), Height - Theme.DpiF(11)), Theme.Gold, Theme.DpiF(9), Theme.DpiF(1.5F))
+            ' Navy gradient card with a warm glow in its corner; the glyph sits on a glass chip (a solid gold disc
+            ' when the card needs attention). Hover lifts it with brighter navy and viewfinder corners.
+            Dim state = g.Save()
+            Using clip = Gfx.RoundedRect(r, radius)
+                g.SetClip(clip)
+                Gfx.FillInk(g, r)
+                If _hover Then
+                    Using b As New SolidBrush(Color.FromArgb(28, Color.White))
+                        g.FillRectangle(b, r)
+                    End Using
+                End If
+                Gfx.Glow(g, New PointF(r.Right - Theme.DpiF(10), r.Bottom), Height * 1.1F, Theme.Gold, If(_emphasis, 60, 34))
+                Using p As New Pen(Color.FromArgb(22, Color.White), 1.0F)
+                    Dim cr = Height * 0.9F
+                    g.DrawEllipse(p, r.Right - cr * 0.7F, r.Top - cr * 0.6F, cr * 1.4F, cr * 1.4F)
+                End Using
+            End Using
+            g.Restore(state)
+            If _hover Then Gfx.Viewfinder(g, New RectangleF(Theme.DpiF(6), Theme.DpiF(6), Width - Theme.DpiF(13), Height - Theme.DpiF(13)), Theme.Gold, Theme.DpiF(9), Theme.DpiF(1.5F))
 
-            Dim d = Theme.Dpi(40)
+            Dim d = Theme.Dpi(44)
             Dim ring As New Rectangle(Theme.Dpi(18), (Height - d) \ 2, d, d)
             If _emphasis Then
-                Using b As New SolidBrush(Theme.Gold)
-                    g.FillEllipse(b, ring)
-                End Using
-                Gfx.Glyph(g, _glyph, 13.0F, Theme.Ink, ring)
+                Gfx.FillGradient(g, ring, Theme.DpiF(12), Theme.GoldHover, Theme.Gold)
+                Gfx.Glyph(g, _glyph, 14.0F, Theme.Ink, ring)
             Else
-                Using p As New Pen(Theme.Gold, Theme.DpiF(1.5F))
-                    g.DrawEllipse(p, ring.X + 1, ring.Y + 1, ring.Width - 2, ring.Height - 2)
-                End Using
-                Gfx.Glyph(g, _glyph, 13.0F, Theme.Gold, ring)
+                Gfx.Glass(g, ring, Theme.DpiF(12))
+                Gfx.Glyph(g, _glyph, 14.0F, Theme.Gold, ring)
             End If
 
             Dim tx = ring.Right + Theme.Dpi(16)
@@ -133,7 +197,7 @@ Namespace Kit
             Dim labelH = Theme.Dpi(18)
             Dim noteH = If(_note.Length > 0, Theme.Dpi(16), 0)
             Dim top = (Height - valueH - labelH - noteH) \ 2
-            Gfx.Text(g, _value, Theme.TitleLarge, Color.White, New Rectangle(tx, top, tw, valueH))
+            Gfx.Text(g, ShownValue(), Theme.TitleLarge, Color.White, New Rectangle(tx, top, tw, valueH))
             Gfx.Text(g, _label, Theme.Small, Theme.Mist, New Rectangle(tx, top + valueH, tw, labelH))
             If noteH > 0 Then Gfx.Text(g, _note, Theme.Hint, Theme.OnInkMuted, New Rectangle(tx, top + valueH + labelH, tw, noteH))
         End Sub

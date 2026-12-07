@@ -33,6 +33,7 @@ Namespace Kit
             _header.Dock = DockStyle.Top
             _header.Height = Theme.Dpi(76)
             _header.BackColor = Theme.Ink          ' navy title band with a gold rule, like the module pages
+            GetType(Control).GetProperty("DoubleBuffered", Reflection.BindingFlags.Instance Or Reflection.BindingFlags.NonPublic).SetValue(_header, True, Nothing)
             AddHandler _header.Paint, AddressOf PaintHeader
 
             _btnClose.Kind = LsButtonKind.OnDark
@@ -159,6 +160,8 @@ Namespace Kit
         Private Sub PaintHeader(sender As Object, e As PaintEventArgs)
             Dim g = e.Graphics
             Gfx.HighQuality(g)
+            Gfx.FillInk(g, New RectangleF(0, 0, _header.Width, _header.Height))
+            Gfx.Glow(g, New PointF(_header.Width * 0.85F, -_header.Height * 0.3F), _header.Height * 2.2F, Theme.Gold, 28)
             Dim x = Theme.Dpi(Theme.Pad)
             Dim w = _header.Width - x - Theme.Dpi(64)
             Gfx.Text(g, _title, Theme.TitleSmall, Color.White, New Rectangle(x, Theme.Dpi(16), w, Theme.Dpi(28)))

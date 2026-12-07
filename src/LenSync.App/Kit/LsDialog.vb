@@ -30,6 +30,9 @@ Namespace Kit
         Private _shakeOrigin As Integer
         Private _autoCloseAt As DateTime = DateTime.MaxValue
         Private _messageHeight As Integer
+        Private _restTop As Integer
+        Private _nativeRound As Boolean
+        Private Const RisePx As Integer = 14
 
         Private Sub New(kind As LsDialogKind, title As String, message As String, yesText As String, noText As String)
             _kind = kind
@@ -99,9 +102,16 @@ Namespace Kit
             Close()
         End Sub
 
+        Protected Overrides Sub OnHandleCreated(e As EventArgs)
+            MyBase.OnHandleCreated(e)
+            _nativeRound = Gfx.RoundWindow(Me, Theme.Dpi(Theme.Radius))
+        End Sub
+
         Protected Overrides Sub OnShown(e As EventArgs)
             MyBase.OnShown(e)
             _shakeOrigin = Left
+            _restTop = Top
+            Top = _restTop + Theme.Dpi(RisePx)
             _animStart = DateTime.Now
             If _kind = LsDialogKind.Success Then _autoCloseAt = DateTime.Now.AddMilliseconds(Theme.SuccessAutoCloseMs)
             If _btnNo IsNot Nothing Then _btnNo.Focus() Else _btnYes.Focus()
@@ -110,7 +120,9 @@ Namespace Kit
 
         Private Sub AnimTick(sender As Object, e As EventArgs)
             Dim ms = (DateTime.Now - _animStart).TotalMilliseconds
-            Opacity = Theme.EaseOut(ms / Theme.OpenMs)
+            Dim t0 = Theme.EaseOut(ms / Theme.OpenMs)
+            Opacity = t0
+            Top = _restTop + CInt(Theme.Dpi(RisePx) * (1 - t0))
             If _kind = LsDialogKind.Error AndAlso ms < Theme.OpenMs + Theme.ShakeMs AndAlso ms > Theme.OpenMs Then
                 Dim t = (ms - Theme.OpenMs) / Theme.ShakeMs
                 Left = _shakeOrigin + CInt(Math.Sin(t * Math.PI * 6) * Theme.Dpi(8) * (1 - t))
@@ -138,27 +150,23 @@ Namespace Kit
             Dim g = e.Graphics
             Gfx.HighQuality(g)
             Dim w = ClientSize.Width, h = ClientSize.Height
-            Using p As New Pen(Theme.Silver, 1)
-                g.DrawRectangle(p, 0, 0, w - 1, h - 1)
-            End Using
-            Dim heavy = _kind = LsDialogKind.Error OrElse _kind = LsDialogKind.Warning
-            Dim m = Theme.DpiF(10)
-            Gfx.Viewfinder(g, New RectangleF(m, m, w - m * 2, h - m * 2), Theme.Ink, Theme.DpiF(18), Theme.DpiF(If(heavy, 3.0F, 1.75F)))
+            ' Errors and warnings keep heavier viewfinder corners, so weight (not color) signals severity.
+            Gfx.PopupFrame(g, ClientSize, _nativeRound, _kind = LsDialogKind.Error OrElse _kind = LsDialogKind.Warning)
 
             Dim x = Theme.Dpi(32)
             Dim y = Theme.Dpi(32)
             Dim circle As New Rectangle(x, y, Theme.Dpi(48), Theme.Dpi(48))
-            If _kind = LsDialogKind.Error OrElse _kind = LsDialogKind.Success Then
-                Using b As New SolidBrush(Theme.Ink)
-                    g.FillEllipse(b, circle)
+            Dim halo = Theme.DpiF(5)
+            Using b As New SolidBrush(Theme.Snow)
+                g.FillEllipse(b, circle.X - halo, circle.Y - halo, circle.Width + halo * 2, circle.Height + halo * 2)
+            End Using
+            Using path As New Drawing2D.GraphicsPath()
+                path.AddEllipse(circle)
+                Using b As New Drawing2D.LinearGradientBrush(circle, Theme.InkDeep, Theme.InkLift, Drawing2D.LinearGradientMode.ForwardDiagonal)
+                    g.FillPath(b, path)
                 End Using
-                Gfx.Glyph(g, KindGlyph, 16.0F, Color.White, circle)
-            Else
-                Using p As New Pen(Theme.Ink, Theme.DpiF(1.75F))
-                    g.DrawEllipse(p, circle.X + 1, circle.Y + 1, circle.Width - 2, circle.Height - 2)
-                End Using
-                Gfx.Glyph(g, KindGlyph, 16.0F, Theme.Ink, circle)
-            End If
+            End Using
+            Gfx.Glyph(g, KindGlyph, 16.0F, Color.White, circle)
             y += Theme.Dpi(48 + 14)
             Gfx.Text(g, Caption, Theme.Caption, Theme.Slate, New Rectangle(x, y, w - x * 2, Theme.Dpi(18)))
             y += Theme.Dpi(18 + 8)

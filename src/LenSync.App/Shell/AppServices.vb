@@ -35,6 +35,10 @@ Namespace Shell
         Public ReadOnly Property Reports As ReportService
         ''' <summary>Backup and restore with XAMPP's mysqldump / mysql (Owner only, Sprint 5).</summary>
         Public ReadOnly Property Backup As BackupService
+        ''' <summary>This PC's Gmail settings for reset codes (Owner only, v1.4).</summary>
+        Public ReadOnly Property Email As EmailService
+        ''' <summary>"Forgot password?" by emailed code (v1.4).</summary>
+        Public ReadOnly Property PasswordReset As PasswordResetService
         Private ReadOnly _db As Db
 
         ''' <summary>
@@ -69,7 +73,11 @@ Namespace Shell
             FrontDesk = New FrontDeskService(appointmentRepo, studioRepo)
             Staff = New StaffService(New UserRepository(_db))
             Reports = New ReportService(New ReportRepository(_db), studioRepo)
-            Backup = New BackupService(settings, studioRepo, New ConfigStore(), New ProcessRunner(), Audit)
+            Dim config As New ConfigStore()
+            Backup = New BackupService(settings, studioRepo, config, New ProcessRunner(), Audit)
+            Dim mailer As New SmtpMailSender()
+            Email = New EmailService(config, mailer, Audit)
+            PasswordReset = New PasswordResetService(New UserRepository(_db), New PasswordResetRepository(_db), config, mailer, Audit)
         End Sub
 
         ''' <summary>Aligns the app clock with the database server (VERIFY R12). Failure keeps the PC clock.</summary>

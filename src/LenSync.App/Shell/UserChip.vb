@@ -17,8 +17,8 @@ Namespace Shell
         Public Sub New(user As SessionUser)
             _user = user
             SetStyle(ControlStyles.AllPaintingInWmPaint Or ControlStyles.OptimizedDoubleBuffer Or ControlStyles.ResizeRedraw Or
-                     ControlStyles.UserPaint Or ControlStyles.Selectable Or ControlStyles.StandardClick, True)
-            BackColor = Theme.InkPressed   ' same as the top strip it sits on
+                     ControlStyles.UserPaint Or ControlStyles.Selectable Or ControlStyles.StandardClick Or ControlStyles.SupportsTransparentBackColor, True)
+            BackColor = Color.Transparent   ' the top strip's gradient shows through
             Cursor = Cursors.Hand
             TabStop = True
             Dim nameW = Math.Max(Gfx.MeasureLine(user.FullName, Theme.Label).Width, Gfx.MeasureLine(user.RoleName, Theme.Hint).Width)
@@ -59,13 +59,16 @@ Namespace Shell
         Protected Overrides Sub OnPaint(e As PaintEventArgs)
             Dim g = e.Graphics
             Gfx.HighQuality(g)
-            g.Clear(BackColor)
-            If _hover OrElse Focused Then Gfx.FillRounded(g, Theme.InkRaised, New RectangleF(0, 0, Width, Height), Theme.DpiF(Theme.RadiusSmall))
+            If BackColor.A = 255 Then g.Clear(BackColor)
+            Dim chip As New RectangleF(0, 0, Width - 1, Height - 1)
+            If _hover OrElse Focused Then
+                Gfx.FillRounded(g, Theme.InkRaised, chip, Height / 2.0F)
+            Else
+                Gfx.Glass(g, chip, Height / 2.0F)
+            End If
             Dim d = Theme.Dpi(34)
-            Dim disc As New Rectangle(Theme.Dpi(4), (Height - d) \ 2, d, d)
-            Using b As New SolidBrush(Theme.Gold)
-                g.FillEllipse(b, disc)
-            End Using
+            Dim disc As New Rectangle(Theme.Dpi(5), (Height - d) \ 2, d, d)
+            Gfx.FillGradient(g, disc, d / 2.0F, Theme.GoldHover, Theme.Gold)
             Gfx.Text(g, _user.Initials, Theme.Caption, Theme.Ink, disc, TextFormatFlags.HorizontalCenter Or TextFormatFlags.VerticalCenter)
             Dim tx = disc.Right + Theme.Dpi(10)
             Dim tw = Width - tx - Theme.Dpi(28)

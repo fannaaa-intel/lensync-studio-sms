@@ -51,6 +51,8 @@ Namespace Kit
         Public Const Save As String = ChrW(&HE74E)
         Public Const Edit As String = ChrW(&HE70F)
         Public Const Message As String = ChrW(&HE8BD)
+        Public Const Mail As String = ChrW(&HE715)
+        Public Const Send As String = ChrW(&HE724)
         Public Const Pending As String = ChrW(&HE916)
         Public Const Stats As String = ChrW(&HE9D2)
 

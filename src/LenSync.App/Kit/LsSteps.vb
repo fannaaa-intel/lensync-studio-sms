@@ -15,8 +15,8 @@ Namespace Kit
         Private _current As Integer
 
         Public Sub New()
-            SetStyle(ControlStyles.AllPaintingInWmPaint Or ControlStyles.OptimizedDoubleBuffer Or ControlStyles.ResizeRedraw Or ControlStyles.UserPaint, True)
-            BackColor = Theme.Ink
+            SetStyle(ControlStyles.AllPaintingInWmPaint Or ControlStyles.OptimizedDoubleBuffer Or ControlStyles.ResizeRedraw Or ControlStyles.UserPaint Or ControlStyles.SupportsTransparentBackColor, True)
+            BackColor = Color.Transparent   ' sits on the brand panel's gradient
             Font = Theme.Body
         End Sub
 
@@ -46,7 +46,7 @@ Namespace Kit
         Protected Overrides Sub OnPaint(e As PaintEventArgs)
             Dim g = e.Graphics
             Gfx.HighQuality(g)
-            g.Clear(BackColor)
+            If BackColor.A = 255 Then g.Clear(BackColor)
             For i = 0 To _steps.Count - 1
                 Dim row As New Rectangle(0, i * RowHeight, Width, RowHeight - Theme.Dpi(4))
                 Dim isCurrent = i = _current

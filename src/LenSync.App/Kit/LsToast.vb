@@ -26,6 +26,7 @@ Namespace Kit
         Private ReadOnly _restY As Integer
         Private Const SlideMs As Integer = 180
         Private Const FadeMs As Integer = 220
+        Private _nativeRound As Boolean
 
         Private Sub New(owner As Form, message As String, kind As LsToastKind)
             _message = message
@@ -39,7 +40,7 @@ Namespace Kit
             Opacity = 0
             Dim textW = Theme.Dpi(300)
             Dim th = Gfx.MeasureParagraph(message, Theme.Body, textW).Height
-            ClientSize = New Size(textW + Theme.Dpi(68), Math.Max(Theme.Dpi(52), th + Theme.Dpi(32)))
+            ClientSize = New Size(textW + Theme.Dpi(76), Math.Max(Theme.Dpi(60), th + Theme.Dpi(36)))
             Dim area = owner.RectangleToScreen(owner.ClientRectangle)
             _restY = area.Bottom - Height - Theme.Dpi(Theme.StatusBarHeight + 20)
             Location = New Point(area.Right - Width - Theme.Dpi(24), _restY + Theme.Dpi(16))
@@ -80,17 +81,31 @@ Namespace Kit
             End If
         End Sub
 
+        Protected Overrides Sub OnHandleCreated(e As EventArgs)
+            MyBase.OnHandleCreated(e)
+            _nativeRound = Gfx.RoundWindow(Me, Theme.Dpi(Theme.RadiusSmall))
+        End Sub
+
+        Protected Overrides Sub OnPaintBackground(e As PaintEventArgs)
+            Gfx.FillInk(e.Graphics, New RectangleF(0, 0, ClientSize.Width, ClientSize.Height))
+        End Sub
+
         Protected Overrides Sub OnPaint(e As PaintEventArgs)
             Dim g = e.Graphics
             Gfx.HighQuality(g)
-            Dim glyph = If(_kind = LsToastKind.Success, Glyphs.Completed, If(_kind = LsToastKind.Warning, Glyphs.Warning, Glyphs.Info))
-            Gfx.Glyph(g, glyph, 12.0F, Color.White, New Rectangle(Theme.Dpi(16), 0, Theme.Dpi(24), ClientSize.Height))
-            Dim textW = ClientSize.Width - Theme.Dpi(68)
-            Dim th = Gfx.MeasureParagraph(_message, Theme.Body, textW).Height
-            Gfx.Paragraph(g, _message, Theme.Body, Color.White, New Rectangle(Theme.Dpi(52), (ClientSize.Height - th) \ 2, textW, th))
-            Using p As New Pen(Theme.Charcoal, 1)
-                g.DrawRectangle(p, 0, 0, ClientSize.Width - 1, ClientSize.Height - 1)
+            Dim w = ClientSize.Width, h = ClientSize.Height
+            ' Gold left edge: the toast is the newest thing on screen, so it carries the focus accent.
+            Using b As New SolidBrush(Theme.Gold)
+                g.FillRectangle(b, 0, 0, Theme.Dpi(4), h)
             End Using
+            Dim glyph = If(_kind = LsToastKind.Success, Glyphs.Completed, If(_kind = LsToastKind.Warning, Glyphs.Warning, Glyphs.Info))
+            Dim chip As New Rectangle(Theme.Dpi(18), (h - Theme.Dpi(32)) \ 2, Theme.Dpi(32), Theme.Dpi(32))
+            Gfx.Glass(g, chip, chip.Width / 2.0F)
+            Gfx.Glyph(g, glyph, 11.0F, Color.White, chip)
+            Dim textW = w - Theme.Dpi(76)
+            Dim th = Gfx.MeasureParagraph(_message, Theme.Body, textW).Height
+            Gfx.Paragraph(g, _message, Theme.Body, Color.White, New Rectangle(Theme.Dpi(62), (h - th) \ 2, textW, th))
+            If Not _nativeRound Then Gfx.DrawRounded(g, Theme.InkLift, New RectangleF(0, 0, w, h), Theme.DpiF(Theme.RadiusSmall))
         End Sub
 
         Protected Overrides Sub Dispose(disposing As Boolean)

@@ -65,12 +65,24 @@ Namespace Services
             Return b(0) Mod n
         End Function
 
-        ''' <summary>Field names: fullName, username.</summary>
+        ''' <summary>Optional email: Nothing when blank, otherwise trimmed. <paramref name="problem"/> is set when it's not valid.</summary>
+        Public Shared Function CleanEmail(input As String, ByRef problem As String) As String
+            problem = Nothing
+            Dim e = If(input, String.Empty).Trim()
+            If e.Length = 0 Then Return Nothing
+            If Not Validators.IsValidEmail(e) Then problem = "That doesn't look like an email address (name@gmail.com)."
+            Return e
+        End Function
+
+        ''' <summary>Field names: fullName, username, email.</summary>
         Private Function Validate(input As StaffInput, isNew As Boolean) As Result
             If input Is Nothing Then Return Result.Fail("Nothing to save.")
             Dim name = If(input.FullName, String.Empty).Trim()
             If name.Length = 0 Then Return Result.Fail("Enter the person's full name.", "fullName")
             If name.Length > MaxNameLength Then Return Result.Fail($"Use at most {MaxNameLength} characters.", "fullName")
+            Dim emailProblem As String = Nothing
+            CleanEmail(input.Email, emailProblem)
+            If emailProblem IsNot Nothing Then Return Result.Fail(emailProblem, "email")
             If isNew Then
                 Dim problem = Validators.CheckUsername(input.Username)
                 If problem IsNot Nothing Then Return Result.Fail(problem, "username")
@@ -91,6 +103,7 @@ Namespace Services
             Dim u As New AppUser With {
                 .FullName = input.FullName.Trim(),
                 .Username = Validators.NormalizeUsername(input.Username),
+                .Email = CleanEmail(input.Email, Nothing),
                 .PasswordHash = PasswordHasher.Hash(temp),
                 .Role = input.Role,
                 .IsActive = True,
@@ -116,11 +129,15 @@ Namespace Services
                 If u.IsActive AndAlso _users.CountActiveOwners() <= 1 Then Return Result.Fail("The studio needs at least one active Owner.", "role")
             End If
             Dim name = input.FullName.Trim()
+            Dim email = CleanEmail(input.Email, Nothing)
             Dim changes As New List(Of String)
             If name <> u.FullName Then changes.Add($"name '{u.FullName}' → '{name}'")
             If input.Role <> u.Role Then changes.Add($"role {RoleCodes.Display(u.Role)} → {RoleCodes.Display(input.Role)}")
+            If Not String.Equals(If(email, ""), If(u.Email, ""), StringComparison.OrdinalIgnoreCase) Then
+                changes.Add(If(email Is Nothing, "email removed", If(String.IsNullOrEmpty(u.Email), "email added", "email changed")))
+            End If
             If changes.Count = 0 Then Return Result.Success("No changes.")
-            _users.UpdateAccount(u.UserId, name, input.Role,
+            _users.UpdateAccount(u.UserId, name, input.Role, email,
                                  CatalogService.Entry(session, AuditActions.StaffUpdated, "users", u.UserId, $"{u.Username}: {String.Join(", ", changes)}"))
             Return Result.Success($"{name}'s account saved.")
         End Function
@@ -158,6 +175,28 @@ Namespace Services
             Return Result(Of TempPasswordIssued).Success(
                 New TempPasswordIssued With {.UserId = u.UserId, .FullName = u.FullName, .Username = u.Username, .TempPassword = temp},
                 $"{u.FullName}'s password was reset.")
+        End Function
+
+        ''' <summary>The signed-in person's own email (My account). Anyone may change their own. Field: email.</summary>
+        Public Function UpdateOwnEmail(session As SessionUser, email As String) As Result
+            If session Is Nothing Then Return Result.Fail("Sign in first.")
+            Dim problem As String = Nothing
+            Dim clean = CleanEmail(email, problem)
+            If problem IsNot Nothing Then Return Result.Fail(problem, "email")
+            Dim u = _users.FindById(session.UserId)
+            If u Is Nothing OrElse Not u.IsActive Then Return Result.Fail("This account can't be changed right now. Sign in again.")
+            If String.Equals(If(clean, ""), If(u.Email, ""), StringComparison.OrdinalIgnoreCase) Then Return Result.Success("No changes.")
+            _users.UpdateEmail(u.UserId, clean,
+                               CatalogService.Entry(session, AuditActions.AccountEmailChanged, "users", u.UserId,
+                                                    u.Username & If(clean Is Nothing, " · email removed", " · email set to " & PasswordResetService.MaskEmail(clean))))
+            Return Result.Success(If(clean Is Nothing, "Email removed. Forgot password? will need the Owner.", "Email saved. Reset codes will go there."))
+        End Function
+
+        ''' <summary>The account's own email, read fresh (My account).</summary>
+        Public Function OwnEmail(session As SessionUser) As String
+            If session Is Nothing Then Return Nothing
+            Dim u = _users.FindById(session.UserId)
+            Return If(u Is Nothing, Nothing, u.Email)
         End Function
 
         ''' <summary>"Locked until 2:41 PM", "Active", "Turned off" for the list.</summary>

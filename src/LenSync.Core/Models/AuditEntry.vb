@@ -74,6 +74,13 @@ Namespace Models
         Public Const ScreenUnlocked As String = "SCREEN_UNLOCKED"
         Public Const ReportExported As String = "REPORT_EXPORTED"
 
+        ' v1.4: emailed password reset
+        Public Const EmailSettingsChanged As String = "EMAIL_SETTINGS_CHANGED"
+        Public Const AccountEmailChanged As String = "ACCOUNT_EMAIL_CHANGED"
+        Public Const ResetCodeSent As String = "RESET_CODE_SENT"
+        Public Const ResetCodeWrong As String = "RESET_CODE_WRONG"
+        Public Const PasswordResetByEmail As String = "PASSWORD_RESET_EMAIL"
+
         ''' <summary>The action in plain words for the Activity Log ("APPOINTMENT_CHECKED_IN" → "Appointment checked in").</summary>
         Public Shared Function Describe(action As String) As String
             Select Case action
@@ -91,6 +98,11 @@ Namespace Models
                 Case ScreenLocked : Return "Screen locked"
                 Case ScreenUnlocked : Return "Screen unlocked"
                 Case ReportExported : Return "Report exported"
+                Case EmailSettingsChanged : Return "Email settings changed"
+                Case AccountEmailChanged : Return "Account email changed"
+                Case ResetCodeSent : Return "Reset code emailed"
+                Case ResetCodeWrong : Return "Wrong reset code"
+                Case PasswordResetByEmail : Return "Password reset by email"
             End Select
             If String.IsNullOrWhiteSpace(action) Then Return String.Empty
             Dim words = action.Replace("_", " ").ToLowerInvariant()

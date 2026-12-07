@@ -14,15 +14,28 @@ Namespace Shell
         Inherits Panel
 
         Private _tagline As String = "Front-desk scheduling for the studio. Book sessions without overlaps, confirm them, and track every one to completion."
-        Private _footer As String = "Version 0.1 · Sprint 1"
+        Private _footer As String = "Studio scheduling and service management"
         Private _caption As String = String.Empty
         Private ReadOnly _content As New Panel()
+
+        Private _backdrop As Bitmap
 
         Public Sub New()
             SetStyle(ControlStyles.AllPaintingInWmPaint Or ControlStyles.OptimizedDoubleBuffer Or ControlStyles.ResizeRedraw Or ControlStyles.UserPaint, True)
             BackColor = Theme.Ink
-            _content.BackColor = Theme.Ink
+            _content.BackColor = Color.Transparent
             Controls.Add(_content)
+        End Sub
+
+        Protected Overrides Sub OnSizeChanged(e As EventArgs)
+            MyBase.OnSizeChanged(e)
+            _backdrop?.Dispose()
+            _backdrop = Nothing
+        End Sub
+
+        Protected Overrides Sub Dispose(disposing As Boolean)
+            If disposing Then _backdrop?.Dispose()
+            MyBase.Dispose(disposing)
         End Sub
 
         Public Property Tagline As String
@@ -94,31 +107,30 @@ Namespace Shell
 
         Protected Overrides Sub OnPaint(e As PaintEventArgs)
             Dim g = e.Graphics
+            If Width <= 0 OrElse Height <= 0 Then Return
+            If _backdrop Is Nothing OrElse _backdrop.Width <> Width OrElse _backdrop.Height <> Height Then
+                _backdrop?.Dispose()
+                _backdrop = Gfx.Backdrop(Width, Height)
+            End If
+            g.DrawImageUnscaled(_backdrop, 0, 0)
             Gfx.HighQuality(g)
-            g.Clear(Theme.Ink)
             Dim x = Gutter
             Dim y = Theme.Dpi(64)
-            Gfx.ApertureMark(g, New RectangleF(x, y, Theme.Dpi(60), Theme.Dpi(60)), Color.White, Theme.DpiF(2.25F))
+            Gfx.LogoBadge(g, New RectangleF(x, y, Theme.Dpi(64), Theme.Dpi(64)))
             y += Theme.Dpi(64) + Theme.Dpi(28)
             DrawSpaced(g, "LENSYNC", Theme.WordmarkLarge, Color.White, x, y, Theme.DpiF(7))
             y = TaglineTop
             Dim tagH = Gfx.MeasureParagraph(_tagline, Theme.Body, TextWidth).Height
             Gfx.Paragraph(g, _tagline, Theme.Body, Theme.OnInkMuted, New Rectangle(x, y, TextWidth, tagH))
             y += tagH + Theme.Dpi(48)
-            If _caption.Length > 0 Then DrawSpaced(g, _caption.ToUpperInvariant(), Theme.Caption, Color.White, x, y, Theme.DpiF(2.5F))
+            If _caption.Length > 0 Then DrawSpaced(g, _caption.ToUpperInvariant(), Theme.Caption, Theme.Gold, x, y, Theme.DpiF(2.5F))
 
-            ' Footer line and film-strip perforations along the bottom edge.
-            Dim stripH = Theme.Dpi(34)
-            Gfx.Text(g, _footer, Theme.Hint, Theme.OnInkMuted, New Rectangle(x, Height - stripH - Theme.Dpi(48), Width - x * 2, Theme.Dpi(20)))
-            Using b As New SolidBrush(Theme.InkPressed)
-                g.FillRectangle(b, 0, Height - stripH, Width, stripH)
-            End Using
-            Dim holeW = Theme.Dpi(20), holeH = Theme.Dpi(13), stepX = Theme.Dpi(36)
-            Dim hx = Theme.Dpi(14)
-            While hx < Width
-                Gfx.FillRounded(g, Theme.Charcoal, New RectangleF(hx, Height - stripH + (stripH - holeH) / 2.0F, holeW, holeH), Theme.DpiF(3))
-                hx += stepX
-            End While
+            ' Footer on a glass strip along the bottom.
+            Dim footR As New RectangleF(x, Height - Theme.Dpi(76), Math.Min(TextWidth, Gfx.MeasureLine(_footer, Theme.Hint).Width + Theme.Dpi(32)), Theme.Dpi(32))
+            If _footer.Length > 0 Then
+                Gfx.Glass(g, footR, footR.Height / 2)
+                Gfx.Text(g, _footer, Theme.Hint, Theme.OnInkMuted, Rectangle.Round(footR), TextFormatFlags.HorizontalCenter Or TextFormatFlags.VerticalCenter)
+            End If
         End Sub
 
         ''' <summary>Draws text with extra letter spacing (the shared LENSYNC wordmark style).</summary>

@@ -91,11 +91,57 @@ Namespace Kit
             If e.RowIndex >= 0 Then RaiseEvent RowActivated(Me, EventArgs.Empty)
         End Sub
 
+        ' ---------------------------------------------------------------- hover and selection marker
+        Private _hoverRow As Integer = -1
+
+        Protected Overrides Sub OnCellMouseEnter(e As DataGridViewCellEventArgs)
+            MyBase.OnCellMouseEnter(e)
+            SetHoverRow(e.RowIndex)
+        End Sub
+
+        Protected Overrides Sub OnMouseLeave(e As EventArgs)
+            MyBase.OnMouseLeave(e)
+            SetHoverRow(-1)
+        End Sub
+
+        Private Sub SetHoverRow(i As Integer)
+            If i = _hoverRow Then Return
+            Dim old = _hoverRow
+            _hoverRow = i
+            If old >= 0 AndAlso old < Rows.Count Then InvalidateRow(old)
+            If i >= 0 AndAlso i < Rows.Count Then InvalidateRow(i)
+        End Sub
+
+        Protected Overrides Sub OnCellFormatting(e As DataGridViewCellFormattingEventArgs)
+            MyBase.OnCellFormatting(e)
+            If e.RowIndex >= 0 AndAlso e.RowIndex = _hoverRow AndAlso e.CellStyle.BackColor = Theme.White Then e.CellStyle.BackColor = Theme.RowHover
+        End Sub
+
+        Protected Overrides Sub OnRowPostPaint(e As DataGridViewRowPostPaintEventArgs)
+            MyBase.OnRowPostPaint(e)
+            If (e.State And DataGridViewElementStates.Selected) = 0 Then Return
+            ' Gold bar on the left edge marks the current pick (gold means focus).
+            Dim barW = Theme.Dpi(4)
+            Using b As New SolidBrush(Theme.Gold)
+                e.Graphics.FillRectangle(b, e.RowBounds.Left, e.RowBounds.Top + Theme.Dpi(6), barW, e.RowBounds.Height - Theme.Dpi(12))
+            End Using
+        End Sub
+
         Protected Overrides Sub OnPaint(e As PaintEventArgs)
             MyBase.OnPaint(e)
             If Rows.Count = 0 AndAlso _emptyText.Length > 0 Then
-                Dim r As New Rectangle(0, ColumnHeadersHeight + Theme.Dpi(24), Width, Theme.Dpi(60))
-                Gfx.Text(e.Graphics, _emptyText, Theme.Body, Theme.Slate, r, TextFormatFlags.HorizontalCenter Or TextFormatFlags.Top)
+                ' Friendly empty state: a soft disc with the lens glyph above the message.
+                Dim g = e.Graphics
+                Gfx.HighQuality(g)
+                Dim d = Theme.Dpi(56)
+                Dim top = ColumnHeadersHeight + Theme.Dpi(36)
+                Dim disc As New Rectangle((Width - d) \ 2, top, d, d)
+                Using b As New SolidBrush(Theme.Snow)
+                    g.FillEllipse(b, disc)
+                End Using
+                Gfx.Glyph(g, Glyphs.Search, 16.0F, Theme.Silver, disc)
+                Dim r As New Rectangle(0, disc.Bottom + Theme.Dpi(14), Width, Theme.Dpi(40))
+                Gfx.Text(g, _emptyText, Theme.Body, Theme.Slate, r, TextFormatFlags.HorizontalCenter Or TextFormatFlags.Top)
             End If
         End Sub
 
@@ -109,12 +155,13 @@ Namespace Kit
             Dim h = Theme.Dpi(22)
             Dim r As New RectangleF(e.CellBounds.Left + Theme.Dpi(12), e.CellBounds.Top + (e.CellBounds.Height - h) / 2.0F, w, h)
             Dim fore As Color
+            ' Selected rows are a light tint now, so pills keep their normal look on them.
             If filled Then
-                Gfx.FillRounded(g, If(selected, Color.White, Theme.Ink), r, h / 2.0F)
-                fore = If(selected, Theme.Ink, Color.White)
+                Gfx.FillRounded(g, Theme.Ink, r, h / 2.0F)
+                fore = Color.White
             Else
-                Gfx.DrawRounded(g, If(selected, Theme.Silver, Theme.Silver), r, h / 2.0F, Theme.DpiF(1), dashed:=True)
-                fore = If(selected, Color.White, Theme.Slate)
+                Gfx.DrawRounded(g, Theme.Silver, r, h / 2.0F, Theme.DpiF(1), dashed:=True)
+                fore = Theme.Slate
             End If
             Gfx.Text(g, text, Theme.Caption, fore, Rectangle.Round(r), TextFormatFlags.HorizontalCenter Or TextFormatFlags.VerticalCenter)
             e.Handled = True

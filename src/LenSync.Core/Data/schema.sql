@@ -7,6 +7,8 @@
 -- against the database named in lensync.config.
 --
 -- v1.2: one studio space (no Set A / Set B table or column), and no "No-show" status.
+-- v1.4: users.email and password_resets (emailed reset codes). An older database gets them automatically
+-- (SchemaRepository.Upgrade), or run by hand:  ALTER TABLE users ADD COLUMN email VARCHAR(120) NULL AFTER full_name;
 -- Collation utf8mb4_unicode_ci everywhere (exists on both engines; VERIFY S1).
 -- =====================================================================================
 
@@ -52,6 +54,7 @@ CREATE TABLE IF NOT EXISTS closed_dates (
 CREATE TABLE IF NOT EXISTS users (
   user_id          INT UNSIGNED     NOT NULL AUTO_INCREMENT,
   full_name        VARCHAR(120)     NOT NULL,
+  email            VARCHAR(120)     NULL COMMENT 'v1.4: where password reset codes go',
   username         VARCHAR(40)      NOT NULL,
   password_hash    CHAR(60)         NOT NULL,
   role             ENUM('OWNER','STAFF') NOT NULL DEFAULT 'STAFF',
@@ -199,6 +202,20 @@ CREATE TABLE IF NOT EXISTS ref_counters (
   yymm     CHAR(4)      NOT NULL COMMENT 'e.g. 2612',
   last_no  INT UNSIGNED NOT NULL DEFAULT 0,
   PRIMARY KEY (yymm)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- v1.4: one-time codes for "Forgot password?" (emailed). Only a BCrypt hash of each code is kept.
+CREATE TABLE IF NOT EXISTS password_resets (
+  code_id    INT UNSIGNED     NOT NULL AUTO_INCREMENT,
+  user_id     INT UNSIGNED     NOT NULL,
+  code_hash   CHAR(60)         NOT NULL,
+  expires_at  DATETIME         NOT NULL,
+  attempts    TINYINT UNSIGNED NOT NULL DEFAULT 0,
+  used_at     DATETIME         NULL COMMENT 'Set when used, or when a newer code replaces it',
+  created_at  DATETIME         NOT NULL,
+  PRIMARY KEY (code_id),
+  KEY ix_password_resets_user (user_id, created_at),
+  CONSTRAINT fk_password_resets_user FOREIGN KEY (user_id) REFERENCES users (user_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- -------------------------------------------------------------------------------------

@@ -69,6 +69,13 @@ Namespace Shell
             End Using
         End Sub
 
+        Private _nativeRound As Boolean
+
+        Protected Overrides Sub OnHandleCreated(e As EventArgs)
+            MyBase.OnHandleCreated(e)
+            _nativeRound = Gfx.RoundWindow(Me, Theme.Dpi(Theme.Radius))
+        End Sub
+
         Protected Overrides Sub OnShown(e As EventArgs)
             MyBase.OnShown(e)
             btnCopy.Focus()
@@ -83,11 +90,7 @@ Namespace Shell
             Dim g = e.Graphics
             Gfx.HighQuality(g)
             Dim w = ClientSize.Width
-            Using p As New Pen(Theme.Silver, 1)
-                g.DrawRectangle(p, 0, 0, w - 1, ClientSize.Height - 1)
-            End Using
-            Dim m = Theme.DpiF(10)
-            Gfx.Viewfinder(g, New RectangleF(m, m, w - m * 2, ClientSize.Height - m * 2), Theme.Ink, Theme.DpiF(18), Theme.DpiF(1.75F))
+            Gfx.PopupFrame(g, ClientSize, _nativeRound)
             Dim x = Theme.Dpi(36), tw = w - x * 2
             Dim y = Theme.Dpi(34)
             BrandPanel.DrawSpaced(g, If(_isReset, "PASSWORD RESET", "NEW ACCOUNT"), Theme.Caption, Theme.Slate, x, y, Theme.DpiF(2.5F))

@@ -31,6 +31,10 @@ Namespace Kit
         Private _busyText As String = String.Empty
         Private _idleText As String = String.Empty
         Private _isDefault As Boolean
+        ' Hover fades in and out instead of snapping (0 = resting, 1 = fully hovered).
+        Private _hoverT As Single
+        Private ReadOnly _fade As New Timer With {.Interval = Theme.FrameMs}
+        Private _fadeLast As DateTime
 
         Public Sub New()
             SetStyle(ControlStyles.AllPaintingInWmPaint Or ControlStyles.OptimizedDoubleBuffer Or ControlStyles.ResizeRedraw Or
@@ -41,6 +45,28 @@ Namespace Kit
             Cursor = Cursors.Hand
             Size = Theme.Dpi(Theme.ButtonMinWidth, Theme.ButtonHeight)
             TabStop = True
+            AddHandler _fade.Tick, AddressOf FadeTick
+        End Sub
+
+        Private Sub StartFade()
+            If _fade.Enabled Then Return
+            _fadeLast = DateTime.Now
+            _fade.Start()
+        End Sub
+
+        Private Sub FadeTick(sender As Object, e As EventArgs)
+            Dim now = DateTime.Now
+            Dim stepT = CSng((now - _fadeLast).TotalMilliseconds / Theme.HoverMs)
+            _fadeLast = now
+            Dim target = If(_hover, 1.0F, 0.0F)
+            If _hoverT < target Then _hoverT = Math.Min(target, _hoverT + stepT) Else _hoverT = Math.Max(target, _hoverT - stepT)
+            If _hoverT = target Then _fade.Stop()
+            Invalidate()
+        End Sub
+
+        Protected Overrides Sub Dispose(disposing As Boolean)
+            If disposing Then _fade.Dispose()
+            MyBase.Dispose(disposing)
         End Sub
 
         <DefaultValue(LsButtonKind.Primary)>
@@ -126,14 +152,14 @@ Namespace Kit
 
         Protected Overrides Sub OnMouseEnter(e As EventArgs)
             _hover = True
-            Invalidate()
+            StartFade()
             MyBase.OnMouseEnter(e)
         End Sub
 
         Protected Overrides Sub OnMouseLeave(e As EventArgs)
             _hover = False
             _pressed = False
-            Invalidate()
+            StartFade()
             MyBase.OnMouseLeave(e)
         End Sub
 
@@ -191,24 +217,25 @@ Namespace Kit
             Gfx.HighQuality(g)
             Dim r As New RectangleF(0, 0, Width, Height)
             Dim radius = Theme.DpiF(Theme.RadiusSmall)
+            Dim t = CDbl(_hoverT)
 
             Dim fill As Color, border As Color, fore As Color
             Select Case _kind
                 Case LsButtonKind.Primary
-                    fill = If(_pressed, Theme.GoldPressed, If(_hover, Theme.GoldHover, Theme.Gold))
+                    fill = If(_pressed, Theme.GoldPressed, Theme.Blend(Theme.Gold, Theme.GoldHover, t))
                     border = fill
                     fore = Theme.Ink
                 Case LsButtonKind.Secondary
-                    fill = If(_pressed, Theme.MistPressed, If(_hover, Theme.Snow, Theme.White))
-                    border = If(_hover OrElse Focused, Theme.Ink, Theme.Silver)
+                    fill = If(_pressed, Theme.MistPressed, Theme.Blend(Theme.White, Theme.SnowHover, t))
+                    border = If(Focused, Theme.Ink, Theme.Blend(Theme.Mist, Theme.Slate, t))
                     fore = Theme.Ink
                 Case LsButtonKind.Ghost
-                    fill = If(_pressed, Theme.MistPressed, If(_hover, Theme.SnowHover, Color.Transparent))
-                    border = fill
+                    fill = If(_pressed, Theme.MistPressed, Color.FromArgb(CInt(255 * t), Theme.SnowHover))
+                    border = Color.Transparent
                     fore = Theme.Ink
                 Case Else
-                    fill = If(_pressed, Theme.InkPressed, If(_hover, Theme.InkRaised, Color.Transparent))
-                    border = If(_hover, Color.White, Theme.Slate)
+                    fill = If(_pressed, Theme.InkPressed, Color.FromArgb(CInt(255 * t), Theme.InkRaised))
+                    border = Theme.Blend(Theme.GlassLineOnInk, Color.White, t)
                     fore = Color.White
             End Select
             If Not Enabled Then
@@ -223,8 +250,16 @@ Namespace Kit
                 End Select
             End If
 
-            If fill.A > 0 Then Gfx.FillRounded(g, fill, r, radius)
-            If border.A > 0 AndAlso border <> fill Then Gfx.DrawRounded(g, border, r, radius, Theme.DpiF(1))
+            If _kind = LsButtonKind.Primary AndAlso Enabled Then
+                ' A soft gold-tinted glow under the main action that grows on hover.
+                Dim lift = Theme.DpiF(2) + Theme.DpiF(2) * _hoverT
+                Dim body As New RectangleF(r.X + lift, r.Y + lift, r.Width - lift * 2, r.Height - lift * 2)
+                Gfx.FillRounded(g, Color.FromArgb(CInt(40 + 40 * _hoverT), Theme.GoldDeep), New RectangleF(body.X, body.Y + Theme.DpiF(2), body.Width, body.Height), radius)
+                Gfx.FillGradient(g, New RectangleF(r.X, r.Y, r.Width, r.Height - Theme.DpiF(2)), radius, Theme.Blend(fill, Color.White, 0.12), fill)
+            ElseIf fill.A > 0 Then
+                Gfx.FillRounded(g, fill, r, radius)
+            End If
+            If border.A > 0 AndAlso border <> fill AndAlso _kind <> LsButtonKind.Primary Then Gfx.DrawRounded(g, border, r, radius, Theme.DpiF(1))
             If Focused AndAlso ShowFocusCues AndAlso Enabled Then
                 Dim ring As New RectangleF(Theme.DpiF(3), Theme.DpiF(3), Width - Theme.DpiF(6), Height - Theme.DpiF(6))
                 Gfx.DrawRounded(g, If(_kind = LsButtonKind.OnDark, Color.White, Theme.Ink), ring, radius - Theme.DpiF(2), Theme.DpiF(1), dashed:=True)

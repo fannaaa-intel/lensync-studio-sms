@@ -54,14 +54,36 @@ Namespace Kit
                                              If _error.Length > 0 Then ClearError()
                                              RaiseEvent ValueChanged(Me, EventArgs.Empty)
                                          End Sub
-            AddHandler _box.Enter, Sub(s, e) Invalidate()
-            AddHandler _box.Leave, Sub(s, e) Invalidate()
+            ' GotFocus/LostFocus, not Enter/Leave: Enter fires before the box is focused.
+            AddHandler _box.GotFocus, Sub(s, e) SyncBoxColor()
+            AddHandler _box.LostFocus, Sub(s, e) SyncBoxColor()
+            _box.BackColor = Theme.InputFill
+            AddHandler _box.MouseEnter, Sub(s, e)
+                                            If Not _hover Then
+                                                _hover = True
+                                                SyncBoxColor()
+                                            End If
+                                        End Sub
+            AddHandler _box.MouseLeave, Sub(s, e)
+                                            If Not ClientRectangle.Contains(PointToClient(Cursor.Position)) Then
+                                                _hover = False
+                                                _revealHover = False
+                                                SyncBoxColor()
+                                            End If
+                                        End Sub
             AddHandler _box.HandleCreated, Sub(s, e) ApplyCue()
             AddHandler _box.KeyDown, AddressOf BoxKeyDown
             _shake.Interval = Theme.FrameMs
             AddHandler _shake.Tick, AddressOf ShakeTick
             Height = PreferredFieldHeight()
             Width = Theme.Dpi(320)
+        End Sub
+
+        ''' <summary>The inner text box takes the field's fill: soft grey at rest, white when hovered, focused or in error.</summary>
+        Private Sub SyncBoxColor()
+            Dim c = If(_box.ReadOnly, Theme.Snow, If(_box.Focused OrElse _hover OrElse _error.Length > 0, Theme.White, Theme.InputFill))
+            If _box.BackColor <> c Then _box.BackColor = c
+            Invalidate()
         End Sub
 
         ' ---------------------------------------------------------------- properties
@@ -176,8 +198,7 @@ Namespace Kit
             End Get
             Set(value As Boolean)
                 _box.ReadOnly = value
-                _box.BackColor = If(value, Theme.Snow, Theme.White)
-                Invalidate()
+                SyncBoxColor()
             End Set
         End Property
 
@@ -213,7 +234,7 @@ Namespace Kit
         ' ---------------------------------------------------------------- errors
         Public Sub SetError(message As String, Optional shake As Boolean = True)
             _error = If(message, String.Empty)
-            Invalidate()
+            SyncBoxColor()
             If shake AndAlso _error.Length > 0 AndAlso Not _shake.Enabled Then
                 _shakeOrigin = Left
                 _shakeStart = DateTime.Now
@@ -224,7 +245,7 @@ Namespace Kit
         Public Sub ClearError()
             If _error.Length = 0 Then Return
             _error = String.Empty
-            Invalidate()
+            SyncBoxColor()
         End Sub
 
         Public Sub SelectAll()
@@ -305,15 +326,17 @@ Namespace Kit
                 _hover = inBox
                 _revealHover = inReveal
                 Cursor = If(inReveal, Cursors.Hand, If(inBox, Cursors.IBeam, Cursors.Default))
-                Invalidate()
+                SyncBoxColor()
             End If
         End Sub
 
         Protected Overrides Sub OnMouseLeave(e As EventArgs)
             MyBase.OnMouseLeave(e)
+            ' The pointer moving onto the inner text box also "leaves" this control: stay hovered then.
+            If _box.ClientRectangle.Contains(_box.PointToClient(Cursor.Position)) Then Return
             _hover = False
             _revealHover = False
-            Invalidate()
+            SyncBoxColor()
         End Sub
 
         Protected Overrides Sub OnMouseDown(e As MouseEventArgs)
@@ -343,11 +366,21 @@ Namespace Kit
 
             Dim b = BoxRect
             Dim focused = _box.Focused
-            Dim fill = If(_box.ReadOnly, Theme.Snow, Theme.White)
-            Gfx.FillRounded(g, fill, b, Theme.DpiF(Theme.RadiusSmall))
-            Dim borderColor = If(HasError OrElse focused, Theme.Ink, If(_hover, Theme.Slate, Theme.Silver))
-            Dim borderWidth = If(HasError, Theme.DpiF(2), If(focused, Theme.DpiF(1.5F), Theme.DpiF(1)))
-            Gfx.DrawRounded(g, borderColor, b, Theme.DpiF(Theme.RadiusSmall), borderWidth)
+            Dim radius = Theme.DpiF(Theme.RadiusSmall)
+            Dim fill = If(_box.ReadOnly, Theme.Snow, If(focused OrElse HasError, Theme.White, If(_hover, Theme.White, Theme.InputFill)))
+            If focused AndAlso Not HasError Then
+                ' Gold focus halo (gold means focus), then the white box inside it.
+                Gfx.FillRounded(g, Theme.FocusHalo, b, radius)
+                Dim ring = Theme.DpiF(3)
+                Dim inner As New RectangleF(b.X + ring, b.Y + ring, b.Width - ring * 2, b.Height - ring * 2)
+                Gfx.FillRounded(g, fill, inner, radius - ring / 2)
+                Gfx.DrawRounded(g, Theme.GoldDeep, inner, radius - ring / 2, Theme.DpiF(1.25F))
+            Else
+                Gfx.FillRounded(g, fill, b, radius)
+                Dim borderColor = If(HasError, Theme.Ink, If(_hover, Theme.Slate, Theme.Mist))
+                Dim borderWidth = If(HasError, Theme.DpiF(2), Theme.DpiF(1.25F))
+                Gfx.DrawRounded(g, borderColor, b, radius, borderWidth)
+            End If
 
             If _glyph.Length > 0 Then
                 Gfx.Glyph(g, _glyph, 10.5F, If(focused, Theme.Ink, Theme.Slate), New Rectangle(b.Left + Theme.Dpi(10), b.Top, Theme.Dpi(20), b.Height))

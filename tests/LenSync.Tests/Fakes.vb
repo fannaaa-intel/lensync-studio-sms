@@ -79,10 +79,16 @@ Friend NotInheritable Class FakeUserRepository
         Return u.UserId
     End Function
 
-    Public Sub UpdateAccount(userId As Integer, fullName As String, role As UserRole, audit As AuditEntry) Implements IUserRepository.UpdateAccount
+    Public Sub UpdateAccount(userId As Integer, fullName As String, role As UserRole, email As String, audit As AuditEntry) Implements IUserRepository.UpdateAccount
         Dim u = FindById(userId)
         u.FullName = fullName
         u.Role = role
+        u.Email = email
+        Audits.Add(audit)
+    End Sub
+
+    Public Sub UpdateEmail(userId As Integer, email As String, audit As AuditEntry) Implements IUserRepository.UpdateEmail
+        FindById(userId).Email = email
         Audits.Add(audit)
     End Sub
 

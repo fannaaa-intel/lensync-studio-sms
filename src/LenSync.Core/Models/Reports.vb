@@ -185,6 +185,8 @@ Namespace Models
         Public Property FullName As String
         Public Property Username As String
         Public Property Role As UserRole = UserRole.Staff
+        ''' <summary>Optional; used for emailed password reset codes.</summary>
+        Public Property Email As String
     End Class
 
     ''' <summary>A new account or a reset: the temporary password is shown once to the Owner and never stored in plain text.</summary>

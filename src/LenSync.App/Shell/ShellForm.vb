@@ -34,7 +34,6 @@ Namespace Shell
 
         Private ReadOnly _services As AppServices
         Private ReadOnly _user As SessionUser
-        Private ReadOnly _studioName As String
 
         Private ReadOnly pnlTop As New Panel()
         Private ReadOnly navMain As New LsNavStrip()
@@ -53,7 +52,6 @@ Namespace Shell
         Public Sub New(services As AppServices, user As SessionUser, studioName As String)
             _services = services
             _user = user
-            _studioName = studioName
             chpUser = New UserChip(user)
 
             Text = "LenSync — " & studioName
@@ -254,11 +252,13 @@ Namespace Shell
         Private Sub BuildTopStrip()
             pnlTop.Dock = DockStyle.Top
             pnlTop.Height = Theme.Dpi(Theme.TopStripHeight)
-            pnlTop.BackColor = Theme.InkPressed   ' deepest navy, so the page's navy title band reads as its own layer
+            pnlTop.BackColor = Theme.InkDeep   ' deepest navy, so the page's navy title band reads as its own layer
+            EnableDoubleBuffer(pnlTop)
             AddHandler pnlTop.Paint, AddressOf PaintTop
             navMain.Height = pnlTop.Height
+            navMain.BackColor = Color.Transparent
             For Each info In _infos
-                navMain.AddItem(info.Key, info.Title)
+                navMain.AddItem(info.Key, info.Title, info.Glyph)
             Next
             AddHandler navMain.SelectedChanged, Sub(s, e) ShowView(navMain.SelectedKey)
             AddHandler chpUser.Click, Sub(s, e) ToggleAccountDrawer()
@@ -267,9 +267,15 @@ Namespace Shell
             AddHandler pnlTop.Resize, Sub(s, e) LayoutTop()
         End Sub
 
+        Private Shared Sub EnableDoubleBuffer(c As Control)
+            GetType(Control).GetProperty("DoubleBuffered", Reflection.BindingFlags.Instance Or Reflection.BindingFlags.NonPublic).SetValue(c, True, Nothing)
+        End Sub
+
+        Private Const LogoSize96 As Integer = 36
+
         Private ReadOnly Property BrandWidth As Integer
             Get
-                Return Theme.Dpi(24 + 28 + 12) + BrandPanel.SpacedWidth("LENSYNC", Theme.Wordmark, Theme.DpiF(3)) + Theme.Dpi(28)
+                Return Theme.Dpi(20 + LogoSize96 + 12) + BrandPanel.SpacedWidth("LENSYNC", Theme.Wordmark, Theme.DpiF(3)) + Theme.Dpi(28)
             End Get
         End Property
 
@@ -277,21 +283,34 @@ Namespace Shell
             Dim h = pnlTop.Height
             chpUser.Location = New Point(pnlTop.Width - chpUser.Width - Theme.Dpi(20), (h - chpUser.Height) \ 2)
             Dim navX = BrandWidth + Theme.Dpi(8)
-            navMain.Bounds = New Rectangle(navX, 0, Math.Max(0, Math.Min(navMain.PreferredStripWidth(), chpUser.Left - navX - Theme.Dpi(16))), h)
+            Dim room = chpUser.Left - navX - Theme.Dpi(16)
+            ' Glyphs beside the tab names only when they all fit (1280 px windows drop them).
+            navMain.ShowGlyphs = navMain.PreferredStripWidth(True) <= room
+            navMain.Bounds = New Rectangle(navX, 0, Math.Max(0, Math.Min(navMain.PreferredStripWidth(), room)), h)
+            pnlTop.Invalidate()
         End Sub
 
         Private Sub PaintTop(sender As Object, e As PaintEventArgs)
             Dim g = e.Graphics
             Gfx.HighQuality(g)
-            Dim h = pnlTop.Height
-            Dim mark = Theme.Dpi(28)
-            Gfx.ApertureMark(g, New RectangleF(Theme.Dpi(24), (h - mark) / 2.0F, mark, mark), Color.White, Theme.DpiF(1.75F))
-            Dim tx = Theme.Dpi(24) + mark + Theme.Dpi(12)
+            Dim w = pnlTop.Width, h = pnlTop.Height
+            Using b As New Drawing2D.LinearGradientBrush(New Rectangle(0, 0, Math.Max(1, w), h), Theme.InkDeep, Theme.Ink, Drawing2D.LinearGradientMode.Horizontal)
+                g.FillRectangle(b, 0, 0, w, h)
+            End Using
+            Gfx.Glow(g, New PointF(Theme.Dpi(20 + LogoSize96 \ 2), h / 2.0F), Theme.DpiF(90), Theme.Gold, 26)
+            Dim mark = Theme.Dpi(LogoSize96)
+            Gfx.LogoBadge(g, New RectangleF(Theme.Dpi(20), (h - mark) / 2.0F, mark, mark))
+            Dim tx = Theme.Dpi(20) + mark + Theme.Dpi(12)
             Dim th = Gfx.MeasureLine("L", Theme.Wordmark).Height
-            BrandPanel.DrawSpaced(g, "LENSYNC", Theme.Wordmark, Color.White, tx, (h - th) / 2.0F, Theme.DpiF(3))
+            BrandPanel.DrawSpaced(g, "LENSYNC", Theme.Wordmark, Color.White, tx, (h - th) / 2.0F - Theme.Dpi(6), Theme.DpiF(3))
+            BrandPanel.DrawSpaced(g, "STUDIO", Theme.Caption, Theme.Gold, tx + Theme.Dpi(1), (h - th) / 2.0F + th - Theme.Dpi(4), Theme.DpiF(2.4F))
             Using p As New Pen(Theme.InkLine, 1)
                 Dim sx = BrandWidth - Theme.Dpi(8)
-                g.DrawLine(p, sx, Theme.Dpi(16), sx, h - Theme.Dpi(16))
+                g.DrawLine(p, sx, Theme.Dpi(18), sx, h - Theme.Dpi(18))
+            End Using
+            ' Hairline along the bottom so the strip separates from the navy title band below it.
+            Using p As New Pen(Color.FromArgb(40, Color.White), 1)
+                g.DrawLine(p, 0, h - 1, w, h - 1)
             End Using
         End Sub
 
@@ -299,7 +318,8 @@ Namespace Shell
         Private Sub BuildStatusBar()
             pnlStatus.Dock = DockStyle.Bottom
             pnlStatus.Height = Theme.Dpi(Theme.StatusBarHeight)
-            pnlStatus.BackColor = Theme.Ink
+            pnlStatus.BackColor = Theme.InkDeep
+            EnableDoubleBuffer(pnlStatus)
             AddHandler pnlStatus.Paint, AddressOf PaintStatus
         End Sub
 
@@ -307,15 +327,11 @@ Namespace Shell
             Dim g = e.Graphics
             Gfx.HighQuality(g)
             Dim w = pnlStatus.Width, h = pnlStatus.Height
-            Dim x = Theme.Dpi(20)
-            Dim d = Theme.Dpi(8)
-            Using b As New SolidBrush(Theme.Gold)
-                g.FillEllipse(b, x, (h - d) \ 2, d, d)
+            Using b As New Drawing2D.LinearGradientBrush(New Rectangle(0, 0, Math.Max(1, w), h), Theme.InkDeep, Theme.Ink, Drawing2D.LinearGradientMode.Horizontal)
+                g.FillRectangle(b, 0, 0, w, h)
             End Using
-            Dim leftText = $"Connected · {_services.Settings.Describe()}      {_studioName}"
-            Gfx.Text(g, leftText, Theme.Hint, Color.White, New Rectangle(x + d + Theme.Dpi(8), 0, w \ 2, h))
             Dim rightText = $"Ctrl+N New appointment · Ctrl+F Search · F5 Refresh · Ctrl+L Lock · Esc Close      {Clock.Now.ToString(Theme.DateFormat)} · {Clock.Now.ToString(Theme.TimeFormat)}"
-            Gfx.Text(g, rightText, Theme.Hint, Theme.OnInkMuted, New Rectangle(w \ 2, 0, w \ 2 - Theme.Dpi(20), h), TextFormatFlags.Right Or TextFormatFlags.VerticalCenter)
+            Gfx.Text(g, rightText, Theme.Hint, Theme.OnInkMuted, New Rectangle(Theme.Dpi(20), 0, w - Theme.Dpi(40), h), TextFormatFlags.Right Or TextFormatFlags.VerticalCenter)
         End Sub
 
         ' ---------------------------------------------------------------- inspector
@@ -340,10 +356,17 @@ Namespace Shell
             Dim hh = Gfx.MeasureParagraph(hint, Theme.Small, w).Height
             Gfx.Paragraph(g, hint, Theme.Small, Theme.Slate, New Rectangle(x, y, w, hh))
             y += hh + Theme.Dpi(28)
-            Dim box As New RectangleF(x, y, w, Theme.Dpi(150))
-            Gfx.Viewfinder(g, box, Theme.Mist, Theme.DpiF(16), Theme.DpiF(1.5F))
-            Gfx.Text(g, "Nothing selected", Theme.Small, Theme.Silver, Rectangle.Round(box), TextFormatFlags.HorizontalCenter Or TextFormatFlags.VerticalCenter)
-            y += Theme.Dpi(150) + Theme.Dpi(32)
+            Dim box As New RectangleF(x, y, w, Theme.Dpi(170))
+            Gfx.FillRounded(g, Theme.Snow, box, Theme.DpiF(Theme.Radius))
+            Gfx.Viewfinder(g, New RectangleF(box.X + Theme.DpiF(10), box.Y + Theme.DpiF(10), box.Width - Theme.DpiF(20), box.Height - Theme.DpiF(20)), Theme.Silver, Theme.DpiF(14), Theme.DpiF(1.5F))
+            Dim ls = Theme.DpiF(52)
+            Dim lr As New RectangleF(box.X + (box.Width - ls) / 2, box.Y + Theme.DpiF(36), ls, ls)
+            Using b As New SolidBrush(Color.White)
+                g.FillEllipse(b, lr.X - Theme.DpiF(8), lr.Y - Theme.DpiF(8), ls + Theme.DpiF(16), ls + Theme.DpiF(16))
+            End Using
+            Gfx.LogoPlain(g, lr)
+            Gfx.Text(g, "Nothing selected yet", Theme.Label, Theme.Slate, New Rectangle(CInt(box.X), CInt(lr.Bottom + Theme.DpiF(18)), CInt(box.Width), Theme.Dpi(20)), TextFormatFlags.HorizontalCenter Or TextFormatFlags.VerticalCenter)
+            y += Theme.Dpi(170) + Theme.Dpi(32)
             Gfx.Text(g, "SIGNED IN", Theme.Caption, Theme.Slate, New Rectangle(x, y, w, Theme.Dpi(18)))
             y += Theme.Dpi(22)
             Gfx.Text(g, $"{_user.FullName} · {_user.RoleName}", Theme.Body, Theme.Ink, New Rectangle(x, y, w, Theme.Dpi(22)))

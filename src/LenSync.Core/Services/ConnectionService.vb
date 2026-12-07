@@ -82,7 +82,18 @@ Namespace Services
         Public Function Probe(s As ConnectionSettings) As ConnectionProbe
             Dim where = $"{s.Host}:{s.Port}"
             Try
-                Dim info = New SchemaRepository(New Db(s)).Inspect()
+                Dim repo As New SchemaRepository(New Db(s))
+                Dim info = repo.Inspect()
+                If info.OnlyNeedsUpgrade Then
+                    ' v1.3 → v1.4 (staff emails, reset codes): add them in place so nobody has to visit this screen.
+                    Try
+                        repo.Upgrade()
+                        AppLog.Info("Database upgraded in place on " & s.Describe() & ".")
+                        info = repo.Inspect()
+                    Catch ex As Exception
+                        AppLog.Error("The automatic database update failed.", ex)
+                    End Try
+                End If
                 Dim p As New ConnectionProbe With {.ServerVersion = info.ServerVersion, .ServerNow = info.ServerNow}
                 If info.ForeignTables.Count > 0 Then
                     p.State = ConnectionState.ForeignDatabase
@@ -94,11 +105,15 @@ Namespace Services
                     p.State = ConnectionState.DatabaseMissing
                     p.Title = $"Connected. The database {s.Database} doesn't exist yet."
                     p.Detail = "Choose Create tables to set it up now, or run schema.sql in phpMyAdmin (see README)."
+                ElseIf info.OnlyNeedsUpgrade Then
+                    p.State = ConnectionState.TablesMissing
+                    p.Title = "Connected. The database needs a small update for this version."
+                    p.Detail = $"LenSync adds a column for staff email addresses and a table for password reset codes; nothing is deleted. Choose Create tables (user {s.User} must be allowed to change tables, like root on XAMPP)."
                 ElseIf info.MissingTables.Count = SqlScripts.RequiredTables.Length Then
                     p.State = ConnectionState.TablesMissing
                     p.Title = $"Connected. {s.Database} is empty."
                     p.Detail = "Choose Create tables to add LenSync's tables and starting price list."
-                ElseIf info.MissingTables.Count > 0 Then
+                ElseIf info.MissingTables.Count > 0 OrElse info.MissingColumns.Count > 0 Then
                     p.State = ConnectionState.TablesMissing
                     p.Title = $"Connected, but {info.MissingTables.Count} table(s) are missing."
                     p.Detail = "Missing: " & String.Join(", ", info.MissingTables) & ". Create tables adds only what's missing."

@@ -34,11 +34,12 @@ Namespace Views
 
         Public Sub New(svc As AppServices, user As SessionUser)
             MyBase.New(svc, user)
-            dgvStaff.AddColumn("name", "Name", 30)
-            dgvStaff.AddColumn("username", "Username", 18)
-            dgvStaff.AddColumn("role", "Role", 12)
-            dgvStaff.AddColumn("status", "Status", 20)
-            dgvStaff.AddColumn("last", "Last sign-in", 20)
+            dgvStaff.AddColumn("name", "Name", 21)
+            dgvStaff.AddColumn("username", "Username", 12)
+            dgvStaff.AddColumn("email", "Email", 22)
+            dgvStaff.AddColumn("role", "Role", 10)
+            dgvStaff.AddColumn("status", "Status", 14)
+            dgvStaff.AddColumn("last", "Last sign-in", 21)
             AddHandler dgvStaff.CellPainting, Sub(s, e)
                                                   If e.RowIndex >= 0 AndAlso dgvStaff.Columns(e.ColumnIndex).Name = "status" Then LsGrid.PaintPill(e, CStr(e.Value), CStr(e.Value) = "Active")
                                               End Sub
@@ -63,6 +64,7 @@ Namespace Views
                 Return {
                     "Add an account for each person at the front desk. LenSync makes a temporary password; give it to them, and they choose their own the first time they sign in.",
                     "Forgot a password, or locked after five wrong tries? Reset it: they get a new temporary password and the lock is lifted.",
+                    "Add an email to each account and set up Settings → Email, and people can reset a forgotten password themselves with an emailed code.",
                     "When someone leaves, turn their account off. Their name stays on the bookings and in the Activity Log.",
                     "The studio always keeps at least one active Owner, and you can't turn off your own account."}
             End Get
@@ -78,7 +80,8 @@ Namespace Views
             Dim sel = TryCast(dgvStaff.SelectedItem, AppUser)
             dgvStaff.Rows.Clear()
             For Each u In r.Value
-                Dim i = dgvStaff.Rows.Add(u.FullName & If(u.UserId = User.UserId, " (you)", ""), u.Username, RoleCodes.Display(u.Role), Svc.Staff.StatusText(u),
+                Dim i = dgvStaff.Rows.Add(u.FullName & If(u.UserId = User.UserId, " (you)", ""), u.Username, If(String.IsNullOrEmpty(u.Email), "—", u.Email),
+                                          RoleCodes.Display(u.Role), Svc.Staff.StatusText(u),
                                           If(u.LastLoginAt.HasValue, u.LastLoginAt.Value.ToString("MMM d, yyyy h:mm tt", _en), "Never"))
                 dgvStaff.Rows(i).Tag = u
             Next
@@ -97,10 +100,9 @@ Namespace Views
             PerformLayout()
         End Sub
 
-        Protected Overrides Sub OnLayout(e As LayoutEventArgs)
-            MyBase.OnLayout(e)
+        Protected Overrides Sub ArrangeContent()
             If crdList Is Nothing Then Return
-            Dim w = Math.Min(Theme.Dpi(820), ClientSize.Width - Theme.Dpi(4))
+            Dim w = Math.Min(Theme.Dpi(940), ContentWidth)
             Dim pad = Theme.Dpi(Theme.Pad)
             Dim y = crdList.ContentTop
             dgvStaff.Bounds = New Rectangle(pad, y, w - pad * 2, Theme.Dpi(220))
@@ -164,6 +166,182 @@ Namespace Views
         Protected Overrides Sub Dispose(disposing As Boolean)
             If disposing AndAlso _drawer IsNot Nothing Then _drawer.Dispose()
             MyBase.Dispose(disposing)
+        End Sub
+
+    End Class
+
+    ' ======================================================================== Email (v1.4)
+    ''' <summary>
+    ''' The Gmail account that sends "Forgot password?" codes (Owner only, v1.4). Kept on this PC only: the app
+    ''' password is encrypted for this PC, like the database password.
+    ''' </summary>
+    Public NotInheritable Class EmailPage
+        Inherits SettingsPage
+
+        Public Const TwoStepUrl As String = "https://myaccount.google.com/signinoptions/twosv"
+        Public Const AppPasswordsUrl As String = "https://myaccount.google.com/apppasswords"
+
+        Private ReadOnly crdEmail As New LsCard With {.HasShadow = False, .Heading = "Email for password resets"}
+        Private ReadOnly ntcState As New LsNotice()
+        Private ReadOnly lblSteps As LsText = LsText.Para(
+            "1.  Turn on 2-Step Verification for the studio's Gmail account." & vbCrLf &
+            "2.  Create an app password named LenSync." & vbCrLf &
+            "3.  Paste it below, send a test email, then save.")
+        Private ReadOnly lnkTwoStep As New LsLink With {.Text = "Turn on 2-Step Verification", .Glyph = Glyphs.Lock}
+        Private ReadOnly lnkAppPw As New LsLink With {.Text = "Create an app password", .Glyph = Glyphs.Key}
+        Private ReadOnly txtSender As New LsInput With {.LabelText = "Gmail address", .Required = True, .MaxLength = 120, .Glyph = Glyphs.Mail, .Placeholder = "studio@gmail.com",
+                                                       .HintText = "Codes come from this address."}
+        Private ReadOnly txtName As New LsInput With {.LabelText = "Sender name", .MaxLength = 80, .Placeholder = "Your studio's name"}
+        Private ReadOnly txtPassword As New LsInput With {.LabelText = "App password", .IsPassword = True, .MaxLength = 40, .Glyph = Glyphs.Key,
+                                                         .HintText = "16 letters from Google. Spaces don't matter."}
+        Private ReadOnly btnSave As New LsButton With {.Text = "Save", .Kind = LsButtonKind.Primary, .Glyph = Glyphs.Save}
+        Private ReadOnly btnTest As New LsButton With {.Text = "Send test email", .Kind = LsButtonKind.Secondary, .Glyph = Glyphs.Send}
+        Private ReadOnly btnOff As New LsButton With {.Text = "Turn off", .Kind = LsButtonKind.Ghost}
+        Private _setup As EmailSetup
+
+        Public Sub New(svc As AppServices, user As SessionUser)
+            MyBase.New(svc, user)
+            crdEmail.Controls.AddRange(New Control() {ntcState, lblSteps, lnkTwoStep, lnkAppPw, txtSender, txtName, txtPassword, btnSave, btnTest, btnOff})
+            Controls.Add(crdEmail)
+            AddHandler ntcState.SizeChanged, Sub(s, e) PerformLayout()
+            AddHandler lnkTwoStep.Click, Sub(s, e) OpenLink(TwoStepUrl)
+            AddHandler lnkAppPw.Click, Sub(s, e) OpenLink(AppPasswordsUrl)
+            AddHandler btnSave.Click, Sub(s, e) SaveClicked()
+            AddHandler btnTest.Click, Sub(s, e) TestClicked()
+            AddHandler btnOff.Click, Sub(s, e) OffClicked()
+        End Sub
+
+        Public Overrides ReadOnly Property HelpTitle As String
+            Get
+                Return "Email for password resets"
+            End Get
+        End Property
+
+        Public Overrides ReadOnly Property HelpText As String()
+            Get
+                Return {
+                    "When this is set up, Forgot password? on the sign-in screen emails a 6-digit code to the account's address. The code works once, for 10 minutes.",
+                    "Use a Gmail account the studio controls. Google needs 2-Step Verification on before it offers app passwords. Never use the account's normal password here.",
+                    "These settings stay on this PC; the app password is encrypted for it. Set them up on each PC where people sign in.",
+                    "Each person needs an email on their account: the Owner adds it in Settings → Staff, or they add their own in My account."}
+            End Get
+        End Property
+
+        Public Overrides Sub LoadData()
+            Dim r As Result(Of EmailSetup) = Nothing
+            If Not TryRun(Sub() r = Svc.Email.Load(User), "Email settings couldn't load.") Then Return
+            If Not r.Ok Then
+                ntcState.ShowMessage(LsNoticeKind.Warning, "Owner only", r.Message)
+                Return
+            End If
+            _setup = r.Value
+            txtSender.Text = _setup.SenderAddress
+            txtName.Text = If(_setup.SenderName.Length > 0, _setup.SenderName, Svc.StudioName())
+            txtPassword.Text = String.Empty
+            txtPassword.Placeholder = If(_setup.HasPassword, "Saved · leave blank to keep it", "Paste the 16-letter app password")
+            ShowState()
+        End Sub
+
+        Private Sub ShowState()
+            Dim isOn = _setup IsNot Nothing AndAlso _setup.HasPassword AndAlso _setup.SenderAddress.Length > 0
+            If isOn Then
+                ntcState.ShowMessage(LsNoticeKind.Success, "Reset codes are emailed from " & _setup.SenderAddress & ".",
+                                     "Forgot password? on this PC sends a code to the person's email address.")
+            Else
+                ntcState.ShowMessage(LsNoticeKind.Info, "Not set up on this PC yet.",
+                                     "Until it is, Forgot password? tells people to ask the Owner for a temporary password.")
+            End If
+            btnOff.Enabled = isOn
+            PerformLayout()
+        End Sub
+
+        Protected Overrides Sub ArrangeContent()
+            If crdEmail Is Nothing Then Return
+            Dim w = Math.Min(Theme.Dpi(700), ContentWidth)
+            Dim pad = Theme.Dpi(Theme.Pad)
+            Dim inner = w - pad * 2
+            Dim y = crdEmail.ContentTop
+            ntcState.Width = inner
+            ntcState.Location = New Point(pad, y)
+            y += ntcState.Height + Theme.Dpi(14)
+            lblSteps.Bounds = New Rectangle(pad, y, inner, lblSteps.Height)
+            lblSteps.Height = lblSteps.NeededHeight()
+            y += lblSteps.Height + Theme.Dpi(6)
+            lnkTwoStep.Location = New Point(pad, y)
+            lnkAppPw.Location = New Point(lnkTwoStep.Right + Theme.Dpi(24), y)
+            y += lnkTwoStep.Height + Theme.Dpi(16)
+            Dim half = (inner - Theme.Dpi(16)) \ 2
+            txtSender.Bounds = New Rectangle(pad, y, half, txtSender.Height)
+            txtName.Bounds = New Rectangle(pad + half + Theme.Dpi(16), y, inner - half - Theme.Dpi(16), txtName.Height)
+            y = txtSender.Bottom + Theme.Dpi(4)
+            txtPassword.Bounds = New Rectangle(pad, y, half, txtPassword.Height)
+            y = txtPassword.Bottom + Theme.Dpi(12)
+            Dim x = pad
+            For Each b In {btnSave, btnTest, btnOff}
+                b.Width = b.PreferredWidth()
+                b.Location = New Point(x, y)
+                x += b.Width + Theme.Dpi(8)
+            Next
+            crdEmail.Bounds = New Rectangle(0, 0, w, y + btnSave.Height + pad)
+        End Sub
+
+        Private Sub OpenLink(url As String)
+            Try
+                Process.Start(New ProcessStartInfo(url) With {.UseShellExecute = True})
+            Catch ex As Exception
+                AppLog.Error("A browser link couldn't be opened.", ex)
+                LsDialog.Info(FindForm(), "Open this page in your browser", url)
+            End Try
+        End Sub
+
+        Private Function ShowFieldError(r As Result) As Boolean
+            Dim target = If(r.Field = "sender", txtSender, If(r.Field = "password", txtPassword, Nothing))
+            If target Is Nothing Then Return False
+            target.SetError(r.Message)
+            target.Focus()
+            Return True
+        End Function
+
+        Private Sub SaveClicked()
+            Dim r As Result = Nothing
+            If Not TryRun(Sub() r = Svc.Email.Save(User, txtSender.Text, txtName.Text, txtPassword.Text), "The email settings weren't saved.") Then Return
+            If Not r.Ok Then
+                If Not ShowFieldError(r) Then LsDialog.Warning(FindForm(), "Not saved", r.Message)
+                Return
+            End If
+            Toast(r.Message)
+            LoadData()
+        End Sub
+
+        Private Async Sub TestClicked()
+            If btnTest.IsBusy Then Return
+            Dim sender = txtSender.Text, name = txtName.Text, pw = txtPassword.Text
+            btnTest.SetBusy(True, "Sending…")
+            btnSave.Enabled = False
+            Dim r As Result = Nothing
+            Try
+                r = Await Task.Run(Function() Svc.Email.SendTest(User, sender, name, pw, Nothing))
+            Catch ex As Exception
+                AppLog.Error("The test email failed.", ex)
+                r = Result.Fail("The test email couldn't be sent.")
+            End Try
+            If IsDisposed Then Return
+            btnTest.SetBusy(False)
+            btnSave.Enabled = True
+            If r.Ok Then
+                LsDialog.Success(FindForm(), "Test email sent.", r.Message & If(txtPassword.Text.Length > 0, " Choose Save to keep these settings.", ""))
+            ElseIf Not ShowFieldError(r) Then
+                LsDialog.Error(FindForm(), "The test email wasn't sent.", r.Message)
+            End If
+        End Sub
+
+        Private Sub OffClicked()
+            If Not LsDialog.Confirm(FindForm(), "Turn off emailed reset codes on this PC?",
+                                    "The saved app password is removed from this PC. Forgot password? will tell people to ask the Owner again.",
+                                    "Turn off", "Keep it on") Then Return
+            Dim r As Result = Nothing
+            If Not TryRun(Sub() r = Svc.Email.Clear(User), "The email settings weren't changed.") Then Return
+            If Report(r) Then LoadData()
         End Sub
 
     End Class
@@ -274,10 +452,9 @@ Namespace Views
             Return y
         End Function
 
-        Protected Overrides Sub OnLayout(e As LayoutEventArgs)
-            MyBase.OnLayout(e)
+        Protected Overrides Sub ArrangeContent()
             If crdStatus Is Nothing Then Return
-            Dim w = Math.Min(Theme.Dpi(820), ClientSize.Width - Theme.Dpi(4))
+            Dim w = Math.Min(Theme.Dpi(820), ContentWidth)
             Dim pad = Theme.Dpi(Theme.Pad)
             ntcState.Width = w - pad * 2
             ntcState.Location = New Point(pad, crdStatus.ContentTop)

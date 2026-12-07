@@ -21,10 +21,18 @@ Namespace Data
         Public Const SeedResource As String = "LenSync.Core.seed.sql"
         Public Const TablesMarker As String = "-- @@TABLES"
 
-        ''' <summary>Tables a complete LenSync database has (PLAN.md §12, v1.2).</summary>
+        ''' <summary>Tables a complete LenSync database has (PLAN.md §12, v1.2; password_resets since v1.4).</summary>
         Public Shared ReadOnly RequiredTables As String() = {
             "studio_profile", "business_hours", "closed_dates", "users", "clients", "packages", "addons",
-            "photographers", "appointments", "appointment_addons", "appointment_status_log", "audit_log", "ref_counters"}
+            "photographers", "appointments", "appointment_addons", "appointment_status_log", "audit_log", "ref_counters",
+            "password_resets"}
+
+        ''' <summary>Tables added after v1.3. A database missing only these is upgraded in place, not re-installed.</summary>
+        Public Shared ReadOnly UpgradeTables As String() = {"password_resets"}
+
+        ''' <summary>Columns added after v1.3, as (table, column, definition placed after the named column).</summary>
+        Public Shared ReadOnly UpgradeColumns As (Table As String, Column As String, Definition As String)() = {
+            ("users", "email", "VARCHAR(120) NULL AFTER full_name")}
 
         Public Shared Function ReadResource(name As String) As String
             Dim asm = GetType(SqlScripts).Assembly
