@@ -439,7 +439,7 @@ password_resets       (code_id PK, user_id FK, code_hash CHAR(60), expires_at, a
                        created_at)                                -- v1.4: emailed reset codes, BCrypt hash only
 ```
 
-`utf8mb4_unicode_ci` on the database and every table (exists on both MariaDB 10.4 and MySQL 8). Every connection sets a strict session `sql_mode` so XAMPP behaves like MySQL 8. The exact DDL is `LenSync.Core/Data/schema.sql`.
+`utf8mb4_unicode_ci` on the database and every table (exists on both MariaDB 10.4 and MySQL 8). Every connection sets a strict session `sql_mode` so XAMPP behaves like MySQL 8. The exact DDL is `database/schema.sql` (embedded into LenSync.Core).
 
 Prices and minutes are **snapshotted** into `appointments` and `appointment_addons`, so later price changes don't rewrite history.
 

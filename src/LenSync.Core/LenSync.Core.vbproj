@@ -104,10 +104,13 @@
     <Compile Include="Services\PasswordResetService.vb" />
   </ItemGroup>
   <ItemGroup>
-    <EmbeddedResource Include="Data\schema.sql">
+    <!-- The scripts live in the repo's top-level database\ folder (easy to copy to another PC); the app embeds them from there. -->
+    <EmbeddedResource Include="..\..\database\schema.sql">
+      <Link>Data\schema.sql</Link>
       <LogicalName>LenSync.Core.schema.sql</LogicalName>
     </EmbeddedResource>
-    <EmbeddedResource Include="Data\seed.sql">
+    <EmbeddedResource Include="..\..\database\seed.sql">
+      <Link>Data\seed.sql</Link>
       <LogicalName>LenSync.Core.seed.sql</LogicalName>
     </EmbeddedResource>
   </ItemGroup>

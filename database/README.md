@@ -1,0 +1,43 @@
+# LenSync database
+
+Database name: `lensync_sms_db` (MariaDB 10.4 via XAMPP, also runs on MySQL 8).
+
+| File | What it does |
+|---|---|
+| `schema.sql` | Creates the database and every table. Safe to run again (`IF NOT EXISTS`). |
+| `seed.sql` | Starting price list: 7 packages, 7 add-ons. Safe to run again (`INSERT IGNORE`). |
+| `migrations/001_v1.4_email_and_password_resets.sql` | Upgrades a pre-v1.4 database (adds `users.email`, `password_resets`). |
+
+The app embeds `schema.sql` and `seed.sql` (from this folder) and can run them itself:
+**Database connection → Create tables**. No users or studio profile are seeded; the setup wizard creates those.
+
+## New, empty database on another laptop
+
+1. Install XAMPP and start **MySQL** in the XAMPP Control Panel.
+2. Run the scripts, either in phpMyAdmin (**Import** `schema.sql`, then `seed.sql`) or:
+   ```
+   C:\xampp\mysql\bin\mysql.exe -u root -p < database\schema.sql
+   C:\xampp\mysql\bin\mysql.exe -u root -p < database\seed.sql
+   ```
+   (Press Enter at the password prompt if root has no password, the XAMPP default.)
+3. Open LenSync; the setup wizard creates the Owner account.
+
+Or skip step 2: open LenSync and choose **Create tables** on the connection screen.
+
+## Moving your existing data to another laptop
+
+These scripts only build empty tables. Your real data (clients, appointments, users) lives in XAMPP's
+data folder (`C:\xampp\mysql\data\lensync_sms_db`); don't copy that folder by hand. Make a backup instead:
+
+**From the app (Owner):** Settings → Backup → **Back up now**, copy the `.sql` file to the new laptop,
+then on the new laptop (after creating the tables and signing in): Settings → Backup → **Restore from another file…**.
+
+**Or by command line:**
+```
+:: old laptop
+C:\xampp\mysql\bin\mysqldump.exe -u root -p --single-transaction --databases lensync_sms_db > lensync_backup.sql
+
+:: new laptop (XAMPP MySQL running)
+C:\xampp\mysql\bin\mysql.exe -u root -p < lensync_backup.sql
+```
+Then run any files in `migrations/` that are newer than the old laptop's version (safe to run if unsure).
