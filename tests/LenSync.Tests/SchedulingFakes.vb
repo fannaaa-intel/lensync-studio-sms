@@ -13,7 +13,6 @@ Friend NotInheritable Class FakeAppointment
     Public RefCode As String = String.Empty
     Public ClientId As Integer
     Public PackageId As Integer
-    Public PhotographerId As Integer?
     Public PaxCount As Integer = 1
     Public StartAt As DateTime
     Public EndAt As DateTime
@@ -103,7 +102,7 @@ Friend NotInheritable Class FakeAppointmentRepository
 
         Dim outcome As BookingOutcome
         If write.UpdateId.HasValue Then
-            own.ClientId = write.ClientId : own.PackageId = write.PackageId : own.PhotographerId = write.PhotographerId
+            own.ClientId = write.ClientId : own.PackageId = write.PackageId
             own.PaxCount = write.PaxCount : own.EndAt = write.EndAt : own.QuotedTotal = write.QuotedTotal : own.Notes = write.Notes
             own.Lines.Clear()
             own.Lines.AddRange(write.Lines)
@@ -116,7 +115,7 @@ Friend NotInheritable Class FakeAppointmentRepository
             Counters(yymm) = n
             Dim a As New FakeAppointment With {
                 .Id = _nextId, .RefCode = RefCodes.Format(Prefix, yymm, n), .ClientId = write.ClientId, .PackageId = write.PackageId,
-                .PhotographerId = write.PhotographerId, .PaxCount = write.PaxCount, .StartAt = write.StartAt, .EndAt = write.EndAt,
+                .PaxCount = write.PaxCount, .StartAt = write.StartAt, .EndAt = write.EndAt,
                 .QuotedTotal = write.QuotedTotal, .Notes = write.Notes, .FromId = write.RescheduleFromId, .CreatedBy = write.CreatedBy}
             _nextId += 1
             a.Lines.AddRange(write.Lines)
@@ -166,7 +165,7 @@ Friend NotInheritable Class FakeAppointmentRepository
         Dim pkg = If(Catalog Is Nothing, Nothing, Catalog.GetPackage(r.PackageId))
         Dim d As New AppointmentDetail With {
             .AppointmentId = r.Id, .RefCode = r.RefCode, .ClientId = r.ClientId, .ClientName = ClientName(r.ClientId),
-            .PackageId = r.PackageId, .PackageName = If(pkg Is Nothing, "", pkg.Name), .PhotographerId = r.PhotographerId,
+            .PackageId = r.PackageId, .PackageName = If(pkg Is Nothing, "", pkg.Name),
             .PaxCount = r.PaxCount, .StartAt = r.StartAt, .EndAt = r.EndAt, .Status = r.Status, .QuotedTotal = r.QuotedTotal,
             .Notes = r.Notes, .CancelReason = r.CancelReason, .RescheduledFromId = r.FromId,
             .RescheduledFromRef = If(prev Is Nothing, Nothing, prev.RefCode),

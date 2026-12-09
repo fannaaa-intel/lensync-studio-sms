@@ -118,7 +118,7 @@ The thesis objectives map to modules as follows:
 |---|:-:|:-:|
 | Today board, calendar, appointments (create/confirm/check-in/complete/cancel/reschedule) | ✅ | ✅ |
 | Clients (add/edit/archive) | ✅ | ✅ (archive: ❌) |
-| Services, studio sets, photographers, business hours, closed dates | ✅ | 👁 view |
+| Services, business hours, closed dates | ✅ | 👁 view |
 | Reports (view/print/export) | ✅ | ✅ (except Activity Log) |
 | Staff accounts (create, deactivate, reset password) | ✅ | ❌ |
 | Studio profile, backup and restore | ✅ | ❌ |
@@ -145,7 +145,7 @@ Shell (single main window; views swap inside)
   ├─ Services      Packages tab · Add-ons tab
   ├─ Reports       report picker → RDLC viewer (print / PDF / Excel)
   └─ Settings      Studio profile · Hours & closed dates ·
-                   Photographers · Staff (Owner) · Backup/Restore (Owner) · My account
+                   Staff (Owner) · Backup/Restore (Owner) · Email (Owner) · My account
 ```
 
 **Window rule (client, v1.2):** every main window (Database connection, Setup wizard, Login, Shell) opens **full window, maximized**, and its content stays centered and readable at any size from 1280×720 up. Only small modal dialogs (confirm, change password, toasts) are not maximized.
@@ -187,7 +187,7 @@ Global: `Ctrl+N` new appointment, `Ctrl+F` search, `F5` refresh, `Esc` close dra
 ### 6.4 Appointments (core)
 - **Create** from the New button, `Ctrl+N`, or by clicking an empty slot on the Today/Week timeline (this pre-fills the date and time).
 - **One studio space (v1.2).** The studio shoots one session at a time, so there are no studio sets (no "Set A / Set B") anywhere in the UI or the database.
-- **Drawer form:** client (type-ahead + "quick add client"), package, add-ons (qty), pax count, photographer (optional), then **date and time picked on the embedded availability calendar** (§6.5A), then notes. There are no free-typed date or time fields.
+- **Drawer form:** client (type-ahead + "quick add client"), package, add-ons (qty), pax count, then **date and time picked on the embedded availability calendar** (§6.5A), then notes. There are no free-typed date or time fields.
 - **Computed fields:** `end_at = start_at + package.duration + Σ addon.extra_min × qty`, and `quoted_total = base_price + Σ addon.price × qty` (a snapshot).
 - **Reference code:** `LS-YYMM-####` (for example `LS-2612-0042`). It goes on the printed slip.
 
@@ -197,7 +197,7 @@ Global: `Ctrl+N` new appointment, `Ctrl+F` search, `F5` refresh, `Esc` close dra
 existing.start_at < new.end_at + buffer  AND  existing.end_at + buffer > new.start_at
 ```
 
-It's also rejected if it falls outside business hours, on a closed date, or in the past. The check-and-insert runs in **one transaction** that locks the single `studio_profile` row (`SELECT … FOR UPDATE`), so two PCs on a LAN can't book the same time at the same moment. A photographer is only a label on the booking; it adds no second "lane".
+It's also rejected if it falls outside business hours, on a closed date, or in the past. The check-and-insert runs in **one transaction** that locks the single `studio_profile` row (`SELECT … FOR UPDATE`), so two PCs on a LAN can't book the same time at the same moment.
 
 **Slot finder:** given a date and computed duration, it lists every valid start time (5-minute grid by default) and suggests the next 3 free times if the chosen time is taken.
 
@@ -214,12 +214,12 @@ A client who never arrives is **Cancelled** with a reason (for example "Did not 
 
 Every status change is written to `appointment_status_log` (who, when, remark).
 
-- **Confirmation list** ("Needs confirmation" panel): Pending appointments for today and tomorrow. Each has a **Copy message** button that puts a ready-made confirmation text (studio name, date, time, package, reference code) on the clipboard so staff can paste it into Messenger or SMS. This needs no third-party integration, so it stays in scope.
+- **Confirmation message** (v1.5: the separate "Needs confirmation" panel was removed; the Today KPI still counts Pending sessions for today and tomorrow). An open Pending or Confirmed appointment has a **Copy message** button that puts a ready-made confirmation text (studio name, date, time, package, reference code) on the clipboard so staff can paste it into Messenger or SMS. This needs no third-party integration, so it stays in scope.
 - **Appointment slip** (RDLC, half-letter/A5): studio header and logo, reference code, client, package and add-ons, date and time, set, reminders. Print or save as PDF.
 
 ### 6.5 Today board and calendar
-- **KPI cards:** today's sessions, pending confirmations, this week's sessions, cancellation rate (last 30 days).
-- **Day timeline:** one column for the studio, 15-minute gridlines, appointment blocks styled by status (one hue: fill, outline, pattern and icon), a "now" line, click to open.
+- **KPI cards:** today's sessions, pending confirmations, this week's sessions, cancelled appointments as a count (last 30 days, v1.5).
+- **Day timeline:** one column for the studio, 15-minute gridlines, appointment blocks styled by status (one hue: fill, outline, pattern and icon), a "now" line, click to open. It uses the full width: the inspector stays hidden until a session is clicked, then shows its details with **Close** (or Esc) to hide them again (v1.5).
 - **Calendar:** a custom-drawn month grid with appointment counts and a busy-level shade per day. Click a day to open the week view.
 
 ### 6.5A Availability Calendar (adviser's recommendation) ★
@@ -279,7 +279,7 @@ Every status change is written to `appointment_status_log` (who, when, remark).
 
 ### 6.7 Settings and administration
 - Studio profile (name, address, contact, logo, reference prefix), business hours per weekday, closed dates/holidays, slot step (default 5 min), buffer between sessions (default 5 min), idle-lock minutes.
-- Photographers (name, active). *(Studio sets removed in v1.2: one studio space.)*
+- *(Studio sets removed in v1.2: one studio space. Photographers removed in v1.5: the studio has none.)*
 - **Backup/restore:** calls XAMPP's `mysqldump.exe` / `mysql.exe` (path auto-detected at `C:\xampp\mysql\bin`, editable). Timestamped `.sql` files. Reminds the owner if there's been no backup in 7 days.
 - **Database connection:** `lensync.config` (host, port, db, user). Password stored encrypted with Windows DPAPI. Includes a "Test connection" button.
 
@@ -315,7 +315,7 @@ Fill in the right-hand column from your other project and make sure no row match
 |---|---|---|
 | Visual theme | **Navy and white, minimalist (v1.3)**: Ink/Navy `#102A4C`, Charcoal/Navy 700 `#243B5E`, Slate `#5A6B85`, Silver `#97A6BB`, Mist `#E1E7EF`, Snow `#F4F7FB`, White, plus one gold accent (`#E0B455` / deep `#A97A1C`) that marks only "now": the active tab, today and the current time. Meaning is carried by text, icons, weight, outline and pattern, never by color. Viewfinder corner brackets mark the active item. **v1.4 modern finish:** navy gradients, glows, glass chips on navy, rounded corners, soft inputs with a gold focus halo, and light motion; the studio's aperture logo (its orange arc is allowed in the logo only). *(Was "Darkroom" in v1.1, monochrome black/white in v1.2.)* | |
 | Headings / body font | **Segoe UI Semibold** / Segoe UI, same as the billing app *(was Bahnschrift in v1.1)* | |
-| Navigation | Top strip with text tabs + right-side inspector panel | |
+| Navigation | Left sidebar menu (collapsible to icons); details slide in on the right only when something is picked, with Close/Esc (v1.5; was a top strip + always-on inspector) | |
 | CRUD pattern | List + slide-in drawer form (no "form above grid") | |
 | Icons | Segoe MDL2 Assets glyphs | |
 | Signature screens | Duration-aware availability calendar (pick a day → pick a time) + day timeline | |
@@ -361,9 +361,9 @@ Fill in the right-hand column from your other project and make sure no row match
 | Sprint | Scope | Demo at end |
 |---|---|---|
 | **S1 Foundation** | Solution and projects, NuGet packages, `schema.sql` + `seed.sql`, config + connection test, theme kit (buttons, inputs, grid style, pills, drawer, toast), setup wizard, login, shell navigation | Fresh install → setup → login → empty shell |
-| **S2 Master data** | Clients (with duplicate guard, archive, profile inspector), Services (packages + add-ons), Photographers, Business hours and closed dates | Full client and service management |
+| **S2 Master data** | Clients (with duplicate guard, archive, profile inspector), Services (packages + add-ons), Business hours and closed dates | Full client and service management |
 | **S3 Scheduling core** | Conflict engine + `AvailabilityService` + unit tests, **AvailabilityMonthControl + time list** (embedded in the appointment drawer), status workflow + log, reschedule linking, reference codes | Pick a date and time visually and book it; overlaps are blocked; cancel and reschedule |
-| **S4 Front desk** | **Availability view** (full size, copy free times, next available day), Today board (timeline, KPIs, confirmation list + copy message), bookings calendar month/week, appointment slip | A realistic day run-through, including answering a client inquiry |
+| **S4 Front desk** | **Availability view** (full size, copy free times, next available day), Today board (timeline, KPIs, copy message), bookings calendar month/week, appointment slip | A realistic day run-through, including answering a client inquiry |
 | **S5 Reports & admin** | 6 RDLC reports + export, audit log, staff management, backup/restore, idle lock | Owner workflow end to end |
 | **S6 Hardening** | ISO 25010:2023 test checklist, 5k-row load test, LAN two-PC test, installer, user manual, admin guide | Release candidate |
 
@@ -382,7 +382,7 @@ LenSync.sln (.NET Framework 4.8, VB.NET, VS 2022)
 │   │               ClientsView, ServicesView, ReportsView, SettingsView
 │   ├─ Drawers/     AppointmentDrawer, ClientDrawer, PackageDrawer, ...
 │   ├─ Kit/         owner-drawn controls (LsButton, LsInput, LsPill, LsCard,
-│   │               LsDrawer, LsToast, LsDialog, LsNavStrip, LsSteps, LsHoursRow,
+│   │               LsDrawer, LsToast, LsDialog, LsSideNav, LsSteps, LsHoursRow,
 │   │               LsStatCard, TimelineControl, MonthGridControl, AvailabilityMonthControl,
 │   │               SlotChipBoard), Theme.vb, Glyphs.vb
 │   └─ Reports/     *.rdlc + ReportHost (bind/export) + SlipReport + SlipPreviewDialog
@@ -422,15 +422,14 @@ clients               (client_id PK, full_name, mobile_no IDX, email, social_han
 packages              (package_id PK, name UQ, category, base_price DECIMAL(10,2), duration_min,
                        pax_included, pax_max NULL, backdrops_included, prints_included, description, is_active)
 addons                (addon_id PK, name UQ, unit_label, price DECIMAL(10,2), extra_min, is_active)
-photographers         (photographer_id PK, full_name, is_active)
 appointments          (appointment_id PK, ref_code UQ, client_id FK, package_id FK,
-                       photographer_id FK NULL, pax_count, start_at DATETIME, end_at DATETIME,
+                       pax_count, start_at DATETIME, end_at DATETIME,
                        status ENUM('PENDING','CONFIRMED','CHECKED_IN','COMPLETED',
                                    'CANCELLED','RESCHEDULED'),
                        quoted_total DECIMAL(10,2), notes, cancel_reason,
                        rescheduled_from_id FK appointments NULL,
                        created_by FK, created_at, updated_at)
-                       IDX (start_at), IDX (status, start_at), IDX (client_id), IDX (photographer_id, start_at)
+                       IDX (start_at), IDX (status, start_at), IDX (client_id)
 appointment_addons    (appointment_id FK, addon_id FK, qty, unit_price, extra_min — PK(appointment_id, addon_id))
 appointment_status_log(log_id PK, appointment_id FK, from_status NULL, to_status, remark, changed_by FK, changed_at)
 audit_log             (audit_id PK, user_id FK NULL, action, entity, entity_id, details TEXT, created_at)
@@ -480,11 +479,16 @@ Prices and minutes are **snapshotted** into `appointments` and `appointment_addo
 | 2026-12-02 | **Navy and white theme (v1.3).** The client asked for navy blue and white, minimalist. Only the palette in `Kit/Theme.vb` changed: Ink → navy `#102A4C`, Charcoal → navy 700 `#243B5E`, and the greys became cool navy-greys (Slate `#5A6B85`, Silver `#97A6BB`, Mist `#E1E7EF`, Snow `#F4F7FB`); hover, press and on-navy shades follow. Token names stay as roles, so no control, view or rule changed. Card shadows are navy-tinted, the brand panel's film strip and footer use navy shades, and the six RDLC reports plus the slip use the same values. Contrast stays at WCAG AA or better (navy on white 14.4:1, body 11.2:1, secondary 5.4:1, muted text on navy 7.4:1). Status is still told by text, glyph, outline/fill and hatching, never by color. **Effect on the billing-app match:** the sign-in screen keeps the layout it shares with the billing app, but the colors now differ unless that app gets the same palette (outside this repo). Supersedes the color part of the v1.2 monochrome entry. | Client revision (v1.3) |
 | 2026-12-02 | **One accent color: gold.** After seeing navy and white the client found it plain and asked for one more color. Gold ("golden hour", the classic pair for navy) was added as `Theme.Gold #E0B455` (on navy, or as a fill behind navy text: 7.4:1) and `Theme.GoldDeep #A97A1C` (rings and lines on white: 3.8:1, above the 3:1 needed for graphics). It has **one meaning, "where you are now"**: the active top-strip tab's viewfinder brackets, today's ring in the availability calendar, bookings calendar and date picker, the timeline's "now" line and time pill, today's date pill in the timeline header, and the brackets of the sign-in lens mark. It is never used for a status, body text or a button, so the status rules and the color-blind safety above are unchanged. Reports stay navy only (print-friendly). | Client revision (v1.3) |
 | 2026-12-02 | **Color balance 50 % white · 35 % navy · 15 % gold** (client: the gold was too small to notice). *Navy:* the top strip is the deepest navy (`InkPressed`), every page gets a navy title band (white title, muted subtitle) with a 3 px gold rule under it, drawers get the same band, table headers are navy with white caps, the Today KPI cards are navy, and the status bar is navy. *Gold* now means **focus**: primary buttons are gold with navy text (hover/press shades `#E9C677` / `#C99A3A`), the active tab has gold brackets plus a gold bar, the chosen day in the availability calendar and the chosen time chip are gold with navy text, the KPI icons are gold (filled = needs attention, outlined = normal, so meaning still isn't color-only), the user's initials disc and the "connected" dot are gold, and the current setup step is gold. White stays for every work area (lists, forms, calendars, inspector). The body starts 16 px under the title band. Supersedes "gold = now only" above. | Client revision (v1.3) |
-| 2026-12-02 | **Sample data for reviews:** `tools/seed-sample-data.ps1` loads 46 invented clients (one archived), 3 photographers and about 320 appointments from five weeks back to four weeks ahead into an *empty* database, following the booking rules (hours, step, buffer, no overlaps, statuses vs. now, status log, ref codes, snapshots) with one packed Saturday. It refuses to run on a database that has clients or appointments. Demo use only; not shipped. | Developer |
+| 2026-12-02 | **Sample data for reviews:** `tools/seed-sample-data.ps1` loads 46 invented clients (one archived) and about 320 appointments (it also added 3 photographers until v1.5) from five weeks back to four weeks ahead into an *empty* database, following the booking rules (hours, step, buffer, no overlaps, statuses vs. now, status log, ref codes, snapshots) with one packed Saturday. It refuses to run on a database that has clients or appointments. Demo use only; not shipped. | Developer |
 | 2026-12-07 | **Modern UI (v1.4).** The client found the look dated and unfriendly to first-time users and asked for a modern, higher-quality feel with some motion. Same palette, layout and rules; the kit gains navy gradients (`InkDeep → Ink → InkLift`), soft glows, frosted "glass" chips on navy, rounded corners (radii 10/14/18), softer shadows, soft-filled inputs with a gold focus halo, row hover and a gold selection bar in grids, and motion (hover fades, a sliding gold tab indicator, title fade-and-rise, KPI count-up, toast slide, dialog rise, staggered sign-in intro). Pop-ups (dialogs, toasts, password cards) get rounded window corners (native on Windows 11, a rounded region elsewhere). **Sign-in mirrors the billing app's new login** (`..\LenSyncAccounting`, read for its look only, rebuilt with this app's kit and our navy/white/gold): brand panel left with headline, three feature rows and a studio card; "Welcome back" form right with Remember me (saves only the username, per PC) and Forgot password. No public sign-up: accounts still come from the Owner. **Logo:** the studio's aperture logo (black blades, orange arc) replaces the drawn mark everywhere (`Assets\logo.png`, `Assets\lensync.ico` as the app icon). Its orange arc is allowed as part of the brand logo only; the palette still has no other hues. On navy the logo sits on a white disc. | Client revision (v1.4) |
 | 2026-12-07 | **Forgot password by email (v1.4, scope change).** The client asked for self-service password resets by email. *Exception to "no email gateways":* LenSync emails only reset codes, only to staff accounts, through the studio's own Gmail account; clients are never emailed. **Setup:** Settings → Email (Owner only): Gmail address, sender name and a Google app password (16 letters; needs 2-Step Verification), with Send test email and Turn off. Kept **per PC** in `lensync.config`, app password DPAPI-encrypted like the database password, so each PC where people sign in is set up once. SMTP `smtp.gmail.com:587` with STARTTLS (`System.Net.Mail`, no new package). **Accounts:** optional `users.email`, set by the Owner in Staff or by the person in My account. **Codes:** 6 digits from a secure generator, BCrypt-hashed in `password_resets` (never stored, logged or audited in plain text); valid 10 minutes, once; a newer code retires older ones; 5 wrong tries block the code; one code per minute and 5 per hour per account; a failed send leaves no code. The new password is checked before the code, so typos don't use a try. A reset clears the lock and the forced-change flag. Unknown usernames, accounts without email and turned-off accounts get the same message. Without email set up, Forgot password? still says "ask the Owner". This also lets the Owner recover their own account. **Upgrade:** a v1.3 database gets the column and table automatically at start-up (`SchemaRepository.Upgrade`; MySQL 8 has no `ADD COLUMN IF NOT EXISTS`, so it checks `information_schema`); if the database user can't ALTER, the connection screen offers Create tables. Update every PC together: an older LenSync sees `password_resets` as another app's table. | Client request (v1.4) |
 | 2026-12-01 | The HTML prototype in `/design` still shows the v1.1 look (Darkroom colors, Set A/B, No-show). The WinForms build follows v1.2; the prototype gets refreshed only if the client needs to re-approve screens. | Developer |
+| 2026-12-09 | **Sidebar navigation (v1.5).** The modules move from the top strip to a navy sidebar docked left across the full height (`Kit/LsSideNav`, replaces `LsNavStrip`): brand at the top, full-width rows with glyph and name (hover lift, hand cursor; the active row has a glass fill, gold glyph, viewfinder brackets and a gold bar on its left edge that glides between rows), the signed-in user at the foot (opens My account), and a "Collapse menu" row that shrinks it to glyphs only (names in a navy tooltip). Windows narrower than 1360 px start collapsed until the user chooses. No top strip remains: each page's navy title band already shows the page title. Same modules, order, `Ctrl+1…8`, `Ctrl+N/F/L`, F5 and Esc. Both roles see every module (each enforces its own permissions in the services); `SetItemVisible` hides a module per role if one is ever role-only. | Client revision (v1.5) |
+| 2026-12-09 | **No photographers (v1.5).** The studio has no photographers. Removed from the booking drawer (People now spans the column), inspector, slip, Daily Schedule report, validation, INSERT/UPDATE/SELECT, the Settings → Photographers tab and its drawer, and the sample-data script. **Database:** new installs have no `photographers` table or `appointments.photographer_id`. Existing databases keep them, unused, until `database/migrations/002_v1.5_remove_photographers.sql` is run by hand (drops the foreign key, then the index, the column and the table; appointments are kept, only the names put on bookings are lost). v1.5 works with or without the migration: `SqlScripts.LegacyTables` keeps an unmigrated `photographers` table from being taken for another app's. Scheduling never used photographers (one studio space), so the conflict check is unchanged. Supersedes Q3's "photographers are optional resources". | Client revision (v1.5) |
+| 2026-12-09 | **Cancellations as a count, not a rate (v1.5).** The Today KPI is "Cancelled": the number of Cancelled appointments due in the last 30 days (today included), from the same per-day status totals. The Cancellations report's summary reads "N Cancelled" for its date range, and its reasons table drops the Share column (count only). Supersedes the "cancellation rate" KPI of the v1.2 and Sprint 4 entries. | Client revision (v1.5) |
 | 2026-12-07 | Settings pages center their cards on wide windows and scroll with the kit's thin `LsScrollBar` (no grey Windows bar). The status bar drops its left side (connected dot, server/database, studio name); it shows only shortcuts and the date/time. | Client feedback |
+| 2026-12-09 | **No always-on right panel on any screen (v1.5).** Client: the panel was unnecessary. Every body uses the full width. Details (appointment, client, package/add-on) appear on the right only after clicking a row or session, with **Close** or Esc to hide them (`ModuleView.UseDetailPanel/OpenDetail/CloseDetail`). Removed outright: the default "Details" hint, Availability's day agenda, Settings' help text. Reports picks its report in a **Report** field at the start of the options row, and the page subtitle describes the chosen report. | Client review |
+| 2026-12-09 | **Today board without the Needs confirmation panel (v1.5).** Client found it unnecessary. Today opens with no inspector so the timeline gets the full width; clicking a session slides its details in (Confirm, Copy message, slip) with Close/Esc. The Pending KPI is no longer clickable. `FrontDeskService.NeedsConfirmation` stays for the KPI's rule and tests. The sidebar wordmark now fits its tracking to the sidebar width so it never runs under the title band. | Client review |
 
 ---
 

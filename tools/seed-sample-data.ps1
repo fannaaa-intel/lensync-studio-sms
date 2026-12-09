@@ -1,7 +1,7 @@
 <#
 .SYNOPSIS
   Loads fictional sample data into an EMPTY LenSync database so the screens can be reviewed with real-looking
-  content: photographers, clients, and appointments from a few weeks back to a few weeks ahead of today.
+  content: clients and appointments from a few weeks back to a few weeks ahead of today.
 
 .DESCRIPTION
   Demo/review use only; not part of the installer and never run by the app.
@@ -93,13 +93,6 @@ try {
     [void]$sql.AppendLine('SET NAMES utf8mb4;')
     [void]$sql.AppendLine('START TRANSACTION;')
 
-    # ------------------------------------------------------------------ photographers (only when there are none)
-    $photogIds = @((Invoke-Rows 'SELECT photographer_id FROM photographers WHERE is_active = 1').ToArray() | ForEach-Object { [int]$_[0] })
-    if ($photogIds.Count -eq 0) {
-        [void](Invoke-Rows "INSERT INTO photographers (full_name) VALUES ('Marco Dela Paz'), ('Jessa Villanueva'), ('Paolo Ramos'); SELECT 1")
-        $photogIds = @((Invoke-Rows 'SELECT photographer_id FROM photographers WHERE is_active = 1').ToArray() | ForEach-Object { [int]$_[0] })
-    }
-
     # ------------------------------------------------------------------ clients
     $names = @(
         'Andrea Mae Villanueva', 'Joshua Ramirez', 'Kristine Joy Dela Cruz', 'Mark Anthony Bautista', 'Princess Ann Agustin',
@@ -160,7 +153,7 @@ try {
         $total = $pkg.Price; foreach ($it in $items) { $total += $it.Addon.Price * $it.Qty }
         return [pscustomobject]@{
             Id = 0; Ref = ''; ClientId = 0; Pkg = $pkg; Pax = $pax; Start = $start; End = $start.AddMinutes($pkg.Min + $extra)
-            Items = $items; Total = $total; Photog = $null; Notes = $(if (Chance 0.18) { Pick $apptNotes }); Status = 'PENDING'
+            Items = $items; Total = $total; Notes = $(if (Chance 0.18) { Pick $apptNotes }); Status = 'PENDING'
             Cancel = $null; FromId = $null; Created = $start; By = (Pick $users); Log = (New-Object Collections.Generic.List[object])
         }
     }
@@ -236,13 +229,12 @@ try {
                 $a.Log.Add(@('CHECKED_IN', 'COMPLETED', $null, $out, (Pick $users)))
                 $a.Status = 'COMPLETED'
             }
-            $a.Photog = $(if ($a.Status -eq 'COMPLETED' -or (Chance 0.6)) { Pick $photogIds })
         } elseif ($a.Start -le $now) {
             # In progress right now.
             $a.Log.Add(@('PENDING', 'CONFIRMED', $null, $confirmAt, $by))
             $in = $a.Start.AddMinutes(-5); if ($in -le $confirmAt) { $in = $confirmAt.AddMinutes(1) }
             $a.Log.Add(@('CONFIRMED', 'CHECKED_IN', $null, $in, (Pick $users)))
-            $a.Status = 'CHECKED_IN'; $a.Photog = Pick $photogIds
+            $a.Status = 'CHECKED_IN'
         } else {
             # Ahead: confirmed, still pending (today and tomorrow feed "Needs confirmation"), a few cancelled.
             $near = $a.Start.Date -le $today.AddDays(1)
@@ -256,7 +248,6 @@ try {
             } else {
                 $a.Log.Add(@('PENDING', 'CONFIRMED', $null, $confirmAt, $by)); $a.Status = 'CONFIRMED'
             }
-            $a.Photog = $(if ($a.Status -eq 'CONFIRMED' -and (Chance 0.8)) { Pick $photogIds })
         }
     }
 
@@ -295,12 +286,12 @@ try {
     }
 
     # ------------------------------------------------------------------ SQL
-    $cols = 'appointment_id, ref_code, client_id, package_id, photographer_id, pax_count, start_at, end_at, status, quoted_total, notes, cancel_reason, rescheduled_from_id, created_by, created_at, updated_at'
+    $cols = 'appointment_id, ref_code, client_id, package_id, pax_count, start_at, end_at, status, quoted_total, notes, cancel_reason, rescheduled_from_id, created_by, created_at, updated_at'
     $batch = @()
     foreach ($a in $ordered) {
         $fromId = $(if ($a.FromId) { $a.FromId.Id } else { 'NULL' })
         $updated = $a.Log | ForEach-Object { [datetime]$_[3] } | Sort-Object | Select-Object -Last 1
-        $batch += "($($a.Id), $(Q $a.Ref), $($a.ClientId), $($a.Pkg.Id), $(if ($a.Photog) { $a.Photog } else { 'NULL' }), $($a.Pax), $(T $a.Start), $(T $a.End), '$($a.Status)', $(M $a.Total), $(Q $a.Notes), $(Q $a.Cancel), $fromId, $($a.By), $(T $a.Created), $(T $updated))"
+        $batch += "($($a.Id), $(Q $a.Ref), $($a.ClientId), $($a.Pkg.Id), $($a.Pax), $(T $a.Start), $(T $a.End), '$($a.Status)', $(M $a.Total), $(Q $a.Notes), $(Q $a.Cancel), $fromId, $($a.By), $(T $a.Created), $(T $updated))"
     }
     # Rescheduled-from rows point backwards, and the old row is created first, so ordering by Created satisfies the FK.
     for ($i = 0; $i -lt $batch.Count; $i += 200) {
@@ -330,7 +321,7 @@ try {
     if ($LASTEXITCODE -ne 0) { throw 'Loading the sample data failed; nothing was saved (one transaction).' }
 
     $byStatus = ($ordered | Group-Object Status | Sort-Object Name | ForEach-Object { "$($_.Name.ToLowerInvariant()) $($_.Count)" }) -join ', '
-    Write-Host "Loaded $($clients.Count + 1) clients (1 archived), $($photogIds.Count) photographers and $($ordered.Count) appointments ($byStatus)."
+    Write-Host "Loaded $($clients.Count + 1) clients (1 archived) and $($ordered.Count) appointments ($byStatus)."
     Write-Host "Range $($today.AddDays(-$DaysBack).ToString('MMM d', $inv)) to $($today.AddDays($DaysAhead).ToString('MMM d, yyyy', $inv)); packed day: $(if ($packed) { $packed.ToString('ddd MMM d', $inv) } else { 'none' }); pending today/tomorrow: $pendingNear."
 }
 finally {

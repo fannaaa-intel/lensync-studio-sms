@@ -23,7 +23,7 @@ Public Class FrontDeskTests
 
     ' ---------------------------------------------------------------- KPIs
     <TestMethod>
-    Public Sub Kpis_CountToday_PendingTodayAndTomorrow_ThisWeek_AndThirtyDayCancellationRate()
+    Public Sub Kpis_CountToday_PendingTodayAndTomorrow_ThisWeek_AndThirtyDayCancellations()
         Dim totals = New List(Of DayStatusTotal) From {
             T(Today, AppointmentStatus.Pending, 1), T(Today, AppointmentStatus.Confirmed, 2), T(Today, AppointmentStatus.Completed, 1),
             T(Today, AppointmentStatus.Cancelled, 1),
@@ -37,17 +37,14 @@ Public Class FrontDeskTests
         Assert.AreEqual(4, k.TodaySessions, "Pending, Confirmed and Completed today; not the cancelled one")
         Assert.AreEqual(3, k.PendingConfirmations)
         Assert.AreEqual(7, k.WeekSessions)
-        Assert.AreEqual(11, k.BookedLast30)
-        Assert.AreEqual(3, k.CancelledLast30)
-        Assert.AreEqual("27%", k.CancellationRateText)
+        Assert.AreEqual(3, k.CancelledLast30, "Cancelled today and 26 days ago; not the one 41 days ago")
     End Sub
 
     <TestMethod>
-    Public Sub Kpis_WithNothingBooked_ShowADashForTheRate()
+    Public Sub Kpis_WithNothingBooked_CountZeroCancellations()
         Dim k = FrontDeskService.BuildKpis(New List(Of DayStatusTotal), Today)
         Assert.AreEqual(0, k.TodaySessions)
-        Assert.IsFalse(k.CancellationRate.HasValue)
-        Assert.AreEqual("–", k.CancellationRateText)
+        Assert.AreEqual(0, k.CancelledLast30)
     End Sub
 
     <TestMethod>
@@ -64,7 +61,7 @@ Public Class FrontDeskTests
         Assert.AreEqual(2, k.TodaySessions)
         Assert.AreEqual(2, k.PendingConfirmations)
         Assert.AreEqual(3, k.WeekSessions)
-        Assert.AreEqual("33%", k.CancellationRateText)
+        Assert.AreEqual(1, k.CancelledLast30)
     End Sub
 
     ' ---------------------------------------------------------------- calendar
@@ -190,7 +187,6 @@ Public Class FrontDeskTests
         Assert.AreEqual("Family / Barkada", s.PackageText)
         StringAssert.Contains(s.AddonsText, "Additional 10 minutes × 1")
         StringAssert.Contains(s.AddonsText, "Additional pax × 2")
-        Assert.AreEqual("To be assigned", s.PhotographerText)
         Assert.IsNull(s.Logo, "No logo in the profile: the app draws its own mark")
         Assert.AreEqual(FrontDeskService.SlipReminders.Length, s.RemindersText.Split({Environment.NewLine}, StringSplitOptions.None).Length)
         Dim all = String.Join("|", s.StudioLines, s.TimeText, s.PackageText, s.AddonsText, s.NotesText)

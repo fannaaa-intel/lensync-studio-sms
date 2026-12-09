@@ -116,7 +116,7 @@ Namespace Views
             If _detail Is Nothing Then Return 0
             Dim y = Theme.Dpi(24) + Theme.Dpi(34) + Theme.Dpi(46) + Theme.Dpi(12)   ' code + client
             y += Theme.Dpi(72) + Theme.Dpi(14)                                       ' when card
-            y += Theme.Dpi(24) * (4 + _detail.Lines.Count)                           ' package, add-ons, people, photographer, quoted
+            y += Theme.Dpi(24) * (3 + _detail.Lines.Count)                           ' package, add-ons, people, quoted
             y += Theme.Dpi(8)
             If _detail.RescheduledFromId.HasValue Then y += Theme.Dpi(24)
             If _detail.RescheduledToId.HasValue Then y += Theme.Dpi(24)
@@ -237,13 +237,12 @@ Namespace Views
                      New Rectangle(tx, y + Theme.Dpi(36), InnerWidth - Theme.Dpi(56), Theme.Dpi(22)))
             y += Theme.Dpi(72) + Theme.Dpi(14)
 
-            ' Package, add-ons, people, photographer, quoted.
+            ' Package, add-ons, people, quoted.
             KeyValue(g, Glyphs.Camera, "Package", d.PackageName, y) : y += Theme.Dpi(24)
             For Each l In d.Lines
                 KeyValue(g, Glyphs.Add, "Add-on", $"{l.Name} × {l.Qty}", y) : y += Theme.Dpi(24)
             Next
             KeyValue(g, Glyphs.People, "People", d.PaxCount.ToString(), y) : y += Theme.Dpi(24)
-            KeyValue(g, Glyphs.Contact, "Photographer", If(String.IsNullOrWhiteSpace(d.PhotographerName), "Not assigned", d.PhotographerName), y) : y += Theme.Dpi(24)
             KeyValue(g, Glyphs.Shop, "Quoted", $"{Validators.FormatMoney(d.QuotedTotal)} (not collected)", y) : y += Theme.Dpi(24)
             y += Theme.Dpi(8)
 

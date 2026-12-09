@@ -67,7 +67,7 @@ Namespace Data
                 End If
                 info.TablesFound = SqlScripts.RequiredTables.Count(Function(t) present.Contains(t))
                 info.MissingTables.AddRange(SqlScripts.RequiredTables.Where(Function(t) Not present.Contains(t)))
-                Dim own As New HashSet(Of String)(SqlScripts.RequiredTables, StringComparer.OrdinalIgnoreCase)
+                Dim own As New HashSet(Of String)(SqlScripts.RequiredTables.Concat(SqlScripts.LegacyTables), StringComparer.OrdinalIgnoreCase)
                 info.ForeignTables.AddRange(present.Where(Function(t) Not own.Contains(t)).OrderBy(Function(t) t))
                 For Each c In SqlScripts.UpgradeColumns
                     If present.Contains(c.Table) AndAlso Not ColumnExists(conn, dbName, c.Table, c.Column) Then info.MissingColumns.Add(c.Table & "." & c.Column)

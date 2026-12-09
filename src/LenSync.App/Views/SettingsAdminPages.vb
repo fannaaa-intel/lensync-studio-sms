@@ -53,23 +53,6 @@ Namespace Views
             AddHandler btnToggle.Click, Sub(s, e) ToggleSelected()
         End Sub
 
-        Public Overrides ReadOnly Property HelpTitle As String
-            Get
-                Return "Staff accounts"
-            End Get
-        End Property
-
-        Public Overrides ReadOnly Property HelpText As String()
-            Get
-                Return {
-                    "Add an account for each person at the front desk. LenSync makes a temporary password; give it to them, and they choose their own the first time they sign in.",
-                    "Forgot a password, or locked after five wrong tries? Reset it: they get a new temporary password and the lock is lifted.",
-                    "Add an email to each account and set up Settings → Email, and people can reset a forgotten password themselves with an emailed code.",
-                    "When someone leaves, turn their account off. Their name stays on the bookings and in the Activity Log.",
-                    "The studio always keeps at least one active Owner, and you can't turn off your own account."}
-            End Get
-        End Property
-
         Public Overrides Sub LoadData()
             Dim r As Result(Of List(Of AppUser)) = Nothing
             If Not TryRun(Sub() r = Svc.Staff.List(User), "Staff accounts couldn't load.") Then Return
@@ -210,22 +193,6 @@ Namespace Views
             AddHandler btnTest.Click, Sub(s, e) TestClicked()
             AddHandler btnOff.Click, Sub(s, e) OffClicked()
         End Sub
-
-        Public Overrides ReadOnly Property HelpTitle As String
-            Get
-                Return "Email for password resets"
-            End Get
-        End Property
-
-        Public Overrides ReadOnly Property HelpText As String()
-            Get
-                Return {
-                    "When this is set up, Forgot password? on the sign-in screen emails a 6-digit code to the account's address. The code works once, for 10 minutes.",
-                    "Use a Gmail account the studio controls. Google needs 2-Step Verification on before it offers app passwords. Never use the account's normal password here.",
-                    "These settings stay on this PC; the app password is encrypted for it. Set them up on each PC where people sign in.",
-                    "Each person needs an email on their account: the Owner adds it in Settings → Staff, or they add their own in My account."}
-            End Get
-        End Property
 
         Public Overrides Sub LoadData()
             Dim r As Result(Of EmailSetup) = Nothing
@@ -391,21 +358,6 @@ Namespace Views
                                          End Sub
             AddHandler btnRestoreFile.Click, Sub(s, e) RestoreFromPickedFile()
         End Sub
-
-        Public Overrides ReadOnly Property HelpTitle As String
-            Get
-                Return "Backup and restore"
-            End Get
-        End Property
-
-        Public Overrides ReadOnly Property HelpText As String()
-            Get
-                Return {
-                    "Back up at least once a week. LenSync reminds the Owner after 7 days without one.",
-                    "Backups use XAMPP's own tools, so make them on the PC that runs XAMPP. Copy the backup folder to a USB drive or cloud folder now and then.",
-                    "Restoring replaces every appointment, client, account and setting with the backup's. LenSync saves today's data first, so a restore can be undone, then everyone signs in again."}
-            End Get
-        End Property
 
         Public Overrides Sub LoadData()
             Dim r As Result(Of BackupStatus) = Nothing

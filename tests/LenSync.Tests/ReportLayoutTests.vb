@@ -20,7 +20,7 @@ Public Class ReportLayoutTests
         Return New ReportAppointment With {.AppointmentId = id, .RefCode = $"LS-2612-{id:D4}", .ClientId = id, .ClientName = If(id Mod 2 = 0, "Rhea Agustin", "Paolo Dela Cruz"),
             .MobileNo = "09175550140", .PackageName = pkg, .PaxCount = 2, .StartAt = start, .EndAt = start.AddMinutes(30), .Status = s,
             .CancelReason = reason, .CancelledAt = If(reason Is Nothing, CType(Nothing, DateTime?), start.AddDays(-1)), .CancelledBy = If(reason Is Nothing, Nothing, "Front Desk"),
-            .Notes = If(id = 2, "Bring two outfits.", Nothing), .PhotographerName = If(id = 1, "Nico Reyes", Nothing)}
+            .Notes = If(id = 2, "Bring two outfits.", Nothing)}
     End Function
 
     Private Shared Function Sample(kind As ReportKind, empty As Boolean) As ReportData

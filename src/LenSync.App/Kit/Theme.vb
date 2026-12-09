@@ -6,7 +6,7 @@ Namespace Kit
 
     ''' <summary>
     ''' LenSync design tokens (PLAN.md §8.2, v1.3). Navy and white, minimalist: one navy hue for the brand
-    ''' (top strip, primary actions, headings) on white surfaces, with cool navy-tinted greys for text, borders
+    ''' (sidebar, primary actions, headings) on white surfaces, with cool navy-tinted greys for text, borders
     ''' and backgrounds, plus one small gold accent for "now" (see Gold below). No other hues. Meaning never depends on color: text, glyphs, weight, outline vs fill and
     ''' hatching carry it. Every color, font and size used by the UI lives here.
     ''' The token names are roles kept from v1.2 (Ink = the navy brand color, Charcoal = body text, and so on),
@@ -18,7 +18,7 @@ Namespace Kit
         End Sub
 
         ' ---------------------------------------------------------------- palette (contrast on White in brackets)
-        Public Shared ReadOnly Ink As Color = ColorTranslator.FromHtml("#102A4C")        ' Navy: top strip, primary buttons, headings (14.4:1)
+        Public Shared ReadOnly Ink As Color = ColorTranslator.FromHtml("#102A4C")        ' Navy: sidebar, primary buttons, headings (14.4:1)
         Public Shared ReadOnly Charcoal As Color = ColorTranslator.FromHtml("#243B5E")   ' Navy 700: body text, primary hover (11.2:1)
         Public Shared ReadOnly Slate As Color = ColorTranslator.FromHtml("#5A6B85")      ' secondary text (5.4:1, AA)
         Public Shared ReadOnly Silver As Color = ColorTranslator.FromHtml("#97A6BB")     ' borders, disabled text
@@ -30,12 +30,12 @@ Namespace Kit
         Public Shared ReadOnly InkPressed As Color = ColorTranslator.FromHtml("#0A1C33")
         Public Shared ReadOnly SnowHover As Color = ColorTranslator.FromHtml("#EAF0F7")
         Public Shared ReadOnly MistPressed As Color = ColorTranslator.FromHtml("#D8E1EC")
-        Public Shared ReadOnly InkRaised As Color = ColorTranslator.FromHtml("#1B3A63")   ' hover on the navy strip
-        Public Shared ReadOnly InkLine As Color = ColorTranslator.FromHtml("#234069")     ' dividers on the navy strip
+        Public Shared ReadOnly InkRaised As Color = ColorTranslator.FromHtml("#1B3A63")   ' hover on the navy sidebar
+        Public Shared ReadOnly InkLine As Color = ColorTranslator.FromHtml("#234069")     ' dividers on the navy sidebar
         Public Shared ReadOnly OnInkMuted As Color = ColorTranslator.FromHtml("#A9BCD6")  ' secondary text on navy (7.4:1)
 
         ' Accent: warm "golden hour" gold, the one color beside navy (v1.3). Balance on screen: about 50 % white,
-        ' 35 % navy (top strip, page and drawer title bands, table headers, KPI cards, status bar), 15 % gold.
+        ' 35 % navy (sidebar, page and drawer title bands, table headers, KPI cards, status bar), 15 % gold.
         ' Gold means FOCUS: the main action (primary buttons), where you are (active tab, today, now) and the
         ' current pick in the booking flow (chosen day and time). Never a status and never body text on white.
         ' Gold is for navy backgrounds and for fills behind navy text (navy on Gold 7.4:1);
@@ -118,7 +118,11 @@ Namespace Kit
         Public Const FieldErrorHeight As Integer = 22
         Public Const Pad As Integer = 24
         Public Const Gap As Integer = 12
-        Public Const TopStripHeight As Integer = 60
+        ''' <summary>Left sidebar (v1.5): expanded with names, collapsed to glyphs only.</summary>
+        Public Const SideNavWidth As Integer = 220
+        Public Const SideNavCollapsedWidth As Integer = 72
+        ''' <summary>Below this client width (96 dpi) the sidebar starts collapsed, until the user toggles it.</summary>
+        Public Const SideNavAutoCollapseBelow As Integer = 1360
         Public Const StatusBarHeight As Integer = 30
         Public Const InspectorWidth As Integer = 340
         Public Const FormColumnWidth As Integer = 460

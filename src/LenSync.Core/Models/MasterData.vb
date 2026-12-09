@@ -92,13 +92,6 @@ Namespace Models
         Public Property IsActive As Boolean = True
     End Class
 
-    ''' <summary>An optional, assignable photographer (not a login).</summary>
-    Public Class Photographer
-        Public Property PhotographerId As Integer
-        Public Property FullName As String = String.Empty
-        Public Property IsActive As Boolean = True
-    End Class
-
     ''' <summary>A day the studio is closed (holiday, maintenance).</summary>
     Public Class ClosedDate
         Public Property [Date] As DateTime

@@ -148,6 +148,14 @@ Namespace Shell
             Return CInt(text.Sum(Function(ch) Gfx.MeasureLine(ch.ToString(), font).Width + spacing) - spacing)
         End Function
 
+        ''' <summary>The letter spacing (at most <paramref name="spacing"/>, never below 0) that keeps the spaced text
+        ''' within <paramref name="maxWidth"/>.</summary>
+        Public Shared Function FitSpacing(text As String, font As Font, spacing As Single, maxWidth As Single) As Single
+            If text.Length < 2 Then Return 0
+            Dim glyphs = SpacedWidth(text, font, 0)
+            Return Math.Max(0.0F, Math.Min(spacing, (maxWidth - glyphs) / (text.Length - 1)))
+        End Function
+
     End Class
 
 End Namespace

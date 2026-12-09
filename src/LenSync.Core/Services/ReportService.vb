@@ -51,7 +51,7 @@ Namespace Services
                 Case ReportKind.DailySchedule : Return "One day's sessions by time, to print each morning."
                 Case ReportKind.AppointmentSummary : Return "Every appointment in a date range, with totals by status."
                 Case ReportKind.ServiceDemand : Return "Bookings per package and add-on, and the busiest days and hours."
-                Case ReportKind.Cancellations : Return "Cancelled appointments with their reasons and the cancellation rate."
+                Case ReportKind.Cancellations : Return "Cancelled appointments with their reasons, counted."
                 Case ReportKind.ClientDirectory : Return "Clients with their contact details and visits, or one client's full history."
                 Case Else : Return "Who did what, and when: sign-ins, bookings, changes and backups (Owner only)."
             End Select
@@ -124,7 +124,6 @@ Namespace Services
                                                .ClientText = a.ClientName & Environment.NewLine & Validators.FormatMobile(a.MobileNo),
                                                .PackageText = pkg,
                                                .PaxText = a.PaxCount.ToString(),
-                                               .Photographer = If(String.IsNullOrWhiteSpace(a.PhotographerName), "–", a.PhotographerName),
                                                .StatusText = StatusCodes.Display(a.Status)}
                                        End Function).ToList()
             Dim reason = ScheduleRules.ClosedReason(snap, day)
@@ -222,12 +221,11 @@ Namespace Services
 
         ' ---------------------------------------------------------------- 4. Cancellations
         ''' <summary>
-        ''' Cancelled appointments due in the range, with reasons. The rate is cancelled ÷ all appointments due in
-        ''' the range except Rescheduled ones (the booking that replaced them is counted), as on the Today board.
+        ''' Cancelled appointments due in the range, with reasons. Cancellations are shown as a count (v1.5), never
+        ''' a percentage; the range is the report's from/to dates.
         ''' </summary>
         Public Shared Function BuildCancellations(fromDate As DateTime, toDate As DateTime, appts As IEnumerable(Of ReportAppointment)) As ReportData
-            Dim all = appts.Where(Function(a) a.Status <> AppointmentStatus.Rescheduled).ToList()
-            Dim cancelled = all.Where(Function(a) a.Status = AppointmentStatus.Cancelled).OrderBy(Function(a) a.StartAt).ToList()
+            Dim cancelled = appts.Where(Function(a) a.Status = AppointmentStatus.Cancelled).OrderBy(Function(a) a.StartAt).ToList()
             Dim rows = cancelled.Select(Function(a) New CancellationRow With {
                 .DateText = a.StartAt.ToString("ddd, MMM d, yyyy", En) & Environment.NewLine & a.StartAt.ToString("h:mm tt", En),
                 .RefCode = a.RefCode, .ClientName = a.ClientName, .PackageName = a.PackageName,
@@ -235,13 +233,13 @@ Namespace Services
                 .CancelledText = If(a.CancelledAt.HasValue, a.CancelledAt.Value.ToString("MMM d, h:mm tt", En), "") &
                                  If(String.IsNullOrWhiteSpace(a.CancelledBy), "", Environment.NewLine & "by " & a.CancelledBy)}).ToList()
             Dim reasons = cancelled.GroupBy(Function(a) If(String.IsNullOrWhiteSpace(a.CancelReason), "(no reason recorded)", a.CancelReason.Trim()), StringComparer.OrdinalIgnoreCase).
-                Select(Function(g) New CountRow With {.Label = g.Key, .Count = g.Count(), .ShareText = Share(g.Count(), cancelled.Count)}).
+                Select(Function(g) New CountRow With {.Label = g.Key, .Count = g.Count()}).
                 OrderByDescending(Function(r) r.Count).ThenBy(Function(r) r.Label).ToList()
             Dim d As New ReportData With {
                 .Kind = ReportKind.Cancellations,
                 .Title = TitleOf(ReportKind.Cancellations),
                 .Subtitle = RangeText(fromDate, toDate),
-                .SummaryText = $"{Plural(cancelled.Count, "cancellation")} out of {Plural(all.Count, "booking")}  ·  Cancellation rate {If(all.Count = 0, "–", Share(cancelled.Count, all.Count))}",
+                .SummaryText = $"{cancelled.Count} Cancelled",
                 .FileStem = $"Cancellations {fromDate:yyyy-MM-dd} to {toDate:yyyy-MM-dd}"}
             d.DataSets("Reasons") = reasons
             d.DataSets("Rows") = rows

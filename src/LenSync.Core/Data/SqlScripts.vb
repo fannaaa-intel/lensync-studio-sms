@@ -24,8 +24,14 @@ Namespace Data
         ''' <summary>Tables a complete LenSync database has (PLAN.md §12, v1.2; password_resets since v1.4).</summary>
         Public Shared ReadOnly RequiredTables As String() = {
             "studio_profile", "business_hours", "closed_dates", "users", "clients", "packages", "addons",
-            "photographers", "appointments", "appointment_addons", "appointment_status_log", "audit_log", "ref_counters",
+            "appointments", "appointment_addons", "appointment_status_log", "audit_log", "ref_counters",
             "password_resets"}
+
+        ''' <summary>
+        ''' Tables older LenSync versions created that this one no longer uses (v1.5 dropped photographers). One may still
+        ''' be in a database until migration 002 runs, so it counts as LenSync's own, never as another app's.
+        ''' </summary>
+        Public Shared ReadOnly LegacyTables As String() = {"photographers"}
 
         ''' <summary>Tables added after v1.3. A database missing only these is upgraded in place, not re-installed.</summary>
         Public Shared ReadOnly UpgradeTables As String() = {"password_resets"}

@@ -14,14 +14,14 @@ Namespace Drawers
     Public Enum AppointmentDrawerMode
         ''' <summary>Book a new appointment.</summary>
         Book
-        ''' <summary>Change package, add-ons, people, photographer or notes. The time stays.</summary>
+        ''' <summary>Change package, add-ons, people or notes. The time stays.</summary>
         Edit
         ''' <summary>Move to another day or time: a new linked appointment replaces this one.</summary>
         Reschedule
     End Enum
 
     ''' <summary>
-    ''' Book, edit or reschedule an appointment (PLAN.md §6.4). Left: client, package, add-ons, people, photographer,
+    ''' Book, edit or reschedule an appointment (PLAN.md §6.4). Left: client, package, add-ons, people,
     ''' notes. Right: the embedded availability picker, "1 Pick a day → 2 Pick a time" (§6.5A). The day and time
     ''' can only come from the calendar, which offers only times that pass the same rule the save runs again.
     ''' </summary>
@@ -50,7 +50,6 @@ Namespace Drawers
         Private ReadOnly lblAddons As New LsText With {.Text = "Add-ons", .Font = Theme.Label, .ForeColor = Theme.Charcoal}
         Private ReadOnly qtyAddons As New LsQtyList With {.MaxQty = AppointmentService.MaxAddonQty, .EmptyText = "No add-ons are offered."}
         Private ReadOnly cboPax As New LsSelect With {.LabelText = "People"}
-        Private ReadOnly cboPhotographer As New LsSelect With {.LabelText = "Photographer"}
         Private ReadOnly lblPaxHint As LsText = LsText.Para(String.Empty, Theme.Hint)
         Private ReadOnly capNotes As LsText = Caption("Notes")
         Private ReadOnly txtNotes As New LsInput With {.LabelText = "Notes (optional)", .Multiline = True, .MaxLength = AppointmentService.MaxNotes, .Placeholder = "Outfits, props, reminders"}
@@ -97,7 +96,7 @@ Namespace Drawers
             FooterHint = If(mode = AppointmentDrawerMode.Edit, "Changes are checked against other bookings.", "Only free times are offered, so bookings can't overlap.")
 
             Body.Controls.AddRange(New Control() {capClient, lkpClient, lblClientFixed, lnkNewClient, capSession, cboPackage, lblAddons, qtyAddons,
-                                                  cboPax, cboPhotographer, lblPaxHint, capNotes, txtNotes,
+                                                  cboPax, lblPaxHint, capNotes, txtNotes,
                                                   ntcError, capDay, calDays, capTime, chpTimes, capWhen, lblWhenNote, crdSummary})
             Dim booking = mode = AppointmentDrawerMode.Book
             lkpClient.Visible = booking
@@ -173,15 +172,12 @@ Namespace Drawers
         Private Sub LoadLists(prefillPackageId As Integer?)
             _filling = True
             Try
-                Dim photographers As List(Of Photographer) = Nothing
                 Try
                     _packages = _svc.Appointments.ListPackages()
                     _addons = _svc.Catalog.ListAddons(True)
-                    photographers = _svc.Appointments.ListPhotographers()
                 Catch ex As Exception
                     AppLog.Error("The booking form's lists couldn't load.", ex)
                     ShowProblem("The package list couldn't load.", "Check that MySQL is running in XAMPP, then close and reopen this form.")
-                    photographers = New List(Of Photographer)
                 End Try
                 ' An edit keeps a package that is no longer offered.
                 If _existing IsNot Nothing AndAlso Not _packages.Any(Function(p) p.PackageId = _existing.PackageId) Then
@@ -202,14 +198,6 @@ Namespace Drawers
                 For n = 1 To CatalogService.MaxPax
                     cboPax.Items.Add(New LsSelectItem(If(n = 1, "1 person", $"{n} people"), n))
                 Next
-                cboPhotographer.Items.Add(New LsSelectItem("Not assigned", Nothing))
-                Dim phs = photographers.ToList()
-                If _existing IsNot Nothing AndAlso _existing.PhotographerId.HasValue AndAlso Not phs.Any(Function(p) p.PhotographerId = _existing.PhotographerId.Value) Then
-                    phs.Add(New Photographer With {.PhotographerId = _existing.PhotographerId.Value, .FullName = If(_existing.PhotographerName, "Photographer"), .IsActive = False})
-                End If
-                For Each ph In phs
-                    cboPhotographer.Items.Add(New LsSelectItem(ph.FullName & If(ph.IsActive, "", " (inactive)"), ph.PhotographerId))
-                Next
 
                 If _existing IsNot Nothing Then
                     cboPackage.SelectValue(_existing.PackageId)
@@ -218,10 +206,8 @@ Namespace Drawers
                     Next
                     cboPax.SelectValue(_existing.PaxCount)
                     _paxTouched = True
-                    If _existing.PhotographerId.HasValue Then cboPhotographer.SelectValue(_existing.PhotographerId.Value) Else cboPhotographer.SelectedIndex = 0
                 Else
                     If prefillPackageId.HasValue Then cboPackage.SelectValue(prefillPackageId.Value)
-                    cboPhotographer.SelectedIndex = 0
                     Dim p = SelectedPackage()
                     cboPax.SelectValue(If(p Is Nothing, 1, p.PaxIncluded))
                 End If
@@ -484,9 +470,7 @@ Namespace Drawers
             Place(cboPackage, xL, y, leftW, cboPackage.PreferredFieldHeight(), oy) : y += cboPackage.Height + Theme.Dpi(14)
             Place(lblAddons, xL, y, leftW, Theme.Dpi(20), oy) : y += Theme.Dpi(22)
             Place(qtyAddons, xL, y, leftW, qtyAddons.PreferredHeight(), oy) : y += qtyAddons.Height + Theme.Dpi(14)
-            Dim half = (leftW - Theme.Dpi(12)) \ 2
-            Place(cboPax, xL, y, half, cboPax.PreferredFieldHeight(), oy)
-            Place(cboPhotographer, xL + half + Theme.Dpi(12), y, leftW - half - Theme.Dpi(12), cboPhotographer.PreferredFieldHeight(), oy)
+            Place(cboPax, xL, y, leftW, cboPax.PreferredFieldHeight(), oy)
             y += cboPax.Height + Theme.Dpi(6)
             If lblPaxHint.Text.Length > 0 Then
                 Place(lblPaxHint, xL, y, leftW, lblPaxHint.NeededHeight(), oy) : y += lblPaxHint.Height + Theme.Dpi(8)
@@ -533,7 +517,6 @@ Namespace Drawers
                 .ClientId = If(_existing IsNot Nothing, _existing.ClientId, If(lkpClient.SelectedValue Is Nothing, 0, CInt(lkpClient.SelectedValue))),
                 .PackageId = If(cboPackage.SelectedValue Is Nothing, 0, CInt(cboPackage.SelectedValue)),
                 .PaxCount = If(cboPax.SelectedValue Is Nothing, 1, CInt(cboPax.SelectedValue)),
-                .PhotographerId = If(cboPhotographer.SelectedValue Is Nothing, CType(Nothing, Integer?), CInt(cboPhotographer.SelectedValue)),
                 .StartAt = _start,
                 .Notes = txtNotes.Text}
             input.Addons.AddRange(Choices())

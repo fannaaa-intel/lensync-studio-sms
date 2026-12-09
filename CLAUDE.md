@@ -24,18 +24,18 @@ Read `PLAN.md` first. It is the source of truth for scope, screens, schema and s
 - Reset codes and app passwords are secrets: store hashes (codes) or DPAPI (app password), never log or audit them.
 
 ## Look and feel (PLAN.md §8.2, v1.3 palette + v1.4 finish)
-- **Navy and white, minimalist** (client revision v1.3): Ink/Navy `#102A4C`, Charcoal/Navy 700 `#243B5E`, Slate `#5A6B85`, Silver `#97A6BB`, Mist `#E1E7EF`, Snow `#F4F7FB`, White. Plus **one accent: gold** (`Gold #E0B455` on navy or behind navy text, `GoldDeep #A97A1C` for lines/rings on white). Balance about **50 % white · 35 % navy · 15 % gold**: navy = top strip, page/drawer title bands, table headers, KPI cards, status bar; gold = **focus**: primary buttons (gold, navy text), active tab, the gold rule under title bands, chosen day/time, KPI icons, today/now. Gold is never a status and never body text on white. No other hues. White work areas, thin borders, one primary action per area.
+- **Navy and white, minimalist** (client revision v1.3): Ink/Navy `#102A4C`, Charcoal/Navy 700 `#243B5E`, Slate `#5A6B85`, Silver `#97A6BB`, Mist `#E1E7EF`, Snow `#F4F7FB`, White. Plus **one accent: gold** (`Gold #E0B455` on navy or behind navy text, `GoldDeep #A97A1C` for lines/rings on white). Balance about **50 % white · 35 % navy · 15 % gold**: navy = sidebar, page/drawer title bands, table headers, KPI cards, status bar; gold = **focus**: primary buttons (gold, navy text), active sidebar item, the gold rule under title bands, chosen day/time, KPI icons, today/now. Gold is never a status and never body text on white. No other hues. White work areas, thin borders, one primary action per area.
 - Meaning never depends on color: use text, Segoe MDL2 glyphs, weight, outline vs fill, and hatching.
 - **Modern finish (v1.4):** navy gradients (`Gfx.FillInk`), soft glows, glass chips on navy, rounded corners (radii 10/14/18), soft-filled inputs with a gold focus halo, light motion (timings in `Theme`). Borderless pop-ups round their corners with `Gfx.RoundWindow` and draw their edge with `Gfx.PopupFrame`. Cache heavy backgrounds (`Gfx.Backdrop`) in a bitmap.
 - **Logo:** the studio's aperture logo (`Assets\logo.png`, embedded as `LenSync.App.logo.png`; app icon `Assets\lensync.ico`). Draw it with `Gfx.LogoBadge` on navy (white disc) or `Gfx.LogoPlain` on white. Its orange arc is allowed in the logo only; no other hues anywhere else.
 - Fonts: Segoe UI / Segoe UI Semibold only. Viewfinder corner brackets mark the active item.
 - All colors, fonts and sizes live in `Kit/Theme.vb`; glyph code points in `Kit/Glyphs.vb`. Scale code-set pixel sizes with `Theme.Dpi()`.
-- Top-strip nav + right inspector, list + slide-in drawer CRUD, own owner-drawn kit (no Guna/Bunifu/MaterialSkin).
+- Left sidebar nav (`LsSideNav`, collapsible), full-width bodies (no always-on right panel: details slide in on pick via `UseDetailPanel`/`OpenDetail`, Close/Esc hides them), list + slide-in drawer CRUD, own owner-drawn kit (no Guna/Bunifu/MaterialSkin).
 
 ## Uniqueness
 - Write everything fresh. **Don't read, copy, or reference files outside this folder**, with one exception: the studio's LenSync billing repos (`..\LenSync`, and `..\LenSyncAccounting` whose `Forms\Auth\frmLogin.vb` the sign-in mirrors since v1.4) may be read **for their theme and sign-in screen's look only** (same company, so the look must match; the sign-in screen mirrors it so both apps share one front door, PLAN.md §14). Never copy its code or assets: rebuild with this app's kit.
 - Naming: views `*View`, drawers `*Drawer`, kit controls `Ls*`, control prefixes `txt/cbo/dgv/btn/chk/dtp/lbl`. `dtp` means the kit's `LsDatePicker`, used only for settings dates (closed dates) and report ranges, never for appointment times.
-- Views inherit `ModuleView` (header, body, inspector, F5/Ctrl+F hooks); add/edit drawers inherit `FormDrawer`.
+- Views inherit `ModuleView` (header, body, detail panel, F5/Ctrl+F hooks); add/edit drawers inherit `FormDrawer`.
 - AssemblyInfo: client names only. Release builds without PDB paths.
 
 ## Conventions

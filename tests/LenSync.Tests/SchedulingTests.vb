@@ -8,7 +8,7 @@ Imports LenSync.Core.Services
 Imports Microsoft.VisualStudio.TestTools.UnitTesting
 
 ''' <summary>
-''' Fake data for scheduling tests: the PLAN.md §6.3 price list, three clients (one archived), one photographer,
+''' Fake data for scheduling tests: the PLAN.md §6.3 price list, three clients (one archived),
 ''' default hours (Mon closed, Tue–Fri 9–6, Sat–Sun 9–7), 5-minute steps and a 5-minute buffer.
 ''' </summary>
 Friend NotInheritable Class Bench
@@ -40,10 +40,9 @@ Friend NotInheritable Class Bench
         Clients.Clients.Add(New Client With {.ClientId = 1, .FullName = "Rhea Agustin", .MobileNo = "09175550140"})
         Clients.Clients.Add(New Client With {.ClientId = 2, .FullName = "Paolo Dela Cruz", .MobileNo = "09275550177"})
         Clients.Clients.Add(New Client With {.ClientId = 3, .FullName = "Ana Archived", .MobileNo = "09995550111", .IsArchived = True})
-        Studio.Photographers.Add(New Photographer With {.PhotographerId = 1, .FullName = "Nico Reyes"})
         Repo.Clients = Clients
         Repo.Catalog = Catalog
-        Appointments = New AppointmentService(Repo, Catalog, Clients, Studio, Clock)
+        Appointments = New AppointmentService(Repo, Catalog, Clients, Clock)
         Availability = New AvailabilityService(Repo, Clock)
         Scheduling = New SchedulingService(Repo, Clock)
     End Sub
@@ -487,8 +486,6 @@ Public Class AppointmentServiceTests
         Assert.AreEqual("pax", rig.Appointments.Create(Sessions.Staff, pax).Field)
         Dim many = rig.Input(t, Bench.BirthdayTreat, 1, {(Bench.Add5, 21)})
         Assert.AreEqual("addons", rig.Appointments.Create(Sessions.Staff, many).Field)
-        Dim ph = rig.Input(t) : ph.PhotographerId = 99
-        Assert.AreEqual("photographer", rig.Appointments.Create(Sessions.Staff, ph).Field)
         Assert.IsFalse(rig.Appointments.Create(Nothing, rig.Input(t)).Ok, "Sign in first.")
         Assert.AreEqual(0, rig.Repo.Rows.Count)
     End Sub

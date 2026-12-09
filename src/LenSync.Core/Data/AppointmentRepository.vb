@@ -165,15 +165,14 @@ Namespace Data
             Dim refCode = Services.RefCodes.Format(prefix, yymm, CInt(n))
 
             Const insertSql As String =
-                "INSERT INTO appointments (ref_code, client_id, package_id, photographer_id, pax_count, start_at, end_at, status, " &
+                "INSERT INTO appointments (ref_code, client_id, package_id, pax_count, start_at, end_at, status, " &
                 "quoted_total, notes, rescheduled_from_id, created_by) " &
-                "VALUES (@ref, @c, @p, @ph, @pax, @s, @e, 'PENDING', @q, @n, @from, @by)"
+                "VALUES (@ref, @c, @p, @pax, @s, @e, 'PENDING', @q, @n, @from, @by)"
             Dim newId As Integer
             Using cmd = Db.Command(conn, insertSql, tx)
                 Db.Param(cmd, "@ref", refCode)
                 Db.Param(cmd, "@c", w.ClientId)
                 Db.Param(cmd, "@p", w.PackageId)
-                Db.Param(cmd, "@ph", If(w.PhotographerId.HasValue, CObj(w.PhotographerId.Value), Nothing))
                 Db.Param(cmd, "@pax", w.PaxCount)
                 Db.Param(cmd, "@s", w.StartAt)
                 Db.Param(cmd, "@e", w.EndAt)
@@ -199,12 +198,11 @@ Namespace Data
 
         Private Shared Function UpdateRow(conn As MySqlConnection, tx As MySqlTransaction, w As BookingWrite) As BookingOutcome
             Const sql As String =
-                "UPDATE appointments SET client_id = @c, package_id = @p, photographer_id = @ph, pax_count = @pax, end_at = @e, " &
+                "UPDATE appointments SET client_id = @c, package_id = @p, pax_count = @pax, end_at = @e, " &
                 "quoted_total = @q, notes = @n WHERE appointment_id = @id"
             Using cmd = Db.Command(conn, sql, tx)
                 Db.Param(cmd, "@c", w.ClientId)
                 Db.Param(cmd, "@p", w.PackageId)
-                Db.Param(cmd, "@ph", If(w.PhotographerId.HasValue, CObj(w.PhotographerId.Value), Nothing))
                 Db.Param(cmd, "@pax", w.PaxCount)
                 Db.Param(cmd, "@e", w.EndAt)
                 Db.Param(cmd, "@q", w.QuotedTotal)
@@ -304,11 +302,10 @@ Namespace Data
             If digits.StartsWith("63", StringComparison.Ordinal) AndAlso q.StartsWith("+", StringComparison.Ordinal) Then digits = "0" & digits.Substring(2)
             Dim sql =
                 "SELECT a.appointment_id, a.ref_code, a.client_id, c.full_name, c.mobile_no, pk.name AS package_name, " &
-                "       ph.full_name AS photographer_name, a.start_at, a.end_at, a.status, a.quoted_total " &
+                "       a.start_at, a.end_at, a.status, a.quoted_total " &
                 "FROM appointments a " &
                 "JOIN clients c ON c.client_id = a.client_id " &
                 "JOIN packages pk ON pk.package_id = a.package_id " &
-                "LEFT JOIN photographers ph ON ph.photographer_id = a.photographer_id " &
                 "WHERE (@from IS NULL OR a.start_at >= @from) AND (@to IS NULL OR a.start_at < @to) "
             Dim statuses = filter.Statuses.Distinct().ToList()
             If statuses.Count > 0 Then
@@ -338,7 +335,6 @@ Namespace Data
                                 .ClientName = Db.GetString(r, "full_name"),
                                 .MobileNo = Db.GetString(r, "mobile_no"),
                                 .PackageName = Db.GetString(r, "package_name"),
-                                .PhotographerName = Db.GetString(r, "photographer_name"),
                                 .StartAt = Db.GetDateTime(r, "start_at").GetValueOrDefault(),
                                 .EndAt = Db.GetDateTime(r, "end_at").GetValueOrDefault(),
                                 .Status = StatusCodes.FromDb(Db.GetString(r, "status")),
@@ -352,7 +348,7 @@ Namespace Data
 
         Public Function GetDetail(appointmentId As Integer) As AppointmentDetail Implements IAppointmentRepository.GetDetail
             Const sql As String =
-                "SELECT a.*, c.full_name AS client_name, c.mobile_no, pk.name AS package_name, ph.full_name AS photographer_name, " &
+                "SELECT a.*, c.full_name AS client_name, c.mobile_no, pk.name AS package_name, " &
                 "       u.full_name AS created_by_name, prev.ref_code AS from_ref, " &
                 "       (SELECT n.appointment_id FROM appointments n WHERE n.rescheduled_from_id = a.appointment_id ORDER BY n.appointment_id LIMIT 1) AS to_id, " &
                 "       (SELECT n.ref_code FROM appointments n WHERE n.rescheduled_from_id = a.appointment_id ORDER BY n.appointment_id LIMIT 1) AS to_ref " &
@@ -360,7 +356,6 @@ Namespace Data
                 "JOIN clients c ON c.client_id = a.client_id " &
                 "JOIN packages pk ON pk.package_id = a.package_id " &
                 "JOIN users u ON u.user_id = a.created_by " &
-                "LEFT JOIN photographers ph ON ph.photographer_id = a.photographer_id " &
                 "LEFT JOIN appointments prev ON prev.appointment_id = a.rescheduled_from_id " &
                 "WHERE a.appointment_id = @id"
             Using conn = _db.Open()
@@ -371,7 +366,6 @@ Namespace Data
                         If Not r.Read() Then Return Nothing
                         Dim fromId = Db.GetInt(r, "rescheduled_from_id")
                         Dim toId = Db.GetInt(r, "to_id")
-                        Dim photogId = Db.GetInt(r, "photographer_id")
                         d = New AppointmentDetail With {
                             .AppointmentId = Db.GetInt(r, "appointment_id"),
                             .RefCode = Db.GetString(r, "ref_code"),
@@ -380,8 +374,6 @@ Namespace Data
                             .MobileNo = Db.GetString(r, "mobile_no"),
                             .PackageId = Db.GetInt(r, "package_id"),
                             .PackageName = Db.GetString(r, "package_name"),
-                            .PhotographerId = If(photogId > 0, photogId, CType(Nothing, Integer?)),
-                            .PhotographerName = Db.GetString(r, "photographer_name"),
                             .PaxCount = Db.GetInt(r, "pax_count"),
                             .StartAt = Db.GetDateTime(r, "start_at").GetValueOrDefault(),
                             .EndAt = Db.GetDateTime(r, "end_at").GetValueOrDefault(),

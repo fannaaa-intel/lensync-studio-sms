@@ -67,7 +67,6 @@ Namespace Models
         Public Property ClientName As String = String.Empty
         Public Property MobileNo As String = String.Empty
         Public Property PackageName As String = String.Empty
-        Public Property PhotographerName As String
         Public Property PaxCount As Integer
         Public Property StartAt As DateTime
         Public Property EndAt As DateTime
@@ -116,7 +115,6 @@ Namespace Models
         Public Property ClientText As String = String.Empty
         Public Property PackageText As String = String.Empty
         Public Property PaxText As String = String.Empty
-        Public Property Photographer As String = String.Empty
         Public Property StatusText As String = String.Empty
     End Class
 

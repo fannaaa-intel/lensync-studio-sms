@@ -9,6 +9,8 @@
 -- v1.2: one studio space (no Set A / Set B table or column), and no "No-show" status.
 -- v1.4: users.email and password_resets (emailed reset codes). An older database gets them automatically
 -- (SchemaRepository.Upgrade), or run by hand:  ALTER TABLE users ADD COLUMN email VARCHAR(120) NULL AFTER full_name;
+-- v1.5: no photographers (the studio has none): no photographers table, no appointments.photographer_id.
+-- An older database keeps them, unused, until migrations/002_v1.5_remove_photographers.sql is run.
 -- Collation utf8mb4_unicode_ci everywhere (exists on both engines; VERIFY S1).
 -- =====================================================================================
 
@@ -117,19 +119,11 @@ CREATE TABLE IF NOT EXISTS addons (
   CONSTRAINT ck_addons_price CHECK (price >= 0)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-CREATE TABLE IF NOT EXISTS photographers (
-  photographer_id INT UNSIGNED NOT NULL AUTO_INCREMENT,
-  full_name       VARCHAR(120) NOT NULL,
-  is_active       TINYINT(1)   NOT NULL DEFAULT 1,
-  PRIMARY KEY (photographer_id)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-
 CREATE TABLE IF NOT EXISTS appointments (
   appointment_id       INT UNSIGNED     NOT NULL AUTO_INCREMENT,
   ref_code             VARCHAR(16)      NOT NULL COMMENT 'e.g. LS-2612-0042',
   client_id            INT UNSIGNED     NOT NULL,
   package_id           INT UNSIGNED     NOT NULL,
-  photographer_id      INT UNSIGNED     NULL,
   pax_count            TINYINT UNSIGNED NOT NULL DEFAULT 1,
   start_at             DATETIME         NOT NULL,
   end_at               DATETIME         NOT NULL,
@@ -146,11 +140,9 @@ CREATE TABLE IF NOT EXISTS appointments (
   KEY ix_appointments_start (start_at),
   KEY ix_appointments_status_start (status, start_at),
   KEY ix_appointments_client (client_id),
-  KEY ix_appointments_photographer_start (photographer_id, start_at),
   KEY ix_appointments_rescheduled_from (rescheduled_from_id),
   CONSTRAINT fk_appointments_client       FOREIGN KEY (client_id)           REFERENCES clients (client_id),
   CONSTRAINT fk_appointments_package      FOREIGN KEY (package_id)          REFERENCES packages (package_id),
-  CONSTRAINT fk_appointments_photographer FOREIGN KEY (photographer_id)     REFERENCES photographers (photographer_id),
   CONSTRAINT fk_appointments_rescheduled  FOREIGN KEY (rescheduled_from_id) REFERENCES appointments (appointment_id),
   CONSTRAINT fk_appointments_created_by   FOREIGN KEY (created_by)          REFERENCES users (user_id),
   CONSTRAINT ck_appointments_range CHECK (end_at > start_at),

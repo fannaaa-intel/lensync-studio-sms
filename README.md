@@ -11,7 +11,7 @@ Appointment scheduling for a photography studio's front desk. VB.NET WinForms on
 - **Clients**: live search, add and edit, duplicate-mobile warning, archive and restore (Owner), appointment history
 - **Services**: packages and add-ons (Owner edits, Staff view)
 - **Reports**: Daily Schedule, Appointment Summary, Service Demand, Cancellations, Client Directory & History, Activity Log (Owner); print, PDF, Excel, Word
-- **Settings**: studio profile and logo, business hours, closed dates, photographers, Staff accounts (Owner), Backup and restore (Owner), My account
+- **Settings**: studio profile and logo, business hours, closed dates, Staff accounts (Owner), Backup and restore (Owner), My account
 - idle lock (and `Ctrl+L`), backup reminder after 7 days
 
 Shortcuts: `Ctrl+N` new appointment, `Ctrl+F` search, `F5` refresh, `Ctrl+L` lock, `Esc` close the drawer.
@@ -73,7 +73,7 @@ Every main window opens full window (maximized).
    - *Ready* → **Save and continue**. The settings go to `%ProgramData%\LenSync\lensync.config`. The password is encrypted with Windows DPAPI for this PC.
 2. **First-run setup** (only while there is no Owner): studio profile → business hours → Owner account → done. You're signed in as the Owner straight away.
 3. **Sign in** on later runs. Five wrong passwords lock the account for five minutes. Accounts flagged *must change password* are asked for a new one right after signing in.
-4. **Shell.** The top strip has the modules. Your name at the top right opens *My account* (change password, lock screen, sign out). Shortcuts: `Ctrl+1`…`Ctrl+8` switch tabs, `Ctrl+N` new appointment, `Ctrl+F` search, `F5` refreshes, `Ctrl+L` locks, `Esc` closes the drawer.
+4. **Shell.** The sidebar on the left has the modules (**Collapse menu** at its foot shrinks it to icons). Your name at the foot of the sidebar opens *My account* (change password, lock screen, sign out). Shortcuts: `Ctrl+1`…`Ctrl+8` switch modules, `Ctrl+N` new appointment, `Ctrl+F` search, `F5` refreshes, `Ctrl+L` locks, `Esc` closes the drawer.
 
 To point a PC at another server later, use **Connection settings** on the sign-in screen.
 

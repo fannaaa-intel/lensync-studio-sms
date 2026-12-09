@@ -152,6 +152,7 @@ Namespace Views
                 If Svc IsNot Nothing Then RemoveHandler Svc.ScheduleChanged, AddressOf OnScheduleChanged
                 _intro.Dispose()
                 _band?.Dispose()
+                _detailPanel?.Dispose()
             End If
             MyBase.Dispose(disposing)
         End Sub
@@ -176,7 +177,7 @@ Namespace Views
             End Set
         End Property
 
-        ''' <summary>The control the shell docks into its inspector panel (Nothing = default hint).</summary>
+        ''' <summary>The control the shell docks into its right panel (Nothing = no panel, full-width body).</summary>
         Public Property Inspector As Control
             Get
                 Return _inspector
@@ -212,6 +213,39 @@ Namespace Views
 
         Public Overridable Sub RefreshView()
         End Sub
+
+        ' ---------------------------------------------------------------- detail panel
+        ' No screen keeps a panel on the right: the body has the full width. A view that shows details (a session,
+        ' a client, a package) wraps them once with UseDetailPanel; OpenDetail slides them in when the user picks
+        ' something, and Close (or Esc) hides them again.
+        Private _detailPanel As BackLinkInspector
+
+        Protected Sub UseDetailPanel(content As Control)
+            _detailPanel = New BackLinkInspector(content, "Close", Glyphs.Close)
+            AddHandler _detailPanel.BackRequested, Sub(s, e) CloseDetail()
+        End Sub
+
+        Protected Sub OpenDetail()
+            If _detailPanel IsNot Nothing Then Inspector = _detailPanel
+        End Sub
+
+        ''' <summary>Hides the details. Views override it to clear what they highlight, then call the base.</summary>
+        Protected Overridable Sub CloseDetail()
+            Inspector = Nothing
+        End Sub
+
+        Protected ReadOnly Property IsDetailOpen As Boolean
+            Get
+                Return _detailPanel IsNot Nothing AndAlso Inspector Is _detailPanel
+            End Get
+        End Property
+
+        ''' <summary>Esc with no drawer open closes the details. True when handled.</summary>
+        Public Function TryCloseInspector() As Boolean
+            If Not IsDetailOpen Then Return False
+            CloseDetail()
+            Return True
+        End Function
 
         Public Overridable Sub FocusSearch()
         End Sub
@@ -263,44 +297,6 @@ Namespace Views
         Protected Sub Toast(message As String, Optional kind As LsToastKind = LsToastKind.Success)
             Dim f = FindForm()
             If f IsNot Nothing Then LsToast.Pop(f, message, kind)
-        End Sub
-
-    End Class
-
-    ''' <summary>Inspector that shows a heading and a few paragraphs (settings help, empty selection).</summary>
-    Public Class TextInspector
-        Inherits Panel
-
-        Private _heading As String = String.Empty
-        Private _paragraphs As String() = {}
-
-        Public Sub New()
-            SetStyle(ControlStyles.AllPaintingInWmPaint Or ControlStyles.OptimizedDoubleBuffer Or ControlStyles.ResizeRedraw Or ControlStyles.UserPaint, True)
-            BackColor = Theme.White
-            Dock = DockStyle.Fill
-        End Sub
-
-        Public Sub ShowText(heading As String, ParamArray paragraphs As String())
-            _heading = If(heading, String.Empty)
-            _paragraphs = If(paragraphs, New String() {})
-            Invalidate()
-        End Sub
-
-        Protected Overrides Sub OnPaint(e As PaintEventArgs)
-            Dim g = e.Graphics
-            Gfx.HighQuality(g)
-            g.Clear(Theme.White)
-            Using p As New Pen(Theme.Mist, 1)
-                g.DrawLine(p, 0, 0, 0, Height)
-            End Using
-            Dim x = Theme.Dpi(24), w = Width - Theme.Dpi(48), y = Theme.Dpi(28)
-            Gfx.Text(g, _heading, Theme.TitleSmall, Theme.Ink, New Rectangle(x, y, w, Theme.Dpi(26)))
-            y += Theme.Dpi(40)
-            For Each para In _paragraphs
-                Dim h = Gfx.MeasureParagraph(para, Theme.Small, w).Height
-                Gfx.Paragraph(g, para, Theme.Small, Theme.Charcoal, New Rectangle(x, y, w, h))
-                y += h + Theme.Dpi(12)
-            Next
         End Sub
 
     End Class

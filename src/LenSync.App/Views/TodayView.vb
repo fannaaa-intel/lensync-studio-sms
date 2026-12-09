@@ -12,9 +12,9 @@ Imports LenSync.Core.Services
 Namespace Views
 
     ''' <summary>
-    ''' Today board (PLAN.md §6.5): four KPI cards, the day's timeline for the one studio space with a "now" line,
-    ''' and the Needs confirmation list in the inspector. Click a session to open it in the inspector (with the
-    ''' workflow buttons, slip and message); click a free quarter hour to book there. Reloads after any save, on F5,
+    ''' Today board (PLAN.md §6.5): four KPI cards and the day's timeline for the one studio space with a "now"
+    ''' line, at full width. Click a session to slide its details in on the right (workflow buttons, slip and
+    ''' message; Close or Esc hides them again); click a free quarter hour to book there. Reloads after any save, on F5,
     ''' every five minutes (bookings from other PCs) and when the date rolls over.
     ''' </summary>
     Public NotInheritable Class TodayView
@@ -23,13 +23,11 @@ Namespace Views
         Private ReadOnly _en As CultureInfo = CultureInfo.GetCultureInfo("en-US")
         Private ReadOnly btnNewAppt As New LsButton With {.Text = "New appointment", .Kind = LsButtonKind.Primary, .Glyph = Glyphs.Add}
         Private ReadOnly kpiToday As New LsStatCard With {.Glyph = Glyphs.CalendarDay, .Label = "Today's sessions"}
-        Private ReadOnly kpiPending As New LsStatCard With {.Glyph = Glyphs.Pending, .Label = "Pending confirmations", .Note = "Today and tomorrow", .Clickable = True}
+        Private ReadOnly kpiPending As New LsStatCard With {.Glyph = Glyphs.Pending, .Label = "Pending confirmations", .Note = "Today and tomorrow"}
         Private ReadOnly kpiWeek As New LsStatCard With {.Glyph = Glyphs.CalendarWeek, .Label = "This week's sessions"}
-        Private ReadOnly kpiCancel As New LsStatCard With {.Glyph = Glyphs.Stats, .Label = "Cancellation rate", .Note = "Last 30 days"}
+        Private ReadOnly kpiCancel As New LsStatCard With {.Glyph = Glyphs.Stats, .Label = "Cancelled", .Note = "Last 30 days"}
         Private ReadOnly tlDay As New TimelineControl With {.MinPixelsPerMinute = 1.6F}
-        Private ReadOnly _confirm As New ConfirmationPanel()
         Private ReadOnly _detail As New AppointmentInspector With {.EmptyHint = "Click a session on the timeline to see it here."}
-        Private ReadOnly _detailWrap As BackLinkInspector
         Private ReadOnly _desk As AppointmentDesk
         Private ReadOnly tmrReload As New Timer With {.Interval = 5 * 60 * 1000}
         Private _loadedFor As DateTime
@@ -39,20 +37,14 @@ Namespace Views
             MyBase.New(svc, user)
             Title = "Today"
             AddHeaderAction(btnNewAppt)
-            _detailWrap = New BackLinkInspector(_detail, "Needs confirmation")
-            Inspector = _confirm
+            UseDetailPanel(_detail)
             _desk = New AppointmentDesk(svc, user, Me)
 
             Body.Controls.AddRange(New Control() {kpiToday, kpiPending, kpiWeek, kpiCancel, tlDay})
             AddHandler Body.Resize, Sub(s, e) LayoutBody()
             AddHandler btnNewAppt.Click, Sub(s, e) _desk.NewAppointment()
-            AddHandler kpiPending.Click, Sub(s, e) ShowConfirmations()
             AddHandler tlDay.AppointmentClicked, Sub(id) OpenAppointment(id)
             AddHandler tlDay.SlotClicked, Sub(t) _desk.NewAppointment(t)
-            AddHandler _confirm.OpenRequested, Sub(id) OpenAppointment(id)
-            AddHandler _confirm.CopyRequested, Sub(id) _desk.CopyConfirmation(id)
-            AddHandler _confirm.ConfirmRequested, Sub(id) _desk.MoveStatus(AppointmentActions.Confirm, id)
-            AddHandler _detailWrap.BackRequested, Sub(s, e) ShowConfirmations()
             AddHandler _detail.ActionRequested, Sub(a) _desk.Run(a, _detail.Detail)
             AddHandler _detail.SlipRequested, Sub(id) _desk.PrintSlip(id)
             AddHandler _detail.CopyRequested, Sub(id) _desk.CopyConfirmation(id)
@@ -101,11 +93,10 @@ Namespace Views
         ' ---------------------------------------------------------------- data
         Private Sub LoadAll()
             Dim today = Clock.Today
-            Dim day As ScheduleDay = Nothing, k As FrontDeskKpis = Nothing, pending As List(Of AppointmentListItem) = Nothing
+            Dim day As ScheduleDay = Nothing, k As FrontDeskKpis = Nothing
             If Not TryRun(Sub()
                               day = Svc.FrontDesk.GetDay(today)
                               k = Svc.FrontDesk.GetKpis()
-                              pending = Svc.FrontDesk.NeedsConfirmation()
                           End Sub, "Today's schedule couldn't load.") Then Return
             _loadedFor = today
             Subtitle = today.ToString(Theme.LongDateFormat, _en) & " · " &
@@ -118,22 +109,21 @@ Namespace Views
             kpiWeek.Value = k.WeekSessions.ToString()
             Dim monday = FrontDeskService.WeekStart(today)
             kpiWeek.Note = $"{monday.ToString("MMM d", _en)} – {monday.AddDays(6).ToString("MMM d", _en)}"
-            kpiCancel.Value = k.CancellationRateText
-            kpiCancel.Note = If(k.BookedLast30 = 0, "Last 30 days · nothing booked", $"Last 30 days · {k.CancelledLast30} of {k.BookedLast30}")
+            kpiCancel.Value = k.CancelledLast30.ToString()
+            kpiCancel.Note = If(k.CancelledLast30 = 1, "Appointment · last 30 days", "Appointments · last 30 days")
 
             tlDay.SetDays({day})
             If _firstLoad Then
                 tlDay.ScrollToTime(Clock.Now.TimeOfDay)
                 _firstLoad = False
             End If
-            _confirm.ShowItems(pending)
             ' Keep the open appointment current (or drop it if it vanished).
-            If Inspector Is _detailWrap AndAlso _detail.Detail IsNot Nothing Then ShowDetail(_detail.Detail.AppointmentId)
+            If IsDetailOpen AndAlso _detail.Detail IsNot Nothing Then ShowDetail(_detail.Detail.AppointmentId)
         End Sub
 
         Private Sub OpenAppointment(id As Integer)
             ShowDetail(id)
-            Inspector = _detailWrap
+            OpenDetail()
         End Sub
 
         Private Sub ShowDetail(id As Integer)
@@ -143,22 +133,20 @@ Namespace Views
             tlDay.SelectedId = If(d Is Nothing, CType(Nothing, Integer?), d.AppointmentId)
         End Sub
 
-        Private Sub ShowConfirmations()
+        Protected Overrides Sub CloseDetail()
             tlDay.SelectedId = Nothing
-            Inspector = _confirm
+            MyBase.CloseDetail()
         End Sub
 
         Private Sub AfterChange(id As Integer)
             LoadAll()
-            If Inspector Is _detailWrap Then ShowDetail(id)
+            If IsDetailOpen Then ShowDetail(id)
         End Sub
 
         Protected Overrides Sub Dispose(disposing As Boolean)
             If disposing Then
                 tmrReload.Dispose()
                 _desk.Dispose()
-                _confirm.Dispose()
-                _detailWrap.Dispose()
             End If
             MyBase.Dispose(disposing)
         End Sub

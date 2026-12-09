@@ -103,16 +103,14 @@ Namespace Services
         Private ReadOnly _repo As IAppointmentRepository
         Private ReadOnly _catalog As ICatalogRepository
         Private ReadOnly _clients As IClientRepository
-        Private ReadOnly _studio As IStudioSettingsRepository
         Private ReadOnly _scheduling As SchedulingService
         Private ReadOnly _clock As IClock
 
         Public Sub New(repo As IAppointmentRepository, catalog As ICatalogRepository, clients As IClientRepository,
-                       studio As IStudioSettingsRepository, Optional timeSource As IClock = Nothing)
+                       Optional timeSource As IClock = Nothing)
             _repo = repo
             _catalog = catalog
             _clients = clients
-            _studio = studio
             _clock = If(timeSource, Common.Clock.Current)
             _scheduling = New SchedulingService(repo, _clock)
         End Sub
@@ -169,10 +167,6 @@ Namespace Services
             Return _catalog.ListAddons(False)
         End Function
 
-        Public Function ListPhotographers() As List(Of Photographer)
-            Return _studio.ListPhotographers(False)
-        End Function
-
         ' ---------------------------------------------------------------- quote
         ''' <summary>end_at = start + package minutes + Σ add-on minutes × qty; total = base + Σ add-on price × qty.</summary>
         Public Shared Function ComputeQuote(p As Package, addons As IEnumerable(Of Addon), choices As IEnumerable(Of AddonChoice)) As Quote
@@ -202,7 +196,7 @@ Namespace Services
 
         ' ---------------------------------------------------------------- validation
         ''' <summary>
-        ''' Checks the form. Field names: client, package, addons, pax, photographer, notes, time. Archived clients and
+        ''' Checks the form. Field names: client, package, addons, pax, notes, time. Archived clients and
         ''' inactive items are refused unless the appointment already had them (<paramref name="existing"/>).
         ''' </summary>
         Private Function Validate(input As AppointmentInput, existing As AppointmentDetail, needsTime As Boolean,
@@ -230,12 +224,6 @@ Namespace Services
                 If choice.Qty > MaxAddonQty Then Return Result.Fail($"Use at most {MaxAddonQty} of {a.Name}.", "addons")
             Next
             If input.PaxCount < 1 OrElse input.PaxCount > CatalogService.MaxPax Then Return Result.Fail($"Use 1 to {CatalogService.MaxPax} people.", "pax")
-            If input.PhotographerId.HasValue Then
-                Dim ph = _studio.GetPhotographer(input.PhotographerId.Value)
-                If ph Is Nothing Then Return Result.Fail("That photographer no longer exists.", "photographer")
-                Dim hadPh = existing IsNot Nothing AndAlso Nullable.Equals(existing.PhotographerId, input.PhotographerId)
-                If Not ph.IsActive AndAlso Not hadPh Then Return Result.Fail($"{ph.FullName} is no longer active.", "photographer")
-            End If
             If Validators.Clean(input.Notes) IsNot Nothing AndAlso input.Notes.Trim().Length > MaxNotes Then
                 Return Result.Fail("Keep notes under 2,000 characters.", "notes")
             End If
@@ -288,7 +276,7 @@ Namespace Services
             If sameItems Then
                 ' Keep the snapshot taken at booking time.
                 w = New BookingWrite With {
-                    .ClientId = input.ClientId, .PackageId = existing.PackageId, .PhotographerId = input.PhotographerId,
+                    .ClientId = input.ClientId, .PackageId = existing.PackageId,
                     .PaxCount = input.PaxCount, .StartAt = existing.StartAt, .EndAt = existing.EndAt,
                     .QuotedTotal = existing.QuotedTotal, .Notes = Validators.Clean(input.Notes), .CreatedBy = session.UserId,
                     .CreatedAt = _clock.Now}
@@ -337,7 +325,7 @@ Namespace Services
 
         Private Function NewWrite(session As SessionUser, input As AppointmentInput, q As Quote, startAt As DateTime) As BookingWrite
             Dim w As New BookingWrite With {
-                .ClientId = input.ClientId, .PackageId = q.PackageId, .PhotographerId = input.PhotographerId,
+                .ClientId = input.ClientId, .PackageId = q.PackageId,
                 .PaxCount = input.PaxCount, .StartAt = startAt, .EndAt = startAt.AddMinutes(q.DurationMin),
                 .QuotedTotal = q.Total, .Notes = Validators.Clean(input.Notes), .CreatedBy = session.UserId, .CreatedAt = _clock.Now}
             w.Lines.AddRange(q.Lines)

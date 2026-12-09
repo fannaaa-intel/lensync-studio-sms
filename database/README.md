@@ -7,6 +7,7 @@ Database name: `lensync_sms_db` (MariaDB 10.4 via XAMPP, also runs on MySQL 8).
 | `schema.sql` | Creates the database and every table. Safe to run again (`IF NOT EXISTS`). |
 | `seed.sql` | Starting price list: 7 packages, 7 add-ons. Safe to run again (`INSERT IGNORE`). |
 | `migrations/001_v1.4_email_and_password_resets.sql` | Upgrades a pre-v1.4 database (adds `users.email`, `password_resets`). |
+| `migrations/002_v1.5_remove_photographers.sql` | v1.5: drops `appointments.photographer_id` (foreign key and index first) and the `photographers` table. Run by hand after every PC has v1.5; the app works with or without it. Appointments are kept. |
 
 The app embeds `schema.sql` and `seed.sql` (from this folder) and can run them itself:
 **Database connection → Create tables**. No users or studio profile are seeded; the setup wizard creates those.

@@ -13,7 +13,7 @@ Namespace Kit
         Secondary
         ''' <summary>Text only; hover shows a light fill.</summary>
         Ghost
-        ''' <summary>For use on the dark top strip and brand panel: outline in light grey, white text.</summary>
+        ''' <summary>For use on the navy sidebar and brand panel: outline in light grey, white text.</summary>
         OnDark
     End Enum
 

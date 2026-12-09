@@ -44,14 +44,20 @@ Namespace Views
             _inspector = New ServiceInspector(_canEdit)
             AddHandler _inspector.EditRequested, Sub(s, e) EditSelected()
             AddHandler _inspector.ToggleActiveRequested, Sub(s, e) ToggleActive()
-            Inspector = _inspector
+            UseDetailPanel(_inspector)
 
             tabKinds.AddTab("packages", "Packages", 0)
             tabKinds.AddTab("addons", "Add-ons", 0)
             pnlList.Padding = New Padding(Theme.Dpi(1))
             For Each g In {dgvPackages, dgvAddons}
                 g.Dock = DockStyle.Fill
-                AddHandler g.SelectionChanged, Sub(s, e) If Not _loading Then ShowSelected()
+                Dim grid = g
+                AddHandler g.SelectionChanged, Sub(s, e)
+                                                   If _loading Then Return
+                                                   ShowSelected()
+                                                   If grid.Focused AndAlso grid.SelectedItem IsNot Nothing Then OpenDetail()
+                                               End Sub
+                AddHandler g.CellMouseClick, Sub(s, e) If e.RowIndex >= 0 AndAlso grid.SelectedItem IsNot Nothing Then OpenDetail()
                 AddHandler g.RowActivated, Sub(s, e) EditSelected()
                 AddHandler g.CellPainting, AddressOf PaintStatusCell
                 AddHandler g.CellFormatting, AddressOf FormatCell
@@ -190,6 +196,7 @@ Namespace Views
                 _inspector.ShowAddon(DirectCast(item, Addon))
             Else
                 _inspector.ShowNothing(OnPackages)
+                CloseDetail()
             End If
         End Sub
 

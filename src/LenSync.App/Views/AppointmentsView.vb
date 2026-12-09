@@ -40,7 +40,7 @@ Namespace Views
             Title = "Appointments"
             Subtitle = "Every booking. Times come from the availability calendar, so they never overlap."
             AddHeaderAction(btnNewAppt)
-            Inspector = _inspector
+            UseDetailPanel(_inspector)
             _desk = New AppointmentDesk(svc, user, Me)
             AddHandler _desk.Changed, Sub(id) AfterChange(id)
             AddHandler _desk.DrawerClosed, Sub(s, e) dgvAppointments.Focus()
@@ -86,7 +86,12 @@ Namespace Views
                                        End Sub
             AddHandler cboWhen.SelectionChanged, Sub(s, e) If Not _loading Then LoadList(SelectedId())
             AddHandler cboStatus.SelectionChanged, Sub(s, e) If Not _loading Then LoadList(SelectedId())
-            AddHandler dgvAppointments.SelectionChanged, Sub(s, e) If Not _loading Then ShowSelected()
+            AddHandler dgvAppointments.SelectionChanged, Sub(s, e)
+                                                             If _loading Then Return
+                                                             ShowSelected()
+                                                             If dgvAppointments.Focused AndAlso SelectedId().HasValue Then OpenDetail()
+                                                         End Sub
+            AddHandler dgvAppointments.CellMouseClick, Sub(s, e) If e.RowIndex >= 0 AndAlso SelectedId().HasValue Then OpenDetail()
             AddHandler dgvAppointments.RowActivated, Sub(s, e) If (_inspector.Detail IsNot Nothing) Then _desk.Run(If(HasAction(AppointmentActions.Edit), AppointmentActions.Edit, AppointmentActions.None), _inspector.Detail)
             AddHandler dgvAppointments.CellFormatting, AddressOf FormatCell
             AddHandler dgvAppointments.CellPainting, AddressOf PaintStatusCell
@@ -211,6 +216,7 @@ Namespace Views
             Dim id = SelectedId()
             If Not id.HasValue Then
                 _inspector.ShowDetail(Nothing, AppointmentActions.None)
+                CloseDetail()
                 Return
             End If
             Dim d As AppointmentDetail = Nothing

@@ -184,9 +184,6 @@ Public Class DbIntegrationTests
         Assert.AreEqual("Christmas Day", studio.ListClosedDates(False).Single().Reason)
         Assert.IsTrue(studio.RemoveClosedDate(owner, xmas).Ok)
         Assert.AreEqual(0, studio.ListClosedDates(True).Count)
-        Dim nico = studio.SavePhotographer(owner, New Photographer With {.FullName = "Nico Reyes"})
-        Assert.IsTrue(studio.SetPhotographerActive(owner, nico.Value, False).Ok)
-        Assert.AreEqual(0, studio.ListPhotographers(False).Count)
 
         ' Every change left an audit row with the user who made it.
         Assert.AreEqual(2L, Convert.ToInt64(Scalar("SELECT COUNT(*) FROM audit_log WHERE action = 'CLIENT_CREATED'")))
@@ -206,7 +203,7 @@ Public Class DbIntegrationTests
         Dim clock As New FixedClock(db.ServerNow())
         tue = Bench.NextDow(clock.Now.Date.AddDays(3), DayOfWeek.Tuesday)
         Dim clientId = New ClientService(New ClientRepository(db)).Save(staff, New ClientInput With {.FullName = "Rhea Agustin", .Mobile = "09175550140"}).Value
-        Dim appts As New AppointmentService(New AppointmentRepository(db), New CatalogRepository(db), New ClientRepository(db), New StudioRepository(db), clock)
+        Dim appts As New AppointmentService(New AppointmentRepository(db), New CatalogRepository(db), New ClientRepository(db), clock)
         Dim family = appts.ListPackages().Single(Function(p) p.Name = "Family / Barkada")
         Dim ids As New List(Of Integer)
         For Each hh In {9, 11, 15}
@@ -305,7 +302,7 @@ Public Class DbIntegrationTests
         Dim clock As New FixedClock(serverNow)
         Dim tue = Bench.NextDow(serverNow.Date.AddDays(3), DayOfWeek.Tuesday)
         Dim clientId = New ClientService(New ClientRepository(db)).Save(staff, New ClientInput With {.FullName = "Rhea Agustin", .Mobile = "09175550140"}).Value
-        Dim appts As New AppointmentService(New AppointmentRepository(db), New CatalogRepository(db), New ClientRepository(db), New StudioRepository(db), clock)
+        Dim appts As New AppointmentService(New AppointmentRepository(db), New CatalogRepository(db), New ClientRepository(db), clock)
         Dim desk As New FrontDeskService(New AppointmentRepository(db), New StudioRepository(db), clock)
         Dim family = appts.ListPackages().Single(Function(p) p.Name = "Family / Barkada")
         Dim book = Function(hh As Integer) appts.Create(staff, New AppointmentInput With {.ClientId = clientId, .PackageId = family.PackageId, .PaxCount = 4, .StartAt = tue.AddHours(hh)})
@@ -352,7 +349,7 @@ Public Class DbIntegrationTests
         Dim clock As New FixedClock(serverNow)
         Dim tue = Bench.NextDow(serverNow.Date.AddDays(3), DayOfWeek.Tuesday)       ' default hours: 9 AM–6 PM
         Dim clientId = New ClientService(New ClientRepository(db)).Save(staff, New ClientInput With {.FullName = "Rhea Agustin", .Mobile = "09175550140"}).Value
-        Dim makeService = Function() New AppointmentService(New AppointmentRepository(db), New CatalogRepository(db), New ClientRepository(db), New StudioRepository(db), clock)
+        Dim makeService = Function() New AppointmentService(New AppointmentRepository(db), New CatalogRepository(db), New ClientRepository(db), clock)
         Dim appts = makeService()
         Dim avail As New AvailabilityService(New AppointmentRepository(db), clock)
         Dim family = appts.ListPackages().Single(Function(p) p.Name = "Family / Barkada")

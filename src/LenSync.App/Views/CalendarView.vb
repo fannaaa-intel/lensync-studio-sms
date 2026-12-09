@@ -39,7 +39,7 @@ Namespace Views
             Title = "Calendar"
             Subtitle = "How busy each day is, and every session in its time slot."
             AddHeaderAction(btnNewAppt)
-            Inspector = _detail
+            UseDetailPanel(_detail)
             _desk = New AppointmentDesk(svc, user, Me)
             _anchor = Clock.Today
 
@@ -89,7 +89,7 @@ Namespace Views
 
         Public Overrides Sub RefreshView()
             LoadCurrent()
-            If _detail.Detail IsNot Nothing Then ShowDetail(_detail.Detail.AppointmentId)
+            If IsDetailOpen AndAlso _detail.Detail IsNot Nothing Then ShowDetail(_detail.Detail.AppointmentId)
         End Sub
 
         Public Overrides Function TryNewAppointment() As Boolean
@@ -156,7 +156,7 @@ Namespace Views
                         tlWeek.ScrollToTime(TimeSpan.Zero)
                     End If
                 End If
-                Dim sel = _detail.Detail
+                Dim sel = If(IsDetailOpen, _detail.Detail, Nothing)
                 tlWeek.SelectedId = If(sel IsNot Nothing AndAlso sel.StartAt.Date >= monday AndAlso sel.StartAt.Date <= sunday, sel.AppointmentId, CType(Nothing, Integer?))
             Else
                 Dim m As CalendarMonth = Nothing
@@ -169,8 +169,18 @@ Namespace Views
         Private Sub ShowDetail(id As Integer)
             Dim d As AppointmentDetail = Nothing
             If Not TryRun(Sub() d = Svc.Appointments.GetDetail(id), "The appointment's details couldn't load.") Then Return
+            If d Is Nothing Then
+                CloseDetail()
+                Return
+            End If
             _detail.ShowDetail(d, Svc.Appointments.AllowedActions(d))
-            tlWeek.SelectedId = If(d Is Nothing, CType(Nothing, Integer?), d.AppointmentId)
+            tlWeek.SelectedId = d.AppointmentId
+            OpenDetail()
+        End Sub
+
+        Protected Overrides Sub CloseDetail()
+            tlWeek.SelectedId = Nothing
+            MyBase.CloseDetail()
         End Sub
 
         Private Sub AfterChange(id As Integer)
@@ -186,7 +196,6 @@ Namespace Views
         Protected Overrides Sub Dispose(disposing As Boolean)
             If disposing Then
                 _desk.Dispose()
-                _detail.Dispose()
             End If
             MyBase.Dispose(disposing)
         End Sub

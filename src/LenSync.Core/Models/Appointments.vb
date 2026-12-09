@@ -169,7 +169,6 @@ Namespace Models
         Public Property PackageId As Integer
         Public Property Addons As New List(Of AddonChoice)
         Public Property PaxCount As Integer = 1
-        Public Property PhotographerId As Integer?
         ''' <summary>Chosen on the availability calendar (Nothing until a time is picked).</summary>
         Public Property StartAt As DateTime?
         Public Property Notes As String
@@ -222,7 +221,6 @@ Namespace Models
     Public Class BookingWrite
         Public Property ClientId As Integer
         Public Property PackageId As Integer
-        Public Property PhotographerId As Integer?
         Public Property PaxCount As Integer
         Public Property StartAt As DateTime
         Public Property EndAt As DateTime
@@ -256,7 +254,6 @@ Namespace Models
         Public Property ClientName As String = String.Empty
         Public Property MobileNo As String = String.Empty
         Public Property PackageName As String = String.Empty
-        Public Property PhotographerName As String
         Public Property StartAt As DateTime
         Public Property EndAt As DateTime
         Public Property Status As AppointmentStatus
@@ -281,8 +278,6 @@ Namespace Models
         Public Property MobileNo As String = String.Empty
         Public Property PackageId As Integer
         Public Property PackageName As String = String.Empty
-        Public Property PhotographerId As Integer?
-        Public Property PhotographerName As String
         Public Property PaxCount As Integer
         Public Property StartAt As DateTime
         Public Property EndAt As DateTime

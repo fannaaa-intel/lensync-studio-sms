@@ -90,6 +90,14 @@ Public Class SchemaScriptTests
     End Sub
 
     <TestMethod>
+    Public Sub Schema_NoPhotographers_ButAnOldTableIsStillOurs()
+        Dim tables = String.Join(Environment.NewLine, SqlScripts.TableStatements(Schema)).ToLowerInvariant()
+        Assert.IsFalse(tables.Contains("photographer"), "v1.5: no photographers table or column.")
+        CollectionAssert.DoesNotContain(SqlScripts.RequiredTables, "photographers")
+        CollectionAssert.Contains(SqlScripts.LegacyTables, "photographers", "A database not yet migrated must not look like another app's.")
+    End Sub
+
+    <TestMethod>
     Public Sub Schema_StatusEnum_MatchesModel()
         Dim m = Regex.Match(Schema, "status\s+ENUM\(([^)]*)\)")
         Assert.IsTrue(m.Success)

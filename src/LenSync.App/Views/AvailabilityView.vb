@@ -33,7 +33,6 @@ Namespace Views
         Private ReadOnly crdPicked As New PickedCard()
         Private ReadOnly btnBook As New LsButton With {.Text = "Book this time", .Kind = LsButtonKind.Primary, .Glyph = Glyphs.Forward, .GlyphAfter = True}
         Private ReadOnly btnCopy As New LsButton With {.Text = "Copy free times", .Kind = LsButtonKind.Secondary, .Glyph = Glyphs.Copy}
-        Private ReadOnly _agenda As New DayAgendaInspector()
         Private ReadOnly _desk As AppointmentDesk
         Private _packages As New List(Of Package)
         Private _addons As New List(Of Addon)
@@ -44,7 +43,6 @@ Namespace Views
             MyBase.New(svc, user)
             Title = "Availability"
             Subtitle = "Answer ""are you free on…?"" in two clicks."
-            Inspector = _agenda
             _desk = New AppointmentDesk(svc, user, Me)
 
             pnlTimes.Controls.Add(chpTimes)
@@ -246,20 +244,6 @@ Namespace Views
             End If
             FitChips()
             UpdatePicked()
-            LoadAgenda()
-        End Sub
-
-        Private Sub LoadAgenda()
-            If Not calDays.SelectedDate.HasValue Then
-                _agenda.ShowDay(Nothing)
-                Return
-            End If
-            Try
-                _agenda.ShowDay(Svc.FrontDesk.GetDay(calDays.SelectedDate.Value))
-            Catch ex As Exception
-                AppLog.Error("The day's bookings couldn't load.", ex)
-                _agenda.ShowDay(Nothing)
-            End Try
         End Sub
 
         Private Sub DayPicked()
@@ -344,7 +328,6 @@ Namespace Views
         Protected Overrides Sub Dispose(disposing As Boolean)
             If disposing Then
                 _desk.Dispose()
-                _agenda.Dispose()
             End If
             MyBase.Dispose(disposing)
         End Sub

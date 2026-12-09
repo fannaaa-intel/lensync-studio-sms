@@ -212,7 +212,7 @@ Public Class ReportServiceTests
     End Sub
 
     <TestMethod>
-    Public Sub Cancellations_GroupReasons_AndUseTheSameRateAsToday()
+    Public Sub Cancellations_GroupReasons_AndShowACountNotARate()
         Dim appts = {A(1, 9, 0, 30, AppointmentStatus.Cancelled, reason:="Did not arrive"), A(2, 10, 0, 30, AppointmentStatus.Cancelled, reason:="did not arrive "),
                      A(3, 11, 0, 30, AppointmentStatus.Cancelled, reason:="Client asked to cancel"), A(4, 12, 0, 30, AppointmentStatus.Completed),
                      A(5, 13, 0, 30, AppointmentStatus.Rescheduled)}
@@ -222,9 +222,8 @@ Public Class ReportServiceTests
         Dim reasons = d.DataSets("Reasons").Cast(Of CountRow)().ToList()
         Assert.AreEqual(2, reasons.Count)
         Assert.AreEqual(2, reasons(0).Count)
-        Assert.AreEqual("67%", reasons(0).ShareText)
-        StringAssert.Contains(d.SummaryText, "3 cancellations out of 4 bookings")
-        StringAssert.Contains(d.SummaryText, "75%")
+        Assert.AreEqual("3 Cancelled", d.SummaryText)
+        Assert.IsFalse(d.SummaryText.Contains("%"))
         StringAssert.Contains(d.DataSets("Rows").Cast(Of CancellationRow)().First().CancelledText, "by Front Desk")
     End Sub
 

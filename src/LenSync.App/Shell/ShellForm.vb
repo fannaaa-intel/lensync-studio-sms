@@ -15,8 +15,8 @@ Namespace Shell
     End Enum
 
     ''' <summary>
-    ''' The single main window (PLAN.md §5): dark top strip with text tabs, view host in the middle, an inspector
-    ''' panel on the right and a status bar. Opens maximized. Views swap inside; drawers slide over the host.
+    ''' The single main window (PLAN.md §5): navy sidebar on the left with the module menu (v1.5), view host in the
+    ''' middle, an inspector panel on the right and a status bar. Opens maximized. Views swap inside; drawers slide over the host.
     ''' Locks itself after the studio's idle time (PLAN.md §6.1) and reminds the Owner to back up (§6.7).
     ''' </summary>
     Public NotInheritable Class ShellForm
@@ -35,8 +35,9 @@ Namespace Shell
         Private ReadOnly _services As AppServices
         Private ReadOnly _user As SessionUser
 
-        Private ReadOnly pnlTop As New Panel()
-        Private ReadOnly navMain As New LsNavStrip()
+        Private ReadOnly pnlSide As New Panel()
+        Private ReadOnly navMain As New LsSideNav()
+        Private _sideChosenByUser As Boolean
         Private ReadOnly chpUser As UserChip
         Private ReadOnly pnlStatus As New Panel()
         Private ReadOnly pnlInspector As New Panel()
@@ -67,7 +68,7 @@ Namespace Shell
             DoubleBuffered = True
 
             BuildInfos()
-            BuildTopStrip()
+            BuildSidebar()
             BuildStatusBar()
             BuildInspector()
             BuildAccountDrawer()
@@ -77,7 +78,8 @@ Namespace Shell
             Controls.Add(pnlHost)
             Controls.Add(pnlInspector)
             Controls.Add(pnlStatus)
-            Controls.Add(pnlTop)
+            Controls.Add(pnlSide)   ' added last, so it docks first and runs the full height
+            AddHandler Resize, Sub(s, e) AutoCollapseSidebar()
 
             AddHandler tmrClock.Tick, Sub(s, e) pnlStatus.Invalidate()
             tmrClock.Start()
@@ -194,7 +196,7 @@ Namespace Shell
             _infos.Add(New ViewInfo With {.Key = "reports", .Title = "Reports", .Subtitle = "Print or export", .Glyph = Glyphs.Report, .Sprint = "Sprint 5 · Reports & admin",
                 .Points = {"Daily schedule sheet, appointment summary and service demand.", "Cancellations with reasons, client directory and history.", "Activity log for the Owner. Export to PDF, Excel or Word."}})
             _infos.Add(New ViewInfo With {.Key = "settings", .Title = "Settings", .Subtitle = "Studio, hours, people and backups", .Glyph = Glyphs.Settings, .Sprint = "Sprints 2 and 5",
-                .Points = {"Studio profile, business hours and closed dates.", "Photographers and staff accounts (Owner).", "Backup and restore (Owner). Change your password from your name at the top right."}})
+                .Points = {"Studio profile, business hours and closed dates.", "Staff accounts (Owner).", "Backup and restore (Owner). Change your password from your name at the foot of the menu."}})
         End Sub
 
         ''' <summary>Real modules from Sprint 2 on; the rest stay placeholders until their sprint.</summary>
@@ -232,7 +234,7 @@ Namespace Shell
             ShowInspector()
         End Sub
 
-        ''' <summary>Docks the current module's inspector into the right panel, or shows the default hint.</summary>
+        ''' <summary>Docks the current module's details into the right panel; with none, the panel is hidden.</summary>
         Private Sub ShowInspector()
             Dim mv = TryCast(_current, ModuleView)
             Dim wanted = If(mv Is Nothing, Nothing, mv.Inspector)
@@ -244,27 +246,37 @@ Namespace Shell
                 wanted.Dock = DockStyle.Fill
                 pnlInspector.Controls.Add(wanted)
             End If
+            pnlInspector.Visible = wanted IsNot Nothing
             pnlInspector.ResumeLayout()
             pnlInspector.Invalidate()
         End Sub
 
-        ' ---------------------------------------------------------------- top strip
-        Private Sub BuildTopStrip()
-            pnlTop.Dock = DockStyle.Top
-            pnlTop.Height = Theme.Dpi(Theme.TopStripHeight)
-            pnlTop.BackColor = Theme.InkDeep   ' deepest navy, so the page's navy title band reads as its own layer
-            EnableDoubleBuffer(pnlTop)
-            AddHandler pnlTop.Paint, AddressOf PaintTop
-            navMain.Height = pnlTop.Height
+        ' ---------------------------------------------------------------- sidebar
+        ''' <summary>
+        ''' Left sidebar (v1.5, replaces the top strip): brand at the top, the module menu, the signed-in user at the
+        ''' foot. Docked left across the full height; the status bar, view host and inspector share the rest.
+        ''' </summary>
+        Private Sub BuildSidebar()
+            pnlSide.Dock = DockStyle.Left
+            pnlSide.BackColor = Theme.InkDeep
+            EnableDoubleBuffer(pnlSide)
+            AddHandler pnlSide.Paint, AddressOf PaintSide
             navMain.BackColor = Color.Transparent
             For Each info In _infos
                 navMain.AddItem(info.Key, info.Title, info.Glyph)
             Next
+            ' Every module is open to both roles today (each checks its own permissions in the services); a module
+            ' meant for one role only would be hidden here with navMain.SetItemVisible(key, False).
             AddHandler navMain.SelectedChanged, Sub(s, e) ShowView(navMain.SelectedKey)
+            AddHandler navMain.CollapseToggled, Sub(s, e)
+                                                    _sideChosenByUser = True
+                                                    SetSidebarCollapsed(Not navMain.Collapsed)
+                                                End Sub
             AddHandler chpUser.Click, Sub(s, e) ToggleAccountDrawer()
-            pnlTop.Controls.Add(navMain)
-            pnlTop.Controls.Add(chpUser)
-            AddHandler pnlTop.Resize, Sub(s, e) LayoutTop()
+            pnlSide.Controls.Add(navMain)
+            pnlSide.Controls.Add(chpUser)
+            AddHandler pnlSide.Resize, Sub(s, e) LayoutSide()
+            SetSidebarCollapsed(False)
         End Sub
 
         Private Shared Sub EnableDoubleBuffer(c As Control)
@@ -272,45 +284,67 @@ Namespace Shell
         End Sub
 
         Private Const LogoSize96 As Integer = 36
+        Private Const BrandHeight96 As Integer = 76
 
-        Private ReadOnly Property BrandWidth As Integer
-            Get
-                Return Theme.Dpi(20 + LogoSize96 + 12) + BrandPanel.SpacedWidth("LENSYNC", Theme.Wordmark, Theme.DpiF(3)) + Theme.Dpi(28)
-            End Get
-        End Property
-
-        Private Sub LayoutTop()
-            Dim h = pnlTop.Height
-            chpUser.Location = New Point(pnlTop.Width - chpUser.Width - Theme.Dpi(20), (h - chpUser.Height) \ 2)
-            Dim navX = BrandWidth + Theme.Dpi(8)
-            Dim room = chpUser.Left - navX - Theme.Dpi(16)
-            ' Glyphs beside the tab names only when they all fit (1280 px windows drop them).
-            navMain.ShowGlyphs = navMain.PreferredStripWidth(True) <= room
-            navMain.Bounds = New Rectangle(navX, 0, Math.Max(0, Math.Min(navMain.PreferredStripWidth(), room)), h)
-            pnlTop.Invalidate()
+        Private Sub SetSidebarCollapsed(collapsed As Boolean)
+            navMain.Collapsed = collapsed
+            chpUser.Compact = collapsed
+            Dim w = Theme.Dpi(If(collapsed, Theme.SideNavCollapsedWidth, Theme.SideNavWidth))
+            If pnlSide.Width <> w Then pnlSide.Width = w Else LayoutSide()
         End Sub
 
-        Private Sub PaintTop(sender As Object, e As PaintEventArgs)
+        ''' <summary>Narrow windows start with a collapsed sidebar until the user picks a side.</summary>
+        Private Sub AutoCollapseSidebar()
+            If _sideChosenByUser OrElse WindowState = FormWindowState.Minimized Then Return
+            Dim wanted = ClientSize.Width < Theme.Dpi(Theme.SideNavAutoCollapseBelow)
+            If wanted <> navMain.Collapsed Then SetSidebarCollapsed(wanted)
+        End Sub
+
+        Private Sub LayoutSide()
+            Dim w = pnlSide.Width, h = pnlSide.Height
+            Dim brandH = Theme.Dpi(BrandHeight96)
+            Dim chipH = Theme.Dpi(52)
+            Dim inset = Theme.Dpi(12)
+            chpUser.Bounds = New Rectangle(inset, h - chipH - Theme.Dpi(14), w - inset * 2, chipH)
+            navMain.Bounds = New Rectangle(0, brandH, w, Math.Max(0, chpUser.Top - Theme.Dpi(10) - brandH))
+            pnlSide.Invalidate()
+        End Sub
+
+        Private Sub PaintSide(sender As Object, e As PaintEventArgs)
             Dim g = e.Graphics
             Gfx.HighQuality(g)
-            Dim w = pnlTop.Width, h = pnlTop.Height
-            Using b As New Drawing2D.LinearGradientBrush(New Rectangle(0, 0, Math.Max(1, w), h), Theme.InkDeep, Theme.Ink, Drawing2D.LinearGradientMode.Horizontal)
+            Dim w = pnlSide.Width, h = pnlSide.Height
+            Using b As New Drawing2D.LinearGradientBrush(New Rectangle(0, 0, Math.Max(1, w), Math.Max(1, h)), Theme.InkDeep, Theme.Ink, Drawing2D.LinearGradientMode.Vertical)
                 g.FillRectangle(b, 0, 0, w, h)
             End Using
-            Gfx.Glow(g, New PointF(Theme.Dpi(20 + LogoSize96 \ 2), h / 2.0F), Theme.DpiF(90), Theme.Gold, 26)
+            Dim brandH = Theme.Dpi(BrandHeight96)
             Dim mark = Theme.Dpi(LogoSize96)
-            Gfx.LogoBadge(g, New RectangleF(Theme.Dpi(20), (h - mark) / 2.0F, mark, mark))
-            Dim tx = Theme.Dpi(20) + mark + Theme.Dpi(12)
-            Dim th = Gfx.MeasureLine("L", Theme.Wordmark).Height
-            BrandPanel.DrawSpaced(g, "LENSYNC", Theme.Wordmark, Color.White, tx, (h - th) / 2.0F - Theme.Dpi(6), Theme.DpiF(3))
-            BrandPanel.DrawSpaced(g, "STUDIO", Theme.Caption, Theme.Gold, tx + Theme.Dpi(1), (h - th) / 2.0F + th - Theme.Dpi(4), Theme.DpiF(2.4F))
+            Dim mx = If(navMain.Collapsed, (w - mark) \ 2, Theme.Dpi(24))
+            Dim my = (brandH - mark) \ 2
+            Gfx.Glow(g, New PointF(mx + mark / 2.0F, my + mark / 2.0F), Theme.DpiF(80), Theme.Gold, 26)
+            Gfx.LogoBadge(g, New RectangleF(mx, my, mark, mark))
+            If Not navMain.Collapsed Then
+                ' The wordmark keeps clear of the sidebar's right edge: tracking tightens to fit the space left.
+                Dim tx = mx + mark + Theme.Dpi(12)
+                Dim room = w - tx - Theme.Dpi(18)
+                Dim th = Gfx.MeasureLine("L", Theme.Wordmark).Height
+                Dim word = BrandPanel.FitSpacing("LENSYNC", Theme.Wordmark, Theme.DpiF(3), room)
+                Dim wordW = Math.Min(room, BrandPanel.SpacedWidth("LENSYNC", Theme.Wordmark, word))
+                ' STUDIO spans the same width as LENSYNC so the two lines read as one block.
+                Dim studioGlyphs = BrandPanel.SpacedWidth("STUDIO", Theme.Caption, 0)
+                Dim studio = Math.Max(0.0F, Math.Min(Theme.DpiF(6), (wordW - studioGlyphs - Theme.Dpi(1)) / 5.0F))
+                Dim state = g.Save()
+                g.SetClip(New Rectangle(tx, 0, Math.Max(0, room), brandH))
+                BrandPanel.DrawSpaced(g, "LENSYNC", Theme.Wordmark, Color.White, tx, (brandH - th) / 2.0F - Theme.Dpi(6), word)
+                BrandPanel.DrawSpaced(g, "STUDIO", Theme.Caption, Theme.Gold, tx + Theme.Dpi(1), (brandH - th) / 2.0F + th - Theme.Dpi(4), studio)
+                g.Restore(state)
+            End If
             Using p As New Pen(Theme.InkLine, 1)
-                Dim sx = BrandWidth - Theme.Dpi(8)
-                g.DrawLine(p, sx, Theme.Dpi(18), sx, h - Theme.Dpi(18))
+                g.DrawLine(p, Theme.Dpi(16), brandH - 1, w - Theme.Dpi(16), brandH - 1)
             End Using
-            ' Hairline along the bottom so the strip separates from the navy title band below it.
+            ' Hairline along the right edge so the sidebar separates from the navy title band beside it.
             Using p As New Pen(Color.FromArgb(40, Color.White), 1)
-                g.DrawLine(p, 0, h - 1, w, h - 1)
+                g.DrawLine(p, w - 1, 0, w - 1, h)
             End Using
         End Sub
 
@@ -339,37 +373,6 @@ Namespace Shell
             pnlInspector.Dock = DockStyle.Right
             pnlInspector.Width = Theme.Dpi(Theme.InspectorWidth)
             pnlInspector.BackColor = Theme.White
-            AddHandler pnlInspector.Paint, AddressOf PaintInspector
-        End Sub
-
-        Private Sub PaintInspector(sender As Object, e As PaintEventArgs)
-            Dim g = e.Graphics
-            Gfx.HighQuality(g)
-            Using p As New Pen(Theme.Mist, 1)
-                g.DrawLine(p, 0, 0, 0, pnlInspector.Height)
-            End Using
-            Dim x = Theme.Dpi(24), w = pnlInspector.Width - Theme.Dpi(48)
-            Dim y = Theme.Dpi(28)
-            Gfx.Text(g, "Details", Theme.TitleSmall, Theme.Ink, New Rectangle(x, y, w, Theme.Dpi(26)))
-            y += Theme.Dpi(36)
-            Dim hint = "Select an appointment, client or service to see its details here."
-            Dim hh = Gfx.MeasureParagraph(hint, Theme.Small, w).Height
-            Gfx.Paragraph(g, hint, Theme.Small, Theme.Slate, New Rectangle(x, y, w, hh))
-            y += hh + Theme.Dpi(28)
-            Dim box As New RectangleF(x, y, w, Theme.Dpi(170))
-            Gfx.FillRounded(g, Theme.Snow, box, Theme.DpiF(Theme.Radius))
-            Gfx.Viewfinder(g, New RectangleF(box.X + Theme.DpiF(10), box.Y + Theme.DpiF(10), box.Width - Theme.DpiF(20), box.Height - Theme.DpiF(20)), Theme.Silver, Theme.DpiF(14), Theme.DpiF(1.5F))
-            Dim ls = Theme.DpiF(52)
-            Dim lr As New RectangleF(box.X + (box.Width - ls) / 2, box.Y + Theme.DpiF(36), ls, ls)
-            Using b As New SolidBrush(Color.White)
-                g.FillEllipse(b, lr.X - Theme.DpiF(8), lr.Y - Theme.DpiF(8), ls + Theme.DpiF(16), ls + Theme.DpiF(16))
-            End Using
-            Gfx.LogoPlain(g, lr)
-            Gfx.Text(g, "Nothing selected yet", Theme.Label, Theme.Slate, New Rectangle(CInt(box.X), CInt(lr.Bottom + Theme.DpiF(18)), CInt(box.Width), Theme.Dpi(20)), TextFormatFlags.HorizontalCenter Or TextFormatFlags.VerticalCenter)
-            y += Theme.Dpi(170) + Theme.Dpi(32)
-            Gfx.Text(g, "SIGNED IN", Theme.Caption, Theme.Slate, New Rectangle(x, y, w, Theme.Dpi(18)))
-            y += Theme.Dpi(22)
-            Gfx.Text(g, $"{_user.FullName} · {_user.RoleName}", Theme.Body, Theme.Ink, New Rectangle(x, y, w, Theme.Dpi(22)))
         End Sub
 
         ' ---------------------------------------------------------------- account drawer
@@ -430,7 +433,8 @@ Namespace Shell
         ' ---------------------------------------------------------------- lifecycle and keys
         Protected Overrides Sub OnShown(e As EventArgs)
             MyBase.OnShown(e)
-            LayoutTop()
+            AutoCollapseSidebar()
+            LayoutSide()
             If _user.MustChangePassword Then
                 ' Forced change over the dimmed shell; leaving it signs the user out (PLAN.md §6.1).
                 If Not ChangePasswordForm.Run(Me, _services, _user, forced:=True) Then
@@ -453,7 +457,7 @@ Namespace Shell
             If (keyData And Keys.Control) = Keys.Control Then
                 Dim k = keyData And Keys.KeyCode
                 If k >= Keys.D1 AndAlso k <= Keys.D8 Then
-                    navMain.SelectIndex(CInt(k) - CInt(Keys.D1))
+                    navMain.SelectVisibleIndex(CInt(k) - CInt(Keys.D1))
                     Return True
                 End If
                 If k = Keys.N Then
@@ -498,6 +502,8 @@ Namespace Shell
                     open.CloseDrawer()
                     Return True
                 End If
+                Dim cur = TryCast(_current, ModuleView)
+                If cur IsNot Nothing AndAlso cur.TryCloseInspector() Then Return True
             End If
             Return MyBase.ProcessCmdKey(msg, keyData)
         End Function

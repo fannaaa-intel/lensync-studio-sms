@@ -11,7 +11,7 @@ Imports LenSync.Core.Services
 Namespace Views
 
     ''' <summary>
-    ''' Settings (PLAN.md §6.7): Studio profile · Hours &amp; closed dates · Photographers · Staff (Owner) ·
+    ''' Settings (PLAN.md §6.7): Studio profile · Hours &amp; closed dates · Staff (Owner) ·
     ''' Backup (Owner) · My account. Staff can see the studio pages but change only their own password.
     ''' </summary>
     Public NotInheritable Class SettingsView
@@ -19,19 +19,16 @@ Namespace Views
 
         Private ReadOnly tabSections As New LsTabs()
         Private ReadOnly _pages As New Dictionary(Of String, SettingsPage)
-        Private ReadOnly _help As New TextInspector()
         Private _current As SettingsPage
 
         Public Sub New(svc As AppServices, user As SessionUser)
             MyBase.New(svc, user)
             Title = "Settings"
             Dim canEdit = Permissions.Allows(user, Permission.ManageStudio)
-            Subtitle = If(canEdit, "Studio details, opening hours and people.", "Studio details and hours. Only the Owner can change them.")
-            Inspector = _help
+            Subtitle = If(canEdit, "Studio details, opening hours and staff.", "Studio details and hours. Only the Owner can change them.")
 
             tabSections.AddTab("profile", "Studio profile")
             tabSections.AddTab("hours", "Hours & closed dates")
-            tabSections.AddTab("photographers", "Photographers")
             ' Staff accounts and backups are Owner-only (PLAN.md §4); the services refuse them to Staff as well.
             If Permissions.Allows(user, Permission.ManageStaff) Then tabSections.AddTab("staff", "Staff")
             If Permissions.Allows(user, Permission.BackupRestore) Then tabSections.AddTab("backup", "Backup")
@@ -47,7 +44,6 @@ Namespace Views
             Select Case key
                 Case "profile" : Return New StudioProfilePage(Svc, User)
                 Case "hours" : Return New HoursPage(Svc, User)
-                Case "photographers" : Return New PhotographersPage(Svc, User)
                 Case "staff" : Return New StaffPage(Svc, User)
                 Case "backup" : Return New BackupPage(Svc, User)
                 Case "email" : Return New EmailPage(Svc, User)
@@ -67,7 +63,6 @@ Namespace Views
             _current = page
             page.Visible = True
             LayoutBody()
-            _help.ShowText(page.HelpTitle, page.HelpText)
         End Sub
 
         Private Sub LayoutBody()
@@ -86,11 +81,6 @@ Namespace Views
         ''' <summary>Opens a section from elsewhere (the backup reminder opens "backup").</summary>
         Public Sub ShowSection(key As String)
             tabSections.SelectKey(key)
-        End Sub
-
-        Protected Overrides Sub Dispose(disposing As Boolean)
-            If disposing Then _help.Dispose()
-            MyBase.Dispose(disposing)
         End Sub
 
     End Class
@@ -244,8 +234,6 @@ Namespace Views
             End If
         End Sub
 
-        Public MustOverride ReadOnly Property HelpTitle As String
-        Public MustOverride ReadOnly Property HelpText As String()
         Public MustOverride Sub LoadData()
 
         Protected ReadOnly Property CanEdit As Boolean

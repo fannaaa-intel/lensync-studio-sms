@@ -130,7 +130,6 @@ Friend NotInheritable Class FakeStudioSettingsRepository
     Public Hours As List(Of BusinessHour) = BusinessHour.Defaults()
     Public Logo As Byte()
     Public ReadOnly Closed As New List(Of ClosedDate)
-    Public ReadOnly Photographers As New List(Of Photographer)
     Public ReadOnly Audits As New List(Of AuditEntry)
 
     Public Function GetProfile() As StudioProfile Implements IStudioRepository.GetProfile
@@ -180,31 +179,6 @@ Friend NotInheritable Class FakeStudioSettingsRepository
 
     Public Sub RemoveClosedDate(d As DateTime, audit As AuditEntry) Implements IStudioSettingsRepository.RemoveClosedDate
         Closed.RemoveAll(Function(c) c.Date = d.Date)
-        Audits.Add(audit)
-    End Sub
-
-    Public Function ListPhotographers(includeInactive As Boolean) As List(Of Photographer) Implements IStudioSettingsRepository.ListPhotographers
-        Return Photographers.Where(Function(p) includeInactive OrElse p.IsActive).ToList()
-    End Function
-
-    Public Function GetPhotographer(photographerId As Integer) As Photographer Implements IStudioSettingsRepository.GetPhotographer
-        Return Photographers.FirstOrDefault(Function(p) p.PhotographerId = photographerId)
-    End Function
-
-    Public Function InsertPhotographer(p As Photographer, audit As AuditEntry) As Integer Implements IStudioSettingsRepository.InsertPhotographer
-        p.PhotographerId = Photographers.Count + 1
-        Photographers.Add(p)
-        Audits.Add(audit)
-        Return p.PhotographerId
-    End Function
-
-    Public Sub UpdatePhotographer(p As Photographer, audit As AuditEntry) Implements IStudioSettingsRepository.UpdatePhotographer
-        Photographers(Photographers.FindIndex(Function(x) x.PhotographerId = p.PhotographerId)) = p
-        Audits.Add(audit)
-    End Sub
-
-    Public Sub SetPhotographerActive(photographerId As Integer, active As Boolean, audit As AuditEntry) Implements IStudioSettingsRepository.SetPhotographerActive
-        GetPhotographer(photographerId).IsActive = active
         Audits.Add(audit)
     End Sub
 

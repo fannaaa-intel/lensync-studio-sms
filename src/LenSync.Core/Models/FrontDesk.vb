@@ -26,27 +26,8 @@ Namespace Models
         Public Property PendingConfirmations As Integer
         ''' <summary>Sessions in the current ISO week (Monday to Sunday), same statuses as <see cref="TodaySessions"/>.</summary>
         Public Property WeekSessions As Integer
-        ''' <summary>Cancelled appointments that were due in the last 30 days (today included).</summary>
+        ''' <summary>Cancelled appointments that were due in the last 30 days (today included), as a count (v1.5: no rate).</summary>
         Public Property CancelledLast30 As Integer
-        ''' <summary>All appointments due in the last 30 days except Rescheduled ones (their replacement is counted instead).</summary>
-        Public Property BookedLast30 As Integer
-
-        ''' <summary>Cancelled ÷ booked over the last 30 days, or Nothing when nothing was booked.</summary>
-        Public ReadOnly Property CancellationRate As Double?
-            Get
-                If BookedLast30 <= 0 Then Return Nothing
-                Return CancelledLast30 / CDbl(BookedLast30)
-            End Get
-        End Property
-
-        ''' <summary>"12%", or "–" when there is nothing to measure.</summary>
-        Public ReadOnly Property CancellationRateText As String
-            Get
-                Dim r = CancellationRate
-                If Not r.HasValue Then Return "–"
-                Return CInt(Math.Round(r.Value * 100, MidpointRounding.AwayFromZero)).ToString() & "%"
-            End Get
-        End Property
     End Class
 
     ''' <summary>One day of the bookings calendar (month view).</summary>
@@ -137,7 +118,6 @@ Namespace Models
         Public Property PackageText As String = String.Empty
         Public Property AddonsText As String = String.Empty
         Public Property PaxText As String = String.Empty
-        Public Property PhotographerText As String = String.Empty
         Public Property NotesText As String = String.Empty
         Public Property RemindersText As String = String.Empty
         Public Property PrintedText As String = String.Empty

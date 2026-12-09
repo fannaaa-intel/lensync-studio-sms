@@ -75,7 +75,7 @@
     <Compile Include="Kit\LsInput.vb" />
     <Compile Include="Kit\LsLink.vb" />
     <Compile Include="Kit\LsScrollBar.vb" />
-    <Compile Include="Kit\LsNavStrip.vb" />
+    <Compile Include="Kit\LsSideNav.vb" />
     <Compile Include="Kit\LsNotice.vb" />
     <Compile Include="Kit\LsPill.vb" />
     <Compile Include="Kit\LsSelect.vb" />
@@ -128,7 +128,6 @@
     <Compile Include="Drawers\FormDrawer.vb" />
     <Compile Include="Drawers\ClientDrawer.vb" />
     <Compile Include="Drawers\PackageDrawer.vb" />
-    <Compile Include="Drawers\PhotographerDrawer.vb" />
     <Compile Include="Kit\LsDatePicker.vb" />
     <Compile Include="Kit\LsGrid.vb" />
     <Compile Include="Kit\LsTabs.vb" />

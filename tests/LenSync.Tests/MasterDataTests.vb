@@ -327,15 +327,4 @@ Public Class StudioServiceTests
         Assert.IsNull(_repo.Logo)
     End Sub
 
-    <TestMethod>
-    Public Sub Photographers_AddRenameDeactivate()
-        Assert.AreEqual("fullName", _svc.SavePhotographer(Sessions.Owner, New Photographer With {.FullName = " "}).Field)
-        Assert.IsFalse(_svc.SavePhotographer(Sessions.Staff, New Photographer With {.FullName = "Nico"}).Ok)
-        Dim id = _svc.SavePhotographer(Sessions.Owner, New Photographer With {.FullName = "Nico"}).Value
-        Assert.IsTrue(_svc.SavePhotographer(Sessions.Owner, New Photographer With {.PhotographerId = id, .FullName = "Nico Reyes", .IsActive = True}).Ok)
-        Assert.IsTrue(_svc.SetPhotographerActive(Sessions.Owner, id, False).Ok)
-        Assert.AreEqual(0, _svc.ListPhotographers(False).Count)
-        Assert.AreEqual("Nico Reyes", _svc.ListPhotographers(True).Single().FullName)
-    End Sub
-
 End Class

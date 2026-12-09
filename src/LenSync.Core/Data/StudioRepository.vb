@@ -167,62 +167,6 @@ Namespace Data
                 End Sub, audit)
         End Sub
 
-        Public Function ListPhotographers(includeInactive As Boolean) As List(Of Photographer) Implements IStudioSettingsRepository.ListPhotographers
-            Using conn = _db.Open()
-                Using cmd = Db.Command(conn, "SELECT photographer_id, full_name, is_active FROM photographers WHERE (@all = 1 OR is_active = 1) ORDER BY is_active DESC, full_name")
-                    Db.Param(cmd, "@all", If(includeInactive, 1, 0))
-                    Return ReadPhotographers(cmd)
-                End Using
-            End Using
-        End Function
-
-        Public Function GetPhotographer(photographerId As Integer) As Photographer Implements IStudioSettingsRepository.GetPhotographer
-            Using conn = _db.Open()
-                Using cmd = Db.Command(conn, "SELECT photographer_id, full_name, is_active FROM photographers WHERE photographer_id = @id")
-                    Db.Param(cmd, "@id", photographerId)
-                    Return ReadPhotographers(cmd).FirstOrDefault()
-                End Using
-            End Using
-        End Function
-
-        Public Function InsertPhotographer(p As Photographer, audit As AuditEntry) As Integer Implements IStudioSettingsRepository.InsertPhotographer
-            Dim newId = 0
-            _db.WriteWithAudit(
-                Sub(conn As MySqlConnection, tx As MySqlTransaction)
-                    Using cmd = Db.Command(conn, "INSERT INTO photographers (full_name, is_active) VALUES (@n, @a)", tx)
-                        Db.Param(cmd, "@n", p.FullName)
-                        Db.Param(cmd, "@a", p.IsActive)
-                        cmd.ExecuteNonQuery()
-                        newId = CInt(cmd.LastInsertedId)
-                    End Using
-                    If audit IsNot Nothing Then audit.EntityId = newId
-                End Sub, audit)
-            Return newId
-        End Function
-
-        Public Sub UpdatePhotographer(p As Photographer, audit As AuditEntry) Implements IStudioSettingsRepository.UpdatePhotographer
-            _db.WriteWithAudit(
-                Sub(conn As MySqlConnection, tx As MySqlTransaction)
-                    Using cmd = Db.Command(conn, "UPDATE photographers SET full_name = @n, is_active = @a WHERE photographer_id = @id", tx)
-                        Db.Param(cmd, "@n", p.FullName)
-                        Db.Param(cmd, "@a", p.IsActive)
-                        Db.Param(cmd, "@id", p.PhotographerId)
-                        cmd.ExecuteNonQuery()
-                    End Using
-                End Sub, audit)
-        End Sub
-
-        Public Sub SetPhotographerActive(photographerId As Integer, active As Boolean, audit As AuditEntry) Implements IStudioSettingsRepository.SetPhotographerActive
-            _db.WriteWithAudit(
-                Sub(conn As MySqlConnection, tx As MySqlTransaction)
-                    Using cmd = Db.Command(conn, "UPDATE photographers SET is_active = @a WHERE photographer_id = @id", tx)
-                        Db.Param(cmd, "@a", active)
-                        Db.Param(cmd, "@id", photographerId)
-                        cmd.ExecuteNonQuery()
-                    End Using
-                End Sub, audit)
-        End Sub
-
         Public Sub MarkBackup(at As DateTime, audit As AuditEntry) Implements IStudioSettingsRepository.MarkBackup
             _db.WriteWithAudit(
                 Sub(conn As MySqlConnection, tx As MySqlTransaction)
@@ -232,16 +176,6 @@ Namespace Data
                     End Using
                 End Sub, audit)
         End Sub
-
-        Private Shared Function ReadPhotographers(cmd As MySqlCommand) As List(Of Photographer)
-            Dim list As New List(Of Photographer)
-            Using r = cmd.ExecuteReader()
-                While r.Read()
-                    list.Add(New Photographer With {.PhotographerId = Db.GetInt(r, "photographer_id"), .FullName = Db.GetString(r, "full_name"), .IsActive = Db.GetBool(r, "is_active")})
-                End While
-            End Using
-            Return list
-        End Function
 
         Private Shared Sub SaveProfile(conn As MySqlConnection, tx As MySqlTransaction, p As StudioProfile)
             Const sql As String =

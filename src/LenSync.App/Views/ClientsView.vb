@@ -40,7 +40,7 @@ Namespace Views
             _inspector = New ClientInspector(Permissions.Allows(user, Permission.ArchiveClients))
             AddHandler _inspector.EditRequested, Sub(s, e) EditSelected()
             AddHandler _inspector.ArchiveRequested, Sub(s, e) ToggleArchive()
-            Inspector = _inspector
+            UseDetailPanel(_inspector)
 
             txtSearch.Height = txtSearch.PreferredFieldHeight() - Theme.Dpi(Theme.FieldErrorHeight)
             pnlList.Padding = New Padding(Theme.Dpi(1))
@@ -64,7 +64,12 @@ Namespace Views
                                            LoadList(SelectedId())
                                        End Sub
             AddHandler chkArchived.CheckedChanged, Sub(s, e) LoadList(SelectedId())
-            AddHandler dgvClients.SelectionChanged, Sub(s, e) If Not _loading Then ShowSelected()
+            AddHandler dgvClients.SelectionChanged, Sub(s, e)
+                                                        If _loading Then Return
+                                                        ShowSelected()
+                                                        If dgvClients.Focused AndAlso SelectedId().HasValue Then OpenDetail()
+                                                    End Sub
+            AddHandler dgvClients.CellMouseClick, Sub(s, e) If e.RowIndex >= 0 AndAlso SelectedId().HasValue Then OpenDetail()
             AddHandler dgvClients.RowActivated, Sub(s, e) EditSelected()
             AddHandler dgvClients.CellFormatting, AddressOf FormatCell
             AddHandler Body.Resize, Sub(s, e) LayoutBody()
@@ -149,6 +154,7 @@ Namespace Views
             Dim id = SelectedId()
             If Not id.HasValue Then
                 _inspector.ShowProfile(Nothing)
+                CloseDetail()
                 Return
             End If
             Dim p As ClientProfile = Nothing

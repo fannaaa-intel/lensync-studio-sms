@@ -30,14 +30,13 @@ Namespace Data
             ' The latest move to Cancelled says when and by whom (two small correlated lookups on an indexed column).
             Const sql As String =
                 "SELECT a.appointment_id, a.ref_code, a.client_id, c.full_name AS client_name, c.mobile_no, pk.name AS package_name, " &
-                "       ph.full_name AS photographer_name, a.pax_count, a.start_at, a.end_at, a.status, a.notes, a.cancel_reason, " &
+                "       a.pax_count, a.start_at, a.end_at, a.status, a.notes, a.cancel_reason, " &
                 "       (SELECT l.changed_at FROM appointment_status_log l WHERE l.appointment_id = a.appointment_id AND l.to_status = 'CANCELLED' ORDER BY l.log_id DESC LIMIT 1) AS cancelled_at, " &
                 "       (SELECT u.full_name FROM appointment_status_log l JOIN users u ON u.user_id = l.changed_by " &
                 "         WHERE l.appointment_id = a.appointment_id AND l.to_status = 'CANCELLED' ORDER BY l.log_id DESC LIMIT 1) AS cancelled_by " &
                 "FROM appointments a " &
                 "JOIN clients c ON c.client_id = a.client_id " &
                 "JOIN packages pk ON pk.package_id = a.package_id " &
-                "LEFT JOIN photographers ph ON ph.photographer_id = a.photographer_id " &
                 "WHERE (@f IS NULL OR a.start_at >= @f) AND (@t IS NULL OR a.start_at < @t) AND (@c IS NULL OR a.client_id = @c) " &
                 "ORDER BY a.start_at, a.appointment_id"
             Dim list As New List(Of ReportAppointment)
@@ -53,7 +52,6 @@ Namespace Data
                                 .ClientName = Db.GetString(r, "client_name"),
                                 .MobileNo = Db.GetString(r, "mobile_no"),
                                 .PackageName = Db.GetString(r, "package_name"),
-                                .PhotographerName = Db.GetString(r, "photographer_name"),
                                 .PaxCount = Db.GetInt(r, "pax_count"),
                                 .StartAt = Db.GetDateTime(r, "start_at").GetValueOrDefault(),
                                 .EndAt = Db.GetDateTime(r, "end_at").GetValueOrDefault(),

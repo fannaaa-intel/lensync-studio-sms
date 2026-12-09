@@ -30,7 +30,6 @@
         <Field Name="PackageText"><DataField>PackageText</DataField><rd:TypeName>System.String</rd:TypeName></Field>
         <Field Name="AddonsText"><DataField>AddonsText</DataField><rd:TypeName>System.String</rd:TypeName></Field>
         <Field Name="PaxText"><DataField>PaxText</DataField><rd:TypeName>System.String</rd:TypeName></Field>
-        <Field Name="PhotographerText"><DataField>PhotographerText</DataField><rd:TypeName>System.String</rd:TypeName></Field>
         <Field Name="NotesText"><DataField>NotesText</DataField><rd:TypeName>System.String</rd:TypeName></Field>
         <Field Name="RemindersText"><DataField>RemindersText</DataField><rd:TypeName>System.String</rd:TypeName></Field>
         <Field Name="PrintedText"><DataField>PrintedText</DataField><rd:TypeName>System.String</rd:TypeName></Field>
@@ -235,15 +234,6 @@
             <Top>8.2cm</Top><Left>0cm</Left><Height>0.65cm</Height><Width>12.4cm</Width>
             <Style><Border><Style>None</Style></Border></Style>
           </Rectangle>
-          <Rectangle Name="rowPhotographer">
-            <ReportItems>
-              <Textbox Name="keyPhotographer"><CanGrow>false</CanGrow><KeepTogether>true</KeepTogether><Paragraphs><Paragraph><TextRuns><TextRun><Value>Photographer</Value><Style><FontFamily>Segoe UI</FontFamily><FontSize>9pt</FontSize><Color>#5A6B85</Color></Style></TextRun></TextRuns><Style /></Paragraph></Paragraphs><Top>0cm</Top><Left>0cm</Left><Height>0.6cm</Height><Width>3cm</Width><Style><PaddingLeft>0pt</PaddingLeft></Style></Textbox>
-              <Textbox Name="valPhotographer"><CanGrow>true</CanGrow><KeepTogether>true</KeepTogether><Paragraphs><Paragraph><TextRuns><TextRun><Value>=First(Fields!PhotographerText.Value, "Slip")</Value><Style><FontFamily>Segoe UI</FontFamily><FontSize>10pt</FontSize><Color>#102A4C</Color></Style></TextRun></TextRuns><Style /></Paragraph></Paragraphs><Top>0cm</Top><Left>3cm</Left><Height>0.6cm</Height><Width>9.4cm</Width><Style><PaddingLeft>0pt</PaddingLeft></Style></Textbox>
-            </ReportItems>
-            <KeepTogether>true</KeepTogether>
-            <Top>8.85cm</Top><Left>0cm</Left><Height>0.65cm</Height><Width>12.4cm</Width>
-            <Style><Border><Style>None</Style></Border></Style>
-          </Rectangle>
           <Rectangle Name="rowNotes">
             <ReportItems>
               <Textbox Name="keyNotes"><CanGrow>false</CanGrow><KeepTogether>true</KeepTogether><Paragraphs><Paragraph><TextRuns><TextRun><Value>Notes</Value><Style><FontFamily>Segoe UI</FontFamily><FontSize>9pt</FontSize><Color>#5A6B85</Color></Style></TextRun></TextRuns><Style /></Paragraph></Paragraphs><Top>0cm</Top><Left>0cm</Left><Height>0.6cm</Height><Width>3cm</Width><Style><PaddingLeft>0pt</PaddingLeft></Style></Textbox>
@@ -251,7 +241,7 @@
             </ReportItems>
             <KeepTogether>true</KeepTogether>
             <Visibility><Hidden>=Len(First(Fields!NotesText.Value, "Slip")) = 0</Hidden></Visibility>
-            <Top>9.5cm</Top><Left>0cm</Left><Height>0.65cm</Height><Width>12.4cm</Width>
+            <Top>8.85cm</Top><Left>0cm</Left><Height>0.65cm</Height><Width>12.4cm</Width>
             <Style><Border><Style>None</Style></Border></Style>
           </Rectangle>
           <Rectangle Name="rctReminders">
@@ -325,14 +315,14 @@
               </Textbox>
             </ReportItems>
             <KeepTogether>true</KeepTogether>
-            <Top>10.45cm</Top>
+            <Top>9.8cm</Top>
             <Left>0cm</Left>
             <Height>3.3cm</Height>
             <Width>12.4cm</Width>
             <Style><Border><Style>None</Style></Border></Style>
           </Rectangle>
         </ReportItems>
-        <Height>13.8cm</Height>
+        <Height>13.15cm</Height>
         <Style />
       </Body>
       <Width>12.4cm</Width>

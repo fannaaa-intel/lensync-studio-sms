@@ -117,11 +117,6 @@ Namespace Data
         Function ClosedDateExists(d As DateTime) As Boolean
         Sub AddClosedDate(cd As ClosedDate, audit As AuditEntry)
         Sub RemoveClosedDate(d As DateTime, audit As AuditEntry)
-        Function ListPhotographers(includeInactive As Boolean) As List(Of Photographer)
-        Function GetPhotographer(photographerId As Integer) As Photographer
-        Function InsertPhotographer(p As Photographer, audit As AuditEntry) As Integer
-        Sub UpdatePhotographer(p As Photographer, audit As AuditEntry)
-        Sub SetPhotographerActive(photographerId As Integer, active As Boolean, audit As AuditEntry)
         ''' <summary>Records a finished backup (studio_profile.last_backup_at) with its audit row.</summary>
         Sub MarkBackup(at As DateTime, audit As AuditEntry)
     End Interface

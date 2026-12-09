@@ -9,7 +9,7 @@ Imports LenSync.Core.Models
 Namespace Services
 
     ''' <summary>
-    ''' Studio settings (PLAN.md §6.7): profile and logo, business hours, closed dates, photographers.
+    ''' Studio settings (PLAN.md §6.7): profile and logo, business hours, closed dates.
     ''' Everyone can read them; only the Owner changes them.
     ''' </summary>
     Public NotInheritable Class StudioService
@@ -114,38 +114,6 @@ Namespace Services
             If Not _repo.ClosedDateExists(d) Then Return Result.Success()
             _repo.RemoveClosedDate(d, CatalogService.Entry(session, AuditActions.ClosedDateRemoved, "closed_dates", Nothing, d.ToString("yyyy-MM-dd")))
             Return Result.Success($"{d:MMM d, yyyy} is open again.")
-        End Function
-
-        ' ---------------------------------------------------------------- photographers
-        Public Function ListPhotographers(includeInactive As Boolean) As List(Of Photographer)
-            Return _repo.ListPhotographers(includeInactive)
-        End Function
-
-        ''' <summary>Field name: fullName.</summary>
-        Public Function SavePhotographer(session As SessionUser, p As Photographer) As Result(Of Integer)
-            Dim allowed = Permissions.Check(session, Permission.ManageStudio)
-            If Not allowed.Ok Then Return Result(Of Integer).Fail(allowed.Message)
-            Dim name = If(p.FullName, String.Empty).Trim()
-            If name.Length = 0 Then Return Result(Of Integer).Fail("Enter the photographer's name.", "fullName")
-            If name.Length > 120 Then Return Result(Of Integer).Fail("Use at most 120 characters.", "fullName")
-            Dim clean As New Photographer With {.PhotographerId = p.PhotographerId, .FullName = name, .IsActive = p.IsActive}
-            If p.PhotographerId <= 0 Then
-                Dim id = _repo.InsertPhotographer(clean, CatalogService.Entry(session, AuditActions.PhotographerCreated, "photographers", Nothing, name))
-                Return Result(Of Integer).Success(id, "Photographer added.")
-            End If
-            If _repo.GetPhotographer(p.PhotographerId) Is Nothing Then Return Result(Of Integer).Fail("That photographer no longer exists. Refresh the list.")
-            _repo.UpdatePhotographer(clean, CatalogService.Entry(session, AuditActions.PhotographerUpdated, "photographers", p.PhotographerId, name))
-            Return Result(Of Integer).Success(p.PhotographerId, "Photographer saved.")
-        End Function
-
-        Public Function SetPhotographerActive(session As SessionUser, photographerId As Integer, active As Boolean) As Result
-            Dim allowed = Permissions.Check(session, Permission.ManageStudio)
-            If Not allowed.Ok Then Return allowed
-            Dim p = _repo.GetPhotographer(photographerId)
-            If p Is Nothing Then Return Result.Fail("That photographer no longer exists. Refresh the list.")
-            If p.IsActive = active Then Return Result.Success()
-            _repo.SetPhotographerActive(photographerId, active, CatalogService.Entry(session, If(active, AuditActions.PhotographerActivated, AuditActions.PhotographerDeactivated), "photographers", photographerId, p.FullName))
-            Return Result.Success(If(active, $"{p.FullName} can be assigned again.", $"{p.FullName} deactivated."))
         End Function
 
     End Class

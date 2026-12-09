@@ -15,7 +15,7 @@ Namespace Services
         ArchiveClients
         ''' <summary>Packages and add-ons (Owner; Staff view only).</summary>
         ManageServices
-        ''' <summary>Studio profile, hours, closed dates, photographers (Owner; Staff view only).</summary>
+        ''' <summary>Studio profile, hours and closed dates (Owner; Staff view only).</summary>
         ManageStudio
         ''' <summary>Staff accounts (Owner).</summary>
         ManageStaff

@@ -76,22 +76,6 @@ Namespace Views
             End If
         End Sub
 
-        Public Overrides ReadOnly Property HelpTitle As String
-            Get
-                Return "Studio profile"
-            End Get
-        End Property
-
-        Public Overrides ReadOnly Property HelpText As String()
-            Get
-                Return {
-                    "The studio name and contact details appear in the header, on the appointment slip and in every copied message.",
-                    "The reference prefix starts every booking code, like LS-" & Clock.Now.ToString("yyMM") & "-0042.",
-                    "The buffer is free time kept after each session for changing backdrops. The availability calendar and the overlap check both use it.",
-                    "The logo is shrunk to fit 256 × 256 pixels and saved in the database."}
-            End Get
-        End Property
-
         Public Overrides Sub LoadData()
             Dim p As StudioProfile = Nothing
             Dim logo As Byte() = Nothing
@@ -332,21 +316,6 @@ Namespace Views
             End If
         End Sub
 
-        Public Overrides ReadOnly Property HelpTitle As String
-            Get
-                Return "Hours & closed dates"
-            End Get
-        End Property
-
-        Public Overrides ReadOnly Property HelpText As String()
-            Get
-                Return {
-                    "Appointments can only be booked inside these hours.",
-                    "Closed dates (holidays, maintenance) show as Closed on the availability calendar and offer no times.",
-                    "Existing bookings aren't moved when hours change. Check the calendar after changing them."}
-            End Get
-        End Property
-
         Public Overrides Sub LoadData()
             Dim hours As List(Of BusinessHour) = Nothing
             If Not TryRun(Sub() hours = Svc.StudioSettings.GetHours(), "Business hours couldn't load.") Then Return
@@ -520,130 +489,6 @@ Namespace Views
 
     End Class
 
-    ' ======================================================================== Photographers
-    ''' <summary>Photographers: optional names that can be put on a booking. Not logins.</summary>
-    Public NotInheritable Class PhotographersPage
-        Inherits SettingsPage
-
-        Private ReadOnly crdList As New LsCard With {.HasShadow = False, .Heading = "Photographers"}
-        Private ReadOnly dgvPhotographers As New LsGrid With {.EmptyText = "No photographers yet. They're optional."}
-        Private ReadOnly chkInactive As New LsCheck With {.Text = "Show inactive"}
-        Private ReadOnly btnAdd As New LsButton With {.Text = "Add photographer", .Kind = LsButtonKind.Primary, .Glyph = Glyphs.Add}
-        Private ReadOnly btnEdit As New LsButton With {.Text = "Edit", .Kind = LsButtonKind.Secondary}
-        Private ReadOnly btnToggle As New LsButton With {.Text = "Deactivate", .Kind = LsButtonKind.Secondary}
-        Private _drawer As PhotographerDrawer
-
-        Public Sub New(svc As AppServices, user As SessionUser)
-            MyBase.New(svc, user)
-            dgvPhotographers.AddColumn("name", "Name", 70)
-            dgvPhotographers.AddColumn("status", "Status", 30)
-            AddHandler dgvPhotographers.CellPainting, Sub(s, e)
-                                                          If e.RowIndex >= 0 AndAlso e.ColumnIndex = 1 Then LsGrid.PaintPill(e, CStr(e.Value), CStr(e.Value) = "Active")
-                                                      End Sub
-            AddHandler dgvPhotographers.SelectionChanged, Sub(s, e) UpdateButtons()
-            AddHandler dgvPhotographers.RowActivated, Sub(s, e) If CanEdit Then OpenDrawer(TryCast(dgvPhotographers.SelectedItem, Photographer))
-            crdList.Controls.AddRange(New Control() {chkInactive, dgvPhotographers, btnAdd, btnEdit, btnToggle})
-            Controls.Add(crdList)
-            AddHandler chkInactive.CheckedChanged, Sub(s, e) LoadData()
-            AddHandler btnAdd.Click, Sub(s, e) OpenDrawer(Nothing)
-            AddHandler btnEdit.Click, Sub(s, e) OpenDrawer(TryCast(dgvPhotographers.SelectedItem, Photographer))
-            AddHandler btnToggle.Click, Sub(s, e) ToggleActive()
-            btnAdd.Visible = CanEdit
-            btnEdit.Visible = CanEdit
-            btnToggle.Visible = CanEdit
-        End Sub
-
-        Public Overrides ReadOnly Property HelpTitle As String
-            Get
-                Return "Photographers"
-            End Get
-        End Property
-
-        Public Overrides ReadOnly Property HelpText As String()
-            Get
-                Return {
-                    "Photographers are optional. Staff can put a photographer's name on a booking so everyone knows who shoots it.",
-                    "The studio has one shooting space, so a photographer doesn't change which times are free.",
-                    "Photographers are deactivated, never deleted, so past bookings keep their names."}
-            End Get
-        End Property
-
-        Public Overrides Sub LoadData()
-            Dim list As List(Of Photographer) = Nothing
-            If Not TryRun(Sub() list = Svc.StudioSettings.ListPhotographers(chkInactive.Checked), "Photographers couldn't load.") Then Return
-            Dim sel = TryCast(dgvPhotographers.SelectedItem, Photographer)
-            dgvPhotographers.Rows.Clear()
-            For Each p In list
-                Dim i = dgvPhotographers.Rows.Add(p.FullName, If(p.IsActive, "Active", "Inactive"))
-                dgvPhotographers.Rows(i).Tag = p
-            Next
-            If sel IsNot Nothing Then dgvPhotographers.SelectWhere(Function(o) DirectCast(o, Photographer).PhotographerId = sel.PhotographerId)
-            UpdateButtons()
-        End Sub
-
-        Private Sub UpdateButtons()
-            Dim p = TryCast(dgvPhotographers.SelectedItem, Photographer)
-            btnEdit.Enabled = p IsNot Nothing
-            btnToggle.Enabled = p IsNot Nothing
-            btnToggle.Text = If(p IsNot Nothing AndAlso Not p.IsActive, "Activate", "Deactivate")
-            PerformLayout()
-        End Sub
-
-        Protected Overrides Sub ArrangeContent()
-            ' The base constructor triggers layout before this class's fields exist.
-            If crdList Is Nothing Then Return
-            Dim w = Math.Min(Theme.Dpi(640), ContentWidth)
-            Dim pad = Theme.Dpi(Theme.Pad)
-            chkInactive.Bounds = New Rectangle(w - pad - Theme.Dpi(130), Theme.Dpi(18), Theme.Dpi(130), Theme.Dpi(26))
-            Dim y = crdList.ContentTop
-            dgvPhotographers.Bounds = New Rectangle(pad, y, w - pad * 2, Theme.Dpi(280))
-            y += dgvPhotographers.Height + Theme.Dpi(16)
-            Dim x = pad
-            For Each b In {btnAdd, btnEdit, btnToggle}
-                If Not b.Visible Then Continue For
-                b.Width = b.PreferredWidth()
-                b.Location = New Point(x, y)
-                x += b.Width + Theme.Dpi(8)
-            Next
-            If btnAdd.Visible Then y += btnAdd.Height
-            crdList.Bounds = New Rectangle(0, 0, w, y + pad)
-        End Sub
-
-        Private Sub OpenDrawer(p As Photographer)
-            If Not CanEdit Then Return
-            If _drawer IsNot Nothing AndAlso _drawer.IsOpen Then _drawer.CloseDrawer()
-            _drawer = New PhotographerDrawer(Svc, User, p)
-            AddHandler _drawer.Saved, Sub(id)
-                                          Toast(If(p Is Nothing, "Photographer added.", "Photographer saved."))
-                                          LoadData()
-                                          dgvPhotographers.SelectWhere(Function(o) DirectCast(o, Photographer).PhotographerId = id)
-                                      End Sub
-            ' Slide over the whole module, not just this page.
-            Dim host As Control = Me
-            While host.Parent IsNot Nothing AndAlso Not TypeOf host Is ModuleView
-                host = host.Parent
-            End While
-            _drawer.OpenIn(host)
-            _drawer.FocusFirst()
-        End Sub
-
-        Private Sub ToggleActive()
-            Dim p = TryCast(dgvPhotographers.SelectedItem, Photographer)
-            If p Is Nothing Then Return
-            Dim r As Result = Nothing
-            If Not TryRun(Sub() r = Svc.StudioSettings.SetPhotographerActive(User, p.PhotographerId, Not p.IsActive), "The photographer wasn't changed.") Then Return
-            If Report(r) Then
-                If p.IsActive AndAlso Not chkInactive.Checked Then chkInactive.Checked = True Else LoadData()
-            End If
-        End Sub
-
-        Protected Overrides Sub Dispose(disposing As Boolean)
-            If disposing AndAlso _drawer IsNot Nothing Then _drawer.Dispose()
-            MyBase.Dispose(disposing)
-        End Sub
-
-    End Class
-
     ' ======================================================================== My account
     ''' <summary>The signed-in user's own account. Everyone can change their own password.</summary>
     Public NotInheritable Class MyAccountPage
@@ -674,21 +519,6 @@ Namespace Views
                                               If ChangePasswordForm.Run(f, Svc, User, forced:=False) Then Toast("Password changed. Use it the next time you sign in.")
                                           End Sub
         End Sub
-
-        Public Overrides ReadOnly Property HelpTitle As String
-            Get
-                Return "My account"
-            End Get
-        End Property
-
-        Public Overrides ReadOnly Property HelpText As String()
-            Get
-                Return {"Change your own password here. If you forget it, the Owner can reset it in Settings → Staff.",
-                        "Add your email and Forgot password? on the sign-in screen can email you a reset code (once the Owner sets up Settings → Email).",
-                        "Stepping away from the desk? Lock the screen (Ctrl+L). LenSync also locks itself after the idle time set in Studio profile.",
-                        "Staff accounts are added by the Owner in Settings → Staff."}
-            End Get
-        End Property
 
         Public Overrides Sub LoadData()
             Dim email As String = Nothing

@@ -62,24 +62,20 @@ Namespace Services
         End Function
 
         ''' <summary>
-        ''' Today's sessions; Pending today and tomorrow; sessions this ISO week; and the cancellation rate of
-        ''' appointments due in the last 30 days (today included). Rescheduled rows are left out of the rate because
-        ''' the booking that replaced them is counted instead.
+        ''' Today's sessions; Pending today and tomorrow; sessions this ISO week; and the number of cancelled
+        ''' appointments due in the last 30 days (today included).
         ''' </summary>
         Public Shared Function BuildKpis(totals As IEnumerable(Of DayStatusTotal), today As DateTime) As FrontDeskKpis
             Dim k As New FrontDeskKpis()
             Dim monday = WeekStart(today)
-            Dim rateFrom = today.Date.AddDays(-29)
+            Dim cancelFrom = today.Date.AddDays(-29)
             For Each t In totals
                 Dim d = t.Day.Date
                 Dim isSession = SessionStatuses.Contains(t.Status)
                 If isSession AndAlso d = today.Date Then k.TodaySessions += t.Count
                 If isSession AndAlso d >= monday AndAlso d < monday.AddDays(7) Then k.WeekSessions += t.Count
                 If t.Status = AppointmentStatus.Pending AndAlso d >= today.Date AndAlso d <= today.Date.AddDays(1) Then k.PendingConfirmations += t.Count
-                If d >= rateFrom AndAlso d <= today.Date AndAlso t.Status <> AppointmentStatus.Rescheduled Then
-                    k.BookedLast30 += t.Count
-                    If t.Status = AppointmentStatus.Cancelled Then k.CancelledLast30 += t.Count
-                End If
+                If t.Status = AppointmentStatus.Cancelled AndAlso d >= cancelFrom AndAlso d <= today.Date Then k.CancelledLast30 += t.Count
             Next
             Return k
         End Function
@@ -231,7 +227,6 @@ Namespace Services
                 .PackageText = d.PackageName,
                 .AddonsText = If(d.Lines.Count = 0, "None", String.Join(Environment.NewLine, d.Lines.Select(Function(l) $"{l.Name} × {l.Qty}"))),
                 .PaxText = If(d.PaxCount = 1, "1 person", $"{d.PaxCount} people"),
-                .PhotographerText = If(String.IsNullOrWhiteSpace(d.PhotographerName), "To be assigned", d.PhotographerName),
                 .NotesText = If(String.IsNullOrWhiteSpace(d.Notes), String.Empty, d.Notes.Trim()),
                 .RemindersText = String.Join(Environment.NewLine, SlipReminders.Select(Function(r) "•  " & r)),
                 .PrintedText = $"Printed {now.ToString("MMM d, yyyy", En)}, {now.ToString("h:mm tt", En)}"}

@@ -15,7 +15,7 @@ Imports Microsoft.Reporting.WinForms
 Namespace Views
 
     ''' <summary>
-    ''' Reports (PLAN.md §6.6): pick a report in the right-hand panel, set its dates and filters, then read it on
+    ''' Reports (PLAN.md §6.6): pick a report in the first field, set its dates and filters, then read it on
     ''' screen, print it, or export it to PDF, Excel or Word. The viewer is the RDLC ReportViewer with its own
     ''' toolbar hidden; the kit's buttons drive it. The Activity Log is listed for the Owner only (and the service
     ''' refuses it to Staff anyway).
@@ -34,7 +34,7 @@ Namespace Views
         End Enum
 
         Private ReadOnly _en As CultureInfo = CultureInfo.GetCultureInfo("en-US")
-        Private ReadOnly _picker As ReportPicker
+        Private ReadOnly cboReport As New LsSelect With {.LabelText = "Report"}
         Private ReadOnly cboRange As New LsSelect With {.LabelText = "Dates"}
         Private ReadOnly dtpFrom As New LsDatePicker With {.LabelText = "From"}
         Private ReadOnly dtpTo As New LsDatePicker With {.LabelText = "To"}
@@ -68,9 +68,11 @@ Namespace Views
         Public Sub New(svc As AppServices, user As SessionUser)
             MyBase.New(svc, user)
             Title = "Reports"
-            Subtitle = "Pick a report on the right, choose the dates, then print or export it."
-            _picker = New ReportPicker(ReportService.Available(user))
-            Inspector = _picker
+            For Each k In ReportService.Available(user)
+                cboReport.Items.Add(New LsSelectItem(ReportService.TitleOf(k), k))
+            Next
+            cboReport.SelectedIndex = 0
+            _wanted.Add(cboReport)
 
             For Each p In {(RangePreset.Today, "Today"), (RangePreset.ThisWeek, "This week"), (RangePreset.ThisMonth, "This month"),
                            (RangePreset.LastMonth, "Last month"), (RangePreset.Last30Days, "Past 30 days"), (RangePreset.ThisYear, "This year"),
@@ -104,9 +106,9 @@ Namespace Views
                                              e.Graphics.DrawRectangle(p, 0, 0, pnlBar.Width - 1, pnlBar.Height - 1)
                                          End Using
                                      End Sub
-            Body.Controls.AddRange(New Control() {cboRange, dtpFrom, dtpTo, cboStatus, cboUser, lkpClient, chkArchived, btnShow, pnlBar, rvReport, ntcEmpty})
+            Body.Controls.AddRange(New Control() {cboReport, cboRange, dtpFrom, dtpTo, cboStatus, cboUser, lkpClient, chkArchived, btnShow, pnlBar, rvReport, ntcEmpty})
 
-            AddHandler _picker.ReportPicked, Sub(k) KindChanged()
+            AddHandler cboReport.SelectionChanged, Sub(s, e) If Not _filling Then KindChanged()
             AddHandler cboRange.SelectionChanged, Sub(s, e) If Not _filling Then ApplyPreset()
             AddHandler dtpFrom.ValueChanged, Sub(s, e) DatesEdited()
             AddHandler dtpTo.ValueChanged, Sub(s, e) DatesEdited()
@@ -129,7 +131,7 @@ Namespace Views
 
         Private ReadOnly Property Kind As ReportKind
             Get
-                Return _picker.Selected
+                Return DirectCast(cboReport.SelectedValue, ReportKind)
             End Get
         End Property
 
@@ -158,6 +160,7 @@ Namespace Views
 
         Private Sub KindChanged()
             Dim k = Kind
+            Subtitle = ReportService.DescriptionOf(k) & " Prints on A4; exports to PDF, Excel and Word."
             _filling = True
             Try
                 Dim usesRange = k <> ReportKind.DailySchedule AndAlso k <> ReportKind.ClientDirectory
@@ -253,6 +256,7 @@ Namespace Views
                             rowH = Math.Max(rowH, height)
                         End Sub
             Dim fieldH = cboRange.PreferredFieldHeight()
+            place(cboReport, Theme.Dpi(230), fieldH)
             place(cboRange, Theme.Dpi(160), fieldH)
             place(dtpFrom, Theme.Dpi(170), fieldH)
             place(dtpTo, Theme.Dpi(170), fieldH)
@@ -411,142 +415,6 @@ Namespace Views
                 End Try
             End Using
         End Sub
-
-        Protected Overrides Sub Dispose(disposing As Boolean)
-            If disposing Then _picker.Dispose()
-            MyBase.Dispose(disposing)
-        End Sub
-
-        ' ======================================================================== picker
-        ''' <summary>The list of reports in the inspector: title and a line on what each shows.</summary>
-        Private NotInheritable Class ReportPicker
-            Inherits Panel
-
-            Private ReadOnly _kinds As List(Of ReportKind)
-            Private _selected As ReportKind
-            Private _hover As Integer = -1
-
-            Public Event ReportPicked(kind As ReportKind)
-
-            Public Sub New(kinds As List(Of ReportKind))
-                _kinds = kinds
-                _selected = kinds(0)
-                SetStyle(ControlStyles.AllPaintingInWmPaint Or ControlStyles.OptimizedDoubleBuffer Or ControlStyles.ResizeRedraw Or ControlStyles.UserPaint Or ControlStyles.Selectable, True)
-                BackColor = Theme.White
-                Dock = DockStyle.Fill
-                TabStop = True
-            End Sub
-
-            Public ReadOnly Property Selected As ReportKind
-                Get
-                    Return _selected
-                End Get
-            End Property
-
-            Private ReadOnly Property ItemH As Integer
-                Get
-                    Return Theme.Dpi(72)
-                End Get
-            End Property
-
-            Private ReadOnly Property ListTop As Integer
-                Get
-                    Return Theme.Dpi(70)
-                End Get
-            End Property
-
-            Private Function ItemRect(i As Integer) As Rectangle
-                Return New Rectangle(Theme.Dpi(14), ListTop + i * (ItemH + Theme.Dpi(4)), Width - Theme.Dpi(28), ItemH)
-            End Function
-
-            Private Function IndexAt(p As Point) As Integer
-                For i = 0 To _kinds.Count - 1
-                    If ItemRect(i).Contains(p) Then Return i
-                Next
-                Return -1
-            End Function
-
-            Private Sub Pick(i As Integer)
-                If i < 0 OrElse i >= _kinds.Count Then Return
-                _selected = _kinds(i)
-                Invalidate()
-                RaiseEvent ReportPicked(_selected)
-            End Sub
-
-            Protected Overrides Sub OnMouseDown(e As MouseEventArgs)
-                MyBase.OnMouseDown(e)
-                Focus()
-                Pick(IndexAt(e.Location))
-            End Sub
-
-            Protected Overrides Sub OnMouseMove(e As MouseEventArgs)
-                MyBase.OnMouseMove(e)
-                Dim i = IndexAt(e.Location)
-                If i <> _hover Then
-                    _hover = i
-                    Cursor = If(i >= 0, Cursors.Hand, Cursors.Default)
-                    Invalidate()
-                End If
-            End Sub
-
-            Protected Overrides Sub OnMouseLeave(e As EventArgs)
-                MyBase.OnMouseLeave(e)
-                _hover = -1
-                Invalidate()
-            End Sub
-
-            Protected Overrides Function IsInputKey(keyData As Keys) As Boolean
-                Return keyData = Keys.Up OrElse keyData = Keys.Down OrElse MyBase.IsInputKey(keyData)
-            End Function
-
-            Protected Overrides Sub OnKeyDown(e As KeyEventArgs)
-                MyBase.OnKeyDown(e)
-                Dim i = _kinds.IndexOf(_selected)
-                If e.KeyCode = Keys.Down Then Pick(Math.Min(_kinds.Count - 1, i + 1))
-                If e.KeyCode = Keys.Up Then Pick(Math.Max(0, i - 1))
-            End Sub
-
-            Protected Overrides Sub OnGotFocus(e As EventArgs)
-                Invalidate()
-                MyBase.OnGotFocus(e)
-            End Sub
-
-            Protected Overrides Sub OnLostFocus(e As EventArgs)
-                Invalidate()
-                MyBase.OnLostFocus(e)
-            End Sub
-
-            Protected Overrides Sub OnPaint(e As PaintEventArgs)
-                Dim g = e.Graphics
-                Gfx.HighQuality(g)
-                g.Clear(Theme.White)
-                Using p As New Pen(Theme.Mist, 1)
-                    g.DrawLine(p, 0, 0, 0, Height)
-                End Using
-                Dim x = Theme.Dpi(24)
-                Gfx.Text(g, "Choose a report", Theme.TitleSmall, Theme.Ink, New Rectangle(x, Theme.Dpi(26), Width - x * 2, Theme.Dpi(28)))
-                For i = 0 To _kinds.Count - 1
-                    Dim k = _kinds(i)
-                    Dim r = ItemRect(i)
-                    Dim sel = k = _selected
-                    If sel Then
-                        Gfx.FillRounded(g, Theme.Ink, r, Theme.DpiF(Theme.RadiusSmall))
-                    ElseIf i = _hover Then
-                        Gfx.FillRounded(g, Theme.SnowHover, r, Theme.DpiF(Theme.RadiusSmall))
-                    End If
-                    If sel AndAlso Focused Then Gfx.DrawRounded(g, Color.White, New RectangleF(r.X + 3, r.Y + 3, r.Width - 6, r.Height - 6), Theme.DpiF(4), Theme.DpiF(1), dashed:=True)
-                    Dim glyph = If(k = ReportKind.ActivityLog, Glyphs.Key, If(k = ReportKind.ClientDirectory, Glyphs.People, If(k = ReportKind.DailySchedule, Glyphs.CalendarDay, Glyphs.Report)))
-                    Gfx.Glyph(g, glyph, 12.0F, If(sel, Color.White, Theme.Ink), New Rectangle(r.X + Theme.Dpi(12), r.Y + Theme.Dpi(12), Theme.Dpi(22), Theme.Dpi(22)))
-                    Dim tx = r.X + Theme.Dpi(46), tw = r.Right - tx - Theme.Dpi(10)
-                    Gfx.Text(g, ReportService.TitleOf(k), Theme.BodyBold, If(sel, Color.White, Theme.Ink), New Rectangle(tx, r.Y + Theme.Dpi(10), tw, Theme.Dpi(22)))
-                    Gfx.Paragraph(g, ReportService.DescriptionOf(k), Theme.Hint, If(sel, Theme.Mist, Theme.Slate), New Rectangle(tx, r.Y + Theme.Dpi(32), tw, Theme.Dpi(36)))
-                Next
-                Dim y = ListTop + _kinds.Count * (ItemH + Theme.Dpi(4)) + Theme.Dpi(14)
-                Dim note = "Every report prints on A4 and exports to PDF, Excel and Word. None shows money: billing is handled by the studio's billing app."
-                Gfx.Paragraph(g, note, Theme.Hint, Theme.Slate, New Rectangle(x, y, Width - x * 2, Theme.Dpi(60)))
-            End Sub
-
-        End Class
 
     End Class
 

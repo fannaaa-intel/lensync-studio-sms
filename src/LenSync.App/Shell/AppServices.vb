@@ -68,7 +68,7 @@ Namespace Shell
             Catalog = New CatalogService(catalogRepo)
             StudioSettings = New StudioService(studioRepo)
             Dim appointmentRepo As New AppointmentRepository(_db)
-            Appointments = New AppointmentService(appointmentRepo, catalogRepo, clientRepo, studioRepo)
+            Appointments = New AppointmentService(appointmentRepo, catalogRepo, clientRepo)
             Availability = New AvailabilityService(appointmentRepo)
             FrontDesk = New FrontDeskService(appointmentRepo, studioRepo)
             Staff = New StaffService(New UserRepository(_db))
