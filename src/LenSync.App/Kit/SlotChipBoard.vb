@@ -29,6 +29,7 @@ Namespace Kit
         Private ReadOnly _chips As New List(Of (Chip As TimeChip, Box As Rectangle))
         Private _jump As Rectangle
         Private _layoutWidth As Integer = -1
+        Private _perRow As Integer = 1
         Private _reflowing As Boolean
 
         ''' <summary>Raised when a time is picked. Read <see cref="SelectedChip"/>.</summary>
@@ -85,9 +86,17 @@ Namespace Kit
         End Sub
 
         ' ---------------------------------------------------------------- layout
+        ''' <summary>Smallest a chip may be; chips stretch so each row fills the board's width edge to edge.</summary>
         Private ReadOnly Property ChipSize As Size
             Get
                 Return Theme.Dpi(100, 42)
+            End Get
+        End Property
+
+        ''' <summary>Space between chips, the same across and down so the grid reads evenly.</summary>
+        Private Shared ReadOnly Property ChipGap As Integer
+            Get
+                Return Theme.Dpi(10)
             End Get
         End Property
 
@@ -100,18 +109,24 @@ Namespace Kit
                 _layoutWidth = Width
                 Dim y = Theme.Dpi(36)
                 If _day IsNot Nothing AndAlso _day.Chips.Count > 0 Then
-                    Dim gap = Theme.Dpi(8)
+                    Dim gap = ChipGap
                     Dim sz = ChipSize
                     Dim perRow = Math.Max(1, (Width + gap) \ (sz.Width + gap))
+                    _perRow = perRow
+                    ' Even widths that fill the row; the last column takes the leftover pixel or two.
+                    ' A 1 px margin each side keeps the outer outlines from being clipped.
+                    Dim cw = Math.Max(sz.Width \ 2, (Width - 2 - gap * (perRow - 1)) \ perRow)
                     For Each part In {DayPart.Morning, DayPart.Afternoon, DayPart.Evening}
                         Dim list = _day.Chips.Where(Function(c) c.Part = part).ToList()
                         If list.Count = 0 Then Continue For
                         y += Theme.Dpi(26)
                         For i = 0 To list.Count - 1
                             Dim col = i Mod perRow, row = i \ perRow
-                            _chips.Add((list(i), New Rectangle(col * (sz.Width + gap), y + row * (sz.Height + gap), sz.Width, sz.Height)))
+                            Dim x = 1 + col * (cw + gap)
+                            Dim bw = If(col = perRow - 1, Math.Max(cw, Width - 1 - x), cw)
+                            _chips.Add((list(i), New Rectangle(x, y + row * (sz.Height + gap), bw, sz.Height)))
                         Next
-                        y += CInt(Math.Ceiling(list.Count / CDbl(perRow))) * (sz.Height + gap) + Theme.Dpi(10)
+                        y += CInt(Math.Ceiling(list.Count / CDbl(perRow))) * (sz.Height + gap) + Theme.Dpi(8)
                     Next
                 Else
                     y += Theme.Dpi(EmptyHeight96())
@@ -191,7 +206,7 @@ Namespace Kit
             MyBase.OnKeyDown(e)
             If _chips.Count = 0 Then Return
             If _cursor < 0 Then _cursor = Math.Max(0, _chips.FindIndex(Function(x) _selected.HasValue AndAlso x.Chip.StartAt = _selected.Value))
-            Dim perRow = Math.Max(1, (Width + Theme.Dpi(8)) \ (ChipSize.Width + Theme.Dpi(8)))
+            Dim perRow = _perRow
             Select Case e.KeyCode
                 Case Keys.Left : _cursor = Math.Max(0, _cursor - 1)
                 Case Keys.Right : _cursor = Math.Min(_chips.Count - 1, _cursor + 1)

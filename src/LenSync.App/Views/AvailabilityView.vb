@@ -28,7 +28,8 @@ Namespace Views
         Private ReadOnly cboPackage As New LsSelect With {.LabelText = "Package", .Placeholder = "Choose a package"}
         Private ReadOnly cboExtra As New LsSelect With {.LabelText = "Extra time"}
         Private ReadOnly capTime As LsText = Caption("2  Pick a time")
-        Private ReadOnly pnlTimes As New Panel With {.AutoScroll = True, .BackColor = Theme.White}
+        Private ReadOnly pnlTimes As New Panel With {.BackColor = Theme.White}
+        Private ReadOnly sbTimes As New LsScrollBar()
         Private ReadOnly chpTimes As New SlotChipBoard()
         Private ReadOnly crdPicked As New PickedCard()
         Private ReadOnly btnBook As New LsButton With {.Text = "Book this time", .Kind = LsButtonKind.Primary, .Glyph = Glyphs.Forward, .GlyphAfter = True}
@@ -46,6 +47,7 @@ Namespace Views
             _desk = New AppointmentDesk(svc, user, Me)
 
             pnlTimes.Controls.Add(chpTimes)
+            pnlTimes.Controls.Add(sbTimes)
             Body.Controls.AddRange(New Control() {capDay, calDays, capSession, cboPackage, cboExtra, capTime, pnlTimes, crdPicked, btnBook, btnCopy})
             calDays.SelectedDate = Clock.Today
 
@@ -57,8 +59,11 @@ Namespace Views
             AddHandler calDays.NextAvailableRequested, Sub(s, e) GoToNextFree()
             AddHandler chpTimes.TimePicked, Sub(s, e) TimePicked()
             AddHandler chpTimes.JumpRequested, Sub(d) GoToDay(d)
-            AddHandler chpTimes.SizeChanged, Sub(s, e) pnlTimes.AutoScrollMinSize = New Size(0, chpTimes.Height)
+            AddHandler chpTimes.SizeChanged, Sub(s, e) FitScroll()
             AddHandler pnlTimes.Resize, Sub(s, e) FitChips()
+            AddHandler sbTimes.ValueChanged, Sub(s, e) chpTimes.Top = -sbTimes.Value
+            AddHandler chpTimes.MouseWheel, AddressOf WheelTimes
+            AddHandler pnlTimes.MouseWheel, AddressOf WheelTimes
             AddHandler btnBook.Click, Sub(s, e) BookPicked()
             AddHandler btnCopy.Click, Sub(s, e) CopyFreeTimes()
             AddHandler _desk.Changed, Sub(id) AfterBooking()
@@ -132,11 +137,31 @@ Namespace Views
             calDays.CellHeight = Math.Max(Theme.Dpi(56), Math.Min(Theme.Dpi(104), cell))
         End Sub
 
+        ''' <summary>The times use the full column width; only when they overflow do they give up a narrow lane
+        ''' to the kit's thin scrollbar (no grey Windows bar, no empty strip on the right).</summary>
         Private Sub FitChips()
-            Dim cw = pnlTimes.ClientSize.Width - If(pnlTimes.VerticalScroll.Visible, 0, SystemInformation.VerticalScrollBarWidth)
-            If cw > 0 AndAlso chpTimes.Width <> cw Then chpTimes.Width = cw
-            chpTimes.Location = New Point(0, pnlTimes.AutoScrollPosition.Y)
-            pnlTimes.AutoScrollMinSize = New Size(0, chpTimes.Height)
+            Dim viewW = pnlTimes.ClientSize.Width, viewH = pnlTimes.ClientSize.Height
+            If viewW <= 0 OrElse viewH <= 0 Then Return
+            If chpTimes.Width <> viewW Then chpTimes.Width = viewW
+            If chpTimes.Height > viewH Then chpTimes.Width = viewW - sbTimes.Width - Theme.Dpi(6)
+            FitScroll()
+        End Sub
+
+        Private Sub FitScroll()
+            Dim viewW = pnlTimes.ClientSize.Width, viewH = Math.Max(1, pnlTimes.ClientSize.Height)
+            sbTimes.Maximum = chpTimes.Height
+            sbTimes.LargeChange = viewH
+            sbTimes.Bounds = New Rectangle(viewW - sbTimes.Width, 0, sbTimes.Width, viewH)
+            sbTimes.Visible = sbTimes.IsNeeded
+            sbTimes.BringToFront()
+            chpTimes.Location = New Point(0, -sbTimes.Value)
+        End Sub
+
+        Private Sub WheelTimes(sender As Object, e As MouseEventArgs)
+            If Not sbTimes.IsNeeded Then Return
+            sbTimes.Value -= e.Delta * Theme.Dpi(72) \ 120
+            Dim h = TryCast(e, HandledMouseEventArgs)
+            If h IsNot Nothing Then h.Handled = True
         End Sub
 
         ' ---------------------------------------------------------------- data
@@ -224,6 +249,7 @@ Namespace Views
         Private Sub ShowSelectedDay()
             Dim q = CurrentQuote()
             Dim day = calDays.SelectedDay
+            Dim shownBefore = If(chpTimes.Day Is Nothing, Date.MinValue, chpTimes.Day.Date)
             If q Is Nothing Then
                 chpTimes.ShowHint("Choose a package first. Its length decides which times fit.")
             ElseIf day Is Nothing Then
@@ -243,6 +269,8 @@ Namespace Views
                 If _start.HasValue AndAlso chpTimes.SelectedChip Is Nothing Then _start = Nothing
             End If
             FitChips()
+            ' A new day starts at the top of its times.
+            If day Is Nothing OrElse day.Date <> shownBefore Then sbTimes.Value = 0
             UpdatePicked()
         End Sub
 
