@@ -19,13 +19,7 @@ Namespace Services
 
         ''' <summary>Statuses shown on timelines and counted as sessions: they hold (or held) studio time.</summary>
         Public Shared ReadOnly SessionStatuses As AppointmentStatus() = {
-            AppointmentStatus.Pending, AppointmentStatus.Confirmed, AppointmentStatus.CheckedIn, AppointmentStatus.Completed}
-
-        ''' <summary>Printed under "Reminders" on every slip.</summary>
-        Public Shared ReadOnly SlipReminders As String() = {
-            "Please arrive 10 minutes before your time.",
-            "A late start shortens the session, because the next client's time can't move.",
-            "To reschedule, message us at least one day ahead and quote your reference code."}
+            AppointmentStatus.Pending, AppointmentStatus.Completed}
 
         Private Const TimelineLimit As Integer = 1000
         Private Shared ReadOnly En As CultureInfo = CultureInfo.GetCultureInfo("en-US")
@@ -190,7 +184,7 @@ Namespace Services
             Dim first = FirstName(clientName)
             Dim studio = If(String.IsNullOrWhiteSpace(studioName), "the studio", studioName.Trim())
             Dim greet = If(first.Length > 0, $"Hi {first}! ", "Hi! ")
-            Return greet & $"This is {studio}. We have your {packageName.Trim()} session on {startAt.ToString("ddd, MMM d", En)} at {startAt.ToString("h:mm tt", En)} " &
+            Return greet & $"This is {studio}. We have your {packageName.Trim()} session on {startAt.ToString("ddd, MMM d, yyyy", En)} at {startAt.ToString("h:mm tt", En)} " &
                    $"(reference {refCode}). Please reply YES to confirm. Kindly arrive 10 minutes early. Thank you!"
         End Function
 
@@ -228,7 +222,7 @@ Namespace Services
                 .AddonsText = If(d.Lines.Count = 0, "None", String.Join(Environment.NewLine, d.Lines.Select(Function(l) $"{l.Name} × {l.Qty}"))),
                 .PaxText = If(d.PaxCount = 1, "1 person", $"{d.PaxCount} people"),
                 .NotesText = If(String.IsNullOrWhiteSpace(d.Notes), String.Empty, d.Notes.Trim()),
-                .RemindersText = String.Join(Environment.NewLine, SlipReminders.Select(Function(r) "•  " & r)),
+                .TermsText = StudioTerms.Effective(p.TermsText),
                 .PrintedText = $"Printed {now.ToString("MMM d, yyyy", En)}, {now.ToString("h:mm tt", En)}"}
         End Function
 

@@ -67,7 +67,6 @@ Namespace Kit
         Public Shared Function StyleOf(status As AppointmentStatus) As LsPillStyle
             Select Case status
                 Case AppointmentStatus.Pending : Return LsPillStyle.Outline
-                Case AppointmentStatus.Confirmed, AppointmentStatus.CheckedIn : Return LsPillStyle.Filled
                 Case AppointmentStatus.Completed : Return LsPillStyle.Muted
                 Case AppointmentStatus.Cancelled : Return LsPillStyle.Struck
                 Case Else : Return LsPillStyle.Dashed
@@ -77,8 +76,6 @@ Namespace Kit
         Public Shared Function GlyphOf(status As AppointmentStatus) As String
             Select Case status
                 Case AppointmentStatus.Pending : Return Glyphs.Clock
-                Case AppointmentStatus.Confirmed : Return Glyphs.Check
-                Case AppointmentStatus.CheckedIn : Return Glyphs.Contact
                 Case AppointmentStatus.Completed : Return Glyphs.Completed
                 Case AppointmentStatus.Cancelled : Return Glyphs.Cancel
                 Case Else : Return Glyphs.Refresh

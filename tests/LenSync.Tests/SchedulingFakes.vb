@@ -49,7 +49,7 @@ Friend NotInheritable Class FakeAppointmentRepository
     Private _nextId As Integer = 1
 
     ''' <summary>Adds a row directly, as if another PC had booked it.</summary>
-    Public Function Seed(startAt As DateTime, minutes As Integer, Optional status As AppointmentStatus = AppointmentStatus.Confirmed,
+    Public Function Seed(startAt As DateTime, minutes As Integer, Optional status As AppointmentStatus = AppointmentStatus.Pending,
                          Optional clientId As Integer = 1, Optional refCode As String = Nothing) As FakeAppointment
         Dim a As New FakeAppointment With {
             .Id = _nextId, .RefCode = If(refCode, $"LS-SEED-{_nextId:D4}"), .ClientId = clientId, .PackageId = 1,
@@ -95,7 +95,7 @@ Friend NotInheritable Class FakeAppointmentRepository
         If ownId.HasValue Then
             own = Find(ownId.Value)
             If own Is Nothing Then Return Result(Of BookingOutcome).Fail("That appointment no longer exists. Refresh the list.")
-            If own.Status <> AppointmentStatus.Pending AndAlso own.Status <> AppointmentStatus.Confirmed Then
+            If own.Status <> AppointmentStatus.Pending Then
                 Return Result(Of BookingOutcome).Fail($"That appointment is now {StatusCodes.Display(own.Status)}, so it can't be changed.")
             End If
         End If

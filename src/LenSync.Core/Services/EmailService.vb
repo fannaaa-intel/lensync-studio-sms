@@ -172,13 +172,13 @@ Namespace Services
             Return Result.Success("Email settings saved on this PC.")
         End Function
 
-        ''' <summary>Turns emailed codes off on this PC (Forgot password goes back to "ask the Owner").</summary>
+        ''' <summary>Deactivates emailed codes on this PC (Forgot password goes back to "ask the Owner").</summary>
         Public Function Clear(session As SessionUser) As Result
             Dim allowed = Permissions.Check(session, Permission.ManageStudio)
             If Not allowed.Ok Then Return allowed
             _store.SaveEmailSettings(New EmailSettings())
-            _audit.Record(session.UserId, AuditActions.EmailSettingsChanged, "email", Nothing, "Emailed reset codes turned off (this PC)")
-            Return Result.Success("Emailed reset codes are off on this PC.")
+            _audit.Record(session.UserId, AuditActions.EmailSettingsChanged, "email", Nothing, "Emailed reset codes deactivated (this PC)")
+            Return Result.Success("Emailed reset codes are deactivated on this PC.")
         End Function
 
         ''' <summary>Sends a test email with the entered (not necessarily saved) values.</summary>

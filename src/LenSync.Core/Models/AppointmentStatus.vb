@@ -5,13 +5,12 @@ Option Infer On
 Namespace Models
 
     ''' <summary>
-    ''' Appointment lifecycle (PLAN.md §6.4, v1.2). There is no "No-show": a client who never arrives is
-    ''' Cancelled with a reason. Values match the <c>appointments.status</c> ENUM.
+    ''' Appointment lifecycle (PLAN.md §6.4, v1.7): Pending, Completed, Cancelled, Rescheduled. There is no
+    ''' "No-show" (a client who never arrives is Cancelled with a reason) and, since v1.7, no Confirmed or
+    ''' Checked-in step. Values match the <c>appointments.status</c> ENUM.
     ''' </summary>
     Public Enum AppointmentStatus
         Pending
-        Confirmed
-        CheckedIn
         Completed
         Cancelled
         Rescheduled
@@ -22,25 +21,25 @@ Namespace Models
         Private Sub New()
         End Sub
 
-        ''' <summary>Statuses that hold a time on the calendar (used by the conflict check).</summary>
-        Public Shared ReadOnly Active As AppointmentStatus() = {AppointmentStatus.Pending, AppointmentStatus.Confirmed, AppointmentStatus.CheckedIn}
+        ''' <summary>Statuses that hold a time on the calendar (used by the conflict check): Pending only.</summary>
+        Public Shared ReadOnly Active As AppointmentStatus() = {AppointmentStatus.Pending}
 
         Public Shared Function ToDb(s As AppointmentStatus) As String
             Select Case s
                 Case AppointmentStatus.Pending : Return "PENDING"
-                Case AppointmentStatus.Confirmed : Return "CONFIRMED"
-                Case AppointmentStatus.CheckedIn : Return "CHECKED_IN"
                 Case AppointmentStatus.Completed : Return "COMPLETED"
                 Case AppointmentStatus.Cancelled : Return "CANCELLED"
                 Case Else : Return "RESCHEDULED"
             End Select
         End Function
 
+        ''' <summary>
+        ''' Reads a stored status. The pre-v1.7 codes CONFIRMED and CHECKED_IN (an unmigrated database or an
+        ''' older backup) read as Pending, which is what the v1.7 upgrade turns them into.
+        ''' </summary>
         Public Shared Function FromDb(code As String) As AppointmentStatus
             Select Case If(code, String.Empty).ToUpperInvariant()
-                Case "PENDING" : Return AppointmentStatus.Pending
-                Case "CONFIRMED" : Return AppointmentStatus.Confirmed
-                Case "CHECKED_IN" : Return AppointmentStatus.CheckedIn
+                Case "PENDING", "CONFIRMED", "CHECKED_IN" : Return AppointmentStatus.Pending
                 Case "COMPLETED" : Return AppointmentStatus.Completed
                 Case "CANCELLED" : Return AppointmentStatus.Cancelled
                 Case "RESCHEDULED" : Return AppointmentStatus.Rescheduled
@@ -49,10 +48,7 @@ Namespace Models
         End Function
 
         Public Shared Function Display(s As AppointmentStatus) As String
-            Select Case s
-                Case AppointmentStatus.CheckedIn : Return "Checked-in"
-                Case Else : Return s.ToString()
-            End Select
+            Return s.ToString()
         End Function
 
     End Class

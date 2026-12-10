@@ -25,17 +25,17 @@ Public Class FrontDeskTests
     <TestMethod>
     Public Sub Kpis_CountToday_PendingTodayAndTomorrow_ThisWeek_AndThirtyDayCancellations()
         Dim totals = New List(Of DayStatusTotal) From {
-            T(Today, AppointmentStatus.Pending, 1), T(Today, AppointmentStatus.Confirmed, 2), T(Today, AppointmentStatus.Completed, 1),
+            T(Today, AppointmentStatus.Pending, 1), T(Today, AppointmentStatus.Completed, 2), T(Today, AppointmentStatus.Completed, 1),
             T(Today, AppointmentStatus.Cancelled, 1),
             T(Today.AddDays(1), AppointmentStatus.Pending, 2),          ' Sunday: still this week, and tomorrow
             T(Today.AddDays(2), AppointmentStatus.Pending, 5),          ' next Monday: neither
-            T(Today.AddDays(-4), AppointmentStatus.Confirmed, 1),       ' Tuesday this week
+            T(Today.AddDays(-4), AppointmentStatus.Completed, 1),       ' Tuesday this week
             T(Today.AddDays(-26), AppointmentStatus.Cancelled, 2), T(Today.AddDays(-26), AppointmentStatus.Completed, 3),
             T(Today.AddDays(-26), AppointmentStatus.Rescheduled, 4),    ' replaced by another booking: not counted
             T(Today.AddDays(-41), AppointmentStatus.Cancelled, 9)}      ' older than 30 days
         Dim k = FrontDeskService.BuildKpis(totals, Today)
-        Assert.AreEqual(4, k.TodaySessions, "Pending, Confirmed and Completed today; not the cancelled one")
-        Assert.AreEqual(3, k.PendingConfirmations)
+        Assert.AreEqual(4, k.TodaySessions, "Pending and Completed today; not the cancelled one")
+        Assert.AreEqual(3, k.PendingConfirmations, "Pending today (1) and tomorrow (2)")
         Assert.AreEqual(7, k.WeekSessions)
         Assert.AreEqual(3, k.CancelledLast30, "Cancelled today and 26 days ago; not the one 41 days ago")
     End Sub
@@ -54,7 +54,7 @@ Public Class FrontDeskTests
         Dim a = b.Book(Bench.At(sat, 10, 0))
         b.Book(Bench.At(sat, 11, 0))
         b.Book(Bench.At(sat.AddDays(1), 10, 0))
-        Assert.IsTrue(b.Appointments.Confirm(Sessions.Staff, a.AppointmentId).Ok)
+        Assert.IsTrue(b.Appointments.Complete(Sessions.Staff, a.AppointmentId).Ok)
         Dim c = b.Book(Bench.At(sat, 15, 0))
         Assert.IsTrue(b.Appointments.Cancel(Sessions.Staff, c.AppointmentId, "Client asked to cancel").Ok)
         Dim k = Desk(b).GetKpis()
@@ -83,7 +83,8 @@ Public Class FrontDeskTests
         Dim a = b.Book(Bench.At(tue, 9, 0), Bench.Family)
         b.Book(Bench.At(tue, 10, 0), Bench.Family)
         Dim c = b.Book(Bench.At(tue, 11, 0), Bench.Family)
-        Assert.IsTrue(b.Appointments.Confirm(Sessions.Staff, a.AppointmentId).Ok)
+        b.Clock.SetNow(Bench.At(tue, 9, 40))   ' Complete is allowed from the session day on
+        Assert.IsTrue(b.Appointments.Complete(Sessions.Staff, a.AppointmentId).Ok)
         Assert.IsTrue(b.Appointments.Cancel(Sessions.Staff, c.AppointmentId, "Did not arrive").Ok)
 
         Dim m = Desk(b).GetMonth(tue)
@@ -136,8 +137,8 @@ Public Class FrontDeskTests
         Dim b As New Bench()
         Dim later = b.Book(Bench.At(Today.AddDays(1), 11, 0))
         Dim first = b.Book(Bench.At(Today, 10, 0))
-        Dim confirmed = b.Book(Bench.At(Today.AddDays(1), 9, 0))
-        Assert.IsTrue(b.Appointments.Confirm(Sessions.Staff, confirmed.AppointmentId).Ok)
+        Dim cancelled = b.Book(Bench.At(Today.AddDays(1), 9, 0))
+        Assert.IsTrue(b.Appointments.Cancel(Sessions.Staff, cancelled.AppointmentId, "Client asked to cancel").Ok)
         b.Book(Bench.Tue.AddHours(10))                                     ' next week
         b.Repo.Seed(Bench.At(Today.AddDays(-1), 10, 0), 15, AppointmentStatus.Pending)   ' yesterday
         Dim list = Desk(b).NeedsConfirmation()
@@ -150,7 +151,7 @@ Public Class FrontDeskTests
         StringAssert.StartsWith(m, "Hi Rhea! ")
         StringAssert.Contains(m, "Harbor Light Photo Studio")
         StringAssert.Contains(m, "Family / Barkada")
-        StringAssert.Contains(m, "Sat, Dec 12 at 2:15 PM")
+        StringAssert.Contains(m, "Sat, Dec 12, 2026 at 2:15 PM")
         StringAssert.Contains(m, "LS-2612-0042")
         Assert.IsFalse(m.Contains("Agustin"), "Only the first name is used")
     End Sub
@@ -188,7 +189,7 @@ Public Class FrontDeskTests
         StringAssert.Contains(s.AddonsText, "Additional 10 minutes × 1")
         StringAssert.Contains(s.AddonsText, "Additional pax × 2")
         Assert.IsNull(s.Logo, "No logo in the profile: the app draws its own mark")
-        Assert.AreEqual(FrontDeskService.SlipReminders.Length, s.RemindersText.Split({Environment.NewLine}, StringSplitOptions.None).Length)
+        Assert.AreEqual(StudioTerms.Standard, s.TermsText, "No terms saved: the standard terms print")
         Dim all = String.Join("|", s.StudioLines, s.TimeText, s.PackageText, s.AddonsText, s.NotesText)
         Assert.IsFalse(all.Contains("₱"), "The slip isn't a receipt")
         Assert.IsNull(Desk(b).GetSlip(999))

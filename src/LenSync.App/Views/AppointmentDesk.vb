@@ -14,7 +14,7 @@ Namespace Views
 
     ''' <summary>
     ''' The appointment actions every front-desk view offers (Appointments, Today, Calendar, Availability), in one
-    ''' place: the booking / edit / reschedule drawer, cancel with a reason, Confirm → Check in → Complete, the
+    ''' place: the booking / edit / reschedule drawer, cancel with a reason, Mark completed, the
     ''' printed slip and the confirmation message. Drawers slide over the host view. After any change it raises
     ''' <see cref="Changed"/> (the host reloads) and tells the other views through
     ''' <see cref="AppServices.NotifyScheduleChanged"/>.
@@ -58,8 +58,12 @@ Namespace Views
         Public Sub Run(action As AppointmentActions, d As AppointmentDetail)
             If d Is Nothing OrElse action = AppointmentActions.None Then Return
             Select Case action
-                Case AppointmentActions.Confirm, AppointmentActions.CheckIn, AppointmentActions.Complete
-                    MoveStatus(action, d.AppointmentId)
+                Case AppointmentActions.Complete
+                    ' Completed is final (v1.7: Pending → Completed in one step), so ask first.
+                    If Not LsDialog.Confirm(_host.FindForm(), $"Mark {d.RefCode} completed?",
+                                            $"{d.ClientName}'s session on {AppointmentService.Moment(d.StartAt)} is recorded as done. This can't be undone.",
+                                            "Mark completed", "Not yet") Then Return
+                    MarkCompleted(d.AppointmentId)
                 Case AppointmentActions.Edit, AppointmentActions.Reschedule
                     Dim mode = If(action = AppointmentActions.Edit, AppointmentDrawerMode.Edit, AppointmentDrawerMode.Reschedule)
                     Dim drawer As New AppointmentDrawer(_svc, _user, mode, d)
@@ -75,16 +79,10 @@ Namespace Views
             End Select
         End Sub
 
-        ''' <summary>Confirm, Check in or Complete without a drawer.</summary>
-        Public Sub MoveStatus(action As AppointmentActions, appointmentId As Integer)
+        ''' <summary>Marks a Pending appointment Completed without a drawer.</summary>
+        Public Sub MarkCompleted(appointmentId As Integer)
             Dim r As Result = Nothing
-            If Not Attempt(Sub()
-                               Select Case action
-                                   Case AppointmentActions.Confirm : r = _svc.Appointments.Confirm(_user, appointmentId)
-                                   Case AppointmentActions.CheckIn : r = _svc.Appointments.CheckIn(_user, appointmentId)
-                                   Case Else : r = _svc.Appointments.Complete(_user, appointmentId)
-                               End Select
-                           End Sub, "The appointment wasn't changed.") Then Return
+            If Not Attempt(Sub() r = _svc.Appointments.Complete(_user, appointmentId), "The appointment wasn't changed.") Then Return
             If Not r.Ok Then
                 LsDialog.Warning(_host.FindForm(), "Not changed", r.Message)
                 RaiseEvent Changed(appointmentId)   ' it changed elsewhere: show the current state

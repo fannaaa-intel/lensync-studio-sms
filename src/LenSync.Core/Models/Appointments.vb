@@ -9,7 +9,7 @@ Namespace Models
     ' for the same time, so there is no set or lane anywhere in these types.
     ' =====================================================================================
 
-    ''' <summary>An active appointment (Pending, Confirmed or Checked-in) that holds time on the calendar.</summary>
+    ''' <summary>An active (Pending) appointment that holds time on the calendar.</summary>
     Public Class BusyBlock
         Public Property AppointmentId As Integer
         Public Property RefCode As String = String.Empty

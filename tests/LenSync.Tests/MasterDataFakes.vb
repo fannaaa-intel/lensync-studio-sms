@@ -74,17 +74,40 @@ Friend NotInheritable Class FakeCatalogRepository
         Return Packages.Any(Function(p) String.Equals(p.Name, name, StringComparison.OrdinalIgnoreCase) AndAlso (Not excludeId.HasValue OrElse p.PackageId <> excludeId.Value))
     End Function
 
+    ''' <summary>Stored poster photos, like the photo column (lists carry HasPhoto only).</summary>
+    Public ReadOnly Photos As New Dictionary(Of Integer, Byte())
+
     Public Function InsertPackage(p As Package, audit As AuditEntry) As Integer Implements ICatalogRepository.InsertPackage
         p.PackageId = Packages.Count + 1
+        StorePhoto(p)
         Packages.Add(p)
         Audits.Add(audit)
         Return p.PackageId
     End Function
 
     Public Sub UpdatePackage(p As Package, audit As AuditEntry) Implements ICatalogRepository.UpdatePackage
+        StorePhoto(p)
         Packages(Packages.FindIndex(Function(x) x.PackageId = p.PackageId)) = p
         Audits.Add(audit)
     End Sub
+
+    Private Sub StorePhoto(p As Package)
+        If p.PhotoChanged Then
+            If p.Photo Is Nothing Then Photos.Remove(p.PackageId) Else Photos(p.PackageId) = p.Photo
+        End If
+        p.HasPhoto = Photos.ContainsKey(p.PackageId)
+        p.Photo = Nothing
+        p.PhotoChanged = False
+    End Sub
+
+    Public Function GetPackagePhoto(packageId As Integer) As Byte() Implements ICatalogRepository.GetPackagePhoto
+        Dim b As Byte() = Nothing
+        Return If(Photos.TryGetValue(packageId, b), b, Nothing)
+    End Function
+
+    Public Function ListPackagePhotos() As Dictionary(Of Integer, Byte()) Implements ICatalogRepository.ListPackagePhotos
+        Return New Dictionary(Of Integer, Byte())(Photos)
+    End Function
 
     Public Sub SetPackageActive(packageId As Integer, active As Boolean, audit As AuditEntry) Implements ICatalogRepository.SetPackageActive
         GetPackage(packageId).IsActive = active

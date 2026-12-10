@@ -13,7 +13,7 @@ Namespace Views
     ''' <summary>
     ''' One appointment in the shell's inspector: code and status, client, when, package and add-ons, quoted
     ''' amount, links to the booking it replaced or was replaced by, the next step of the workflow as the main
-    ''' button (Confirm → Check in → Complete), Edit / Reschedule / Cancel, then the status history.
+    ''' button (Mark completed, from the session day on), Edit / Reschedule / Cancel, then the status history.
     ''' </summary>
     Public NotInheritable Class AppointmentInspector
         Inherits Panel
@@ -32,7 +32,7 @@ Namespace Views
         Private ReadOnly btnSlip As New LsButton With {.Text = "Print slip", .Kind = LsButtonKind.Secondary, .Glyph = Glyphs.Print}
         Private ReadOnly btnCopyMsg As New LsButton With {.Text = "Copy message", .Kind = LsButtonKind.Secondary, .Glyph = Glyphs.Copy}
         Private _primaryAction As AppointmentActions
-        Private _emptyHint As String = "Select an appointment in the list to see its details and move it along: confirm, check in, complete, reschedule or cancel."
+        Private _emptyHint As String = "Select an appointment in the list to see its details: mark it completed, reschedule or cancel it."
 
         Public Event ActionRequested(action As AppointmentActions)
         Public Event OpenRequested(appointmentId As Integer)
@@ -76,12 +76,8 @@ Namespace Views
             _detail = d
             _actions = If(d Is Nothing, AppointmentActions.None, actions)
             _primaryAction = AppointmentActions.None
-            If Has(AppointmentActions.Confirm) Then
-                _primaryAction = AppointmentActions.Confirm : btnPrimary.Text = "Confirm" : btnPrimary.Glyph = Glyphs.Check
-            ElseIf Has(AppointmentActions.CheckIn) Then
-                _primaryAction = AppointmentActions.CheckIn : btnPrimary.Text = "Check in" : btnPrimary.Glyph = Glyphs.Contact
-            ElseIf Has(AppointmentActions.Complete) Then
-                _primaryAction = AppointmentActions.Complete : btnPrimary.Text = "Complete" : btnPrimary.Glyph = Glyphs.Completed
+            If Has(AppointmentActions.Complete) Then
+                _primaryAction = AppointmentActions.Complete : btnPrimary.Text = "Mark completed" : btnPrimary.Glyph = Glyphs.Completed
             End If
             btnPrimary.Visible = _primaryAction <> AppointmentActions.None
             btnEdit.Visible = Has(AppointmentActions.Edit)
@@ -89,7 +85,7 @@ Namespace Views
             btnCancelAppt.Visible = Has(AppointmentActions.Cancel)
             ' A slip for any booking that still happens or happened; the confirmation text only before the session.
             btnSlip.Visible = d IsNot Nothing AndAlso d.Status <> AppointmentStatus.Cancelled AndAlso d.Status <> AppointmentStatus.Rescheduled
-            btnCopyMsg.Visible = d IsNot Nothing AndAlso (d.Status = AppointmentStatus.Pending OrElse d.Status = AppointmentStatus.Confirmed)
+            btnCopyMsg.Visible = d IsNot Nothing AndAlso d.Status = AppointmentStatus.Pending
             PerformLayout()
             Invalidate()
         End Sub

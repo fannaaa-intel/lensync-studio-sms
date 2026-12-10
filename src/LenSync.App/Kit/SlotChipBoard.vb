@@ -239,7 +239,7 @@ Namespace Kit
                 PaintEmpty(g, Glyphs.Calendar, _hint, Nothing)
                 Return
             End If
-            Dim head = $"{_day.Date.ToString("ddd, MMM d", _en)} · {_packageName} ({_day.DurationMin} min)"
+            Dim head = $"{_day.Date.ToString("ddd, MMM d, yyyy", _en)} · {_packageName} ({_day.DurationMin} min)"
             Select Case _day.State
                 Case DayState.Closed
                     Gfx.Text(g, head, Theme.BodyBold, Theme.Ink, New Rectangle(0, 0, w, Theme.Dpi(28)))
@@ -305,7 +305,7 @@ Namespace Kit
             End If
             _jump = Rectangle.Empty
             If _day IsNot Nothing AndAlso _nextFree.HasValue AndAlso _day.State <> DayState.Past Then
-                Dim text = $"Next free day: {_nextFree.Value.ToString("ddd, MMM d", _en)}"
+                Dim text = $"Next free day: {_nextFree.Value.ToString("ddd, MMM d, yyyy", _en)}"
                 Dim jw = Gfx.MeasureLine(text, Theme.Label).Width + Theme.Dpi(40)
                 _jump = New Rectangle(tx, y + Theme.Dpi(50), jw, Theme.Dpi(32))
                 Gfx.FillRounded(g, If(_hoverJump, Theme.Charcoal, Theme.Ink), _jump, Theme.DpiF(Theme.RadiusSmall))

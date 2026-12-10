@@ -401,7 +401,7 @@ Public Class AvailabilityTests
         Dim day = rig.Availability.GetDay(Bench.Tue, 30)
         Dim text = AvailabilityService.CopyText(day, "Family / Barkada")
         Dim en = Globalization.CultureInfo.GetCultureInfo("en-US")
-        Assert.AreEqual($"Available on {Bench.Tue.ToString("ddd, MMM d", en)} for Family / Barkada (30 min): 5:05, 5:15, 5:30 PM", text)
+        Assert.AreEqual($"Available on {Bench.Tue.ToString("ddd, MMM d, yyyy", en)} for Family / Barkada (30 min): 5:05, 5:15, 5:30 PM", text)
         Assert.IsFalse(text.Contains("Rhea"))
         rig.Repo.Seed(Bench.At(Bench.Tue.AddDays(1), 9, 0), 540)
         StringAssert.StartsWith(AvailabilityService.CopyText(rig.Availability.GetDay(Bench.Tue.AddDays(1), 30), "Family / Barkada"), "Sorry,")
@@ -493,50 +493,47 @@ Public Class AppointmentServiceTests
     <TestMethod>
     Public Sub Workflow_TransitionTable()
         Dim allowedMoves = {
-            (AppointmentStatus.Pending, AppointmentStatus.Confirmed), (AppointmentStatus.Pending, AppointmentStatus.Cancelled),
-            (AppointmentStatus.Pending, AppointmentStatus.Rescheduled), (AppointmentStatus.Confirmed, AppointmentStatus.CheckedIn),
-            (AppointmentStatus.Confirmed, AppointmentStatus.Cancelled), (AppointmentStatus.Confirmed, AppointmentStatus.Rescheduled),
-            (AppointmentStatus.CheckedIn, AppointmentStatus.Completed)}
+            (AppointmentStatus.Pending, AppointmentStatus.Completed), (AppointmentStatus.Pending, AppointmentStatus.Cancelled),
+            (AppointmentStatus.Pending, AppointmentStatus.Rescheduled)}
         Dim all = [Enum].GetValues(GetType(AppointmentStatus)).Cast(Of AppointmentStatus)().ToArray()
+        CollectionAssert.AreEqual({AppointmentStatus.Pending, AppointmentStatus.Completed, AppointmentStatus.Cancelled, AppointmentStatus.Rescheduled}, all,
+                                  "v1.7: exactly four statuses.")
         For Each f In all
             For Each t In all
                 Assert.AreEqual(allowedMoves.Contains((f, t)), StatusWorkflow.CanMove(f, t), $"{f} → {t}")
             Next
         Next
         Assert.IsTrue(StatusWorkflow.IsFinal(AppointmentStatus.Completed))
-        Assert.IsFalse(StatusWorkflow.IsFinal(AppointmentStatus.CheckedIn))
+        Assert.IsFalse(StatusWorkflow.IsFinal(AppointmentStatus.Pending))
     End Sub
 
     <TestMethod>
-    Public Sub Workflow_ConfirmCheckInComplete_LogsEveryStep_CheckInOnlyOnTheDay()
+    Public Sub Workflow_PendingToCompleted_OnlyFromTheSessionDay_AndLogged()
         Dim rig As New Bench()
         Dim a = rig.Book(Bench.At(Bench.Tue, 10, 0))
-        Assert.IsFalse(rig.Appointments.CheckIn(Sessions.Staff, a.AppointmentId).Ok, "Pending can't be checked in.")
-        Assert.IsTrue(rig.Appointments.Confirm(Sessions.Staff, a.AppointmentId).Ok)
-        Dim early = rig.Appointments.CheckIn(Sessions.Staff, a.AppointmentId)
-        Assert.IsFalse(early.Ok)
-        StringAssert.Contains(early.Message, "on the day")
-        rig.Clock.SetNow(Bench.At(Bench.Tue, 9, 50))
-        Assert.IsTrue(rig.Appointments.CheckIn(Sessions.Staff, a.AppointmentId).Ok)
-        Assert.IsFalse(rig.Appointments.Cancel(Sessions.Staff, a.AppointmentId, "Changed mind").Ok, "Checked-in can only be completed.")
+        Dim early = rig.Appointments.Complete(Sessions.Staff, a.AppointmentId)
+        Assert.IsFalse(early.Ok, "Not before the session's day.")
+        StringAssert.Contains(early.Message, "day of the session")
+        rig.Clock.SetNow(Bench.At(Bench.Tue, 10, 20))
         Assert.IsTrue(rig.Appointments.Complete(Sessions.Staff, a.AppointmentId).Ok)
-        Assert.IsFalse(rig.Appointments.Confirm(Sessions.Staff, a.AppointmentId).Ok, "Completed is final.")
+        Assert.IsFalse(rig.Appointments.Cancel(Sessions.Staff, a.AppointmentId, "Changed mind").Ok, "Completed is final.")
+        Assert.IsFalse(rig.Appointments.Complete(Sessions.Staff, a.AppointmentId).Ok, "Completed is final.")
         Dim log = rig.Appointments.GetDetail(a.AppointmentId).Log
-        CollectionAssert.AreEqual({AppointmentStatus.Pending, AppointmentStatus.Confirmed, AppointmentStatus.CheckedIn, AppointmentStatus.Completed},
-                                  log.Select(Function(l) l.ToStatus).ToArray())
-        Assert.AreEqual(AppointmentStatus.CheckedIn, log.Last().FromStatus)
-        Assert.AreEqual(4, rig.Repo.Audits.Count)
+        CollectionAssert.AreEqual({AppointmentStatus.Pending, AppointmentStatus.Completed}, log.Select(Function(l) l.ToStatus).ToArray())
+        Assert.AreEqual(AppointmentStatus.Pending, log.Last().FromStatus)
+        Assert.AreEqual(2, rig.Repo.Audits.Count)
     End Sub
 
     <TestMethod>
     Public Sub AllowedActions_FollowStatusAndDay()
         Dim tue = Bench.At(Bench.Tue, 10, 0)
-        Assert.AreEqual(AppointmentActions.Confirm Or AppointmentActions.Cancel Or AppointmentActions.Reschedule Or AppointmentActions.Edit,
-                        StatusWorkflow.Allowed(AppointmentStatus.Pending, tue, Bench.BaseNow))
-        Assert.AreEqual(0, CInt(StatusWorkflow.Allowed(AppointmentStatus.Confirmed, tue, Bench.BaseNow) And AppointmentActions.CheckIn))
-        Assert.AreNotEqual(0, CInt(StatusWorkflow.Allowed(AppointmentStatus.Confirmed, tue, Bench.Tue) And AppointmentActions.CheckIn))
-        Assert.AreEqual(AppointmentActions.Complete, StatusWorkflow.Allowed(AppointmentStatus.CheckedIn, tue, Bench.Tue))
+        Assert.AreEqual(AppointmentActions.Cancel Or AppointmentActions.Reschedule Or AppointmentActions.Edit,
+                        StatusWorkflow.Allowed(AppointmentStatus.Pending, tue, Bench.BaseNow), "No Complete before the day.")
+        Assert.AreEqual(AppointmentActions.Complete Or AppointmentActions.Cancel Or AppointmentActions.Reschedule Or AppointmentActions.Edit,
+                        StatusWorkflow.Allowed(AppointmentStatus.Pending, tue, Bench.Tue))
+        Assert.AreEqual(AppointmentActions.None, StatusWorkflow.Allowed(AppointmentStatus.Completed, tue, Bench.Tue))
         Assert.AreEqual(AppointmentActions.None, StatusWorkflow.Allowed(AppointmentStatus.Cancelled, tue, Bench.Tue))
+        Assert.AreEqual(AppointmentActions.None, StatusWorkflow.Allowed(AppointmentStatus.Rescheduled, tue, Bench.Tue))
     End Sub
 
     <TestMethod>
@@ -563,7 +560,7 @@ Public Class AppointmentServiceTests
         Dim a = rig.Book(Bench.At(Bench.Tue, 10, 0))
         ' Another PC cancels between this PC reading the row and writing it.
         Dim row = rig.Repo.Find(a.AppointmentId)
-        Dim raced = rig.Repo.ChangeStatus(a.AppointmentId, AppointmentStatus.Confirmed, AppointmentStatus.CheckedIn, Nothing, Nothing, 1, Nothing)
+        Dim raced = rig.Repo.ChangeStatus(a.AppointmentId, AppointmentStatus.Completed, AppointmentStatus.Cancelled, Nothing, Nothing, 1, Nothing)
         Assert.IsFalse(raced, "The expected 'from' status no longer matches.")
         Assert.AreEqual(AppointmentStatus.Pending, row.Status)
     End Sub
@@ -572,7 +569,6 @@ Public Class AppointmentServiceTests
     Public Sub Reschedule_LinksBothWays_NewRefCode_AndMayOverlapItsOwnOldTime()
         Dim rig As New Bench()
         Dim a = rig.Book(Bench.At(Bench.Tue, 10, 0), Bench.Family)
-        Assert.IsTrue(rig.Appointments.Confirm(Sessions.Staff, a.AppointmentId).Ok)
         Dim r = rig.Appointments.Reschedule(Sessions.Staff, a.AppointmentId, rig.Input(Bench.At(Bench.Tue, 10, 15), Bench.Family, clientId:=2))
         Assert.IsTrue(r.Ok, r.Message)
         Assert.AreNotEqual(a.RefCode, r.Value.RefCode)
@@ -583,7 +579,7 @@ Public Class AppointmentServiceTests
         Assert.AreEqual(a.AppointmentId, newD.RescheduledFromId)
         Assert.AreEqual(1, newD.ClientId, "A reschedule keeps the client.")
         Assert.AreEqual(AppointmentStatus.Pending, newD.Status)
-        Assert.AreEqual(AppointmentStatus.Confirmed, oldD.Log.Last().FromStatus)
+        Assert.AreEqual(AppointmentStatus.Pending, oldD.Log.Last().FromStatus)
         StringAssert.Contains(newD.Log.Single().Remark, a.RefCode)
         Assert.IsFalse(rig.Availability.GetDay(Bench.Tue, 30).FreeStarts.Contains(Bench.At(Bench.Tue, 10, 15)))
         Assert.IsTrue(rig.Availability.GetDay(Bench.Tue, 15).FreeStarts.Contains(Bench.At(Bench.Tue, 9, 50)), "The old 10:00 hold is released.")
@@ -639,7 +635,6 @@ Public Class AppointmentServiceTests
     Public Sub Edit_TodaysStartedSession_NotesStillSave()
         Dim rig As New Bench()
         Dim a = rig.Book(Bench.At(Bench.Tue, 10, 0))
-        Assert.IsTrue(rig.Appointments.Confirm(Sessions.Staff, a.AppointmentId).Ok)
         rig.Clock.SetNow(Bench.At(Bench.Tue, 10, 10))
         Dim edit = rig.Input(Bench.At(Bench.Tue, 10, 0)) : edit.AppointmentId = a.AppointmentId : edit.Notes = "Late by 5 min"
         Dim r = rig.Appointments.Update(Sessions.Staff, edit)

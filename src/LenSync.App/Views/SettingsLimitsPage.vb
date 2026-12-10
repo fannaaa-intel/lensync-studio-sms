@@ -25,7 +25,7 @@ Namespace Views
         Private ReadOnly crdEveryDay As New LsCard With {.HasShadow = False, .Heading = "Every day"}
         Private ReadOnly ntcReadOnly As New LsNotice()
         Private ReadOnly lblEveryHint As LsText = LsText.Para(
-            "The most sessions the studio takes on any open day. Pending, Confirmed and Checked-in sessions count; cancelled ones don't. Leave it blank for no limit: then the opening hours decide how many fit.", Theme.Hint)
+            "The most sessions the studio takes on any open day. Booked (Pending) sessions count; cancelled ones don't. Leave it blank for no limit: then the opening hours decide how many fit.", Theme.Hint)
         Private ReadOnly txtEveryDay As New LsInput With {.LabelText = "Most sessions a day", .MaxLength = 2, .Placeholder = "No limit"}
         Private ReadOnly btnSaveEvery As New LsButton With {.Text = "Save limit", .Kind = LsButtonKind.Primary, .Glyph = Glyphs.Check}
 

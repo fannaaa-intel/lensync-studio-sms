@@ -147,8 +147,28 @@ Public Class SchemaScriptTests
         For Each s In [Enum].GetValues(GetType(AppointmentStatus)).Cast(Of AppointmentStatus)()
             Assert.AreEqual(s, StatusCodes.FromDb(StatusCodes.ToDb(s)))
         Next
-        Assert.AreEqual("Checked-in", StatusCodes.Display(AppointmentStatus.CheckedIn))
-        Assert.AreEqual(3, StatusCodes.Active.Length)
+        CollectionAssert.AreEqual({AppointmentStatus.Pending}, StatusCodes.Active)
+    End Sub
+
+    <TestMethod>
+    Public Sub StatusCodes_RetiredCodesReadAsPending()
+        ' v1.7: an unmigrated database or an older backup may still hold these.
+        Assert.AreEqual(AppointmentStatus.Pending, StatusCodes.FromDb("CONFIRMED"))
+        Assert.AreEqual(AppointmentStatus.Pending, StatusCodes.FromDb("checked_in"))
+        Assert.ThrowsException(Of ArgumentOutOfRangeException)(Function() StatusCodes.FromDb("NO_SHOW"))
+    End Sub
+
+    <TestMethod>
+    Public Sub Schema_StatusEnumsHoldOnlyTheFourStatuses()
+        Dim schema = SqlScripts.ReadResource(SqlScripts.SchemaResource)
+        StringAssert.Contains(schema, SqlScripts.StatusEnum)
+        Assert.IsFalse(schema.Contains("CONFIRMED") OrElse schema.Contains("CHECKED_IN"), "schema.sql still lists a retired status.")
+        Assert.AreEqual(3, SqlScripts.UpgradeEnums.Length)
+        For Each c In SqlScripts.UpgradeEnums
+            StringAssert.StartsWith(c.Definition, SqlScripts.StatusEnum)
+        Next
+        ' The data step runs before the ALTERs and only ever UPDATEs (never deletes).
+        Assert.IsTrue(SqlScripts.RetireStatusStatements.All(Function(s) s.StartsWith("UPDATE ", StringComparison.Ordinal)))
     End Sub
 
 End Class

@@ -20,7 +20,7 @@ Namespace Models
 
     ''' <summary>The four KPI cards of the Today board.</summary>
     Public Class FrontDeskKpis
-        ''' <summary>Today's sessions that hold or held time (Pending, Confirmed, Checked-in, Completed).</summary>
+        ''' <summary>Today's sessions that hold or held time (Pending, Completed).</summary>
         Public Property TodaySessions As Integer
         ''' <summary>Pending appointments today and tomorrow.</summary>
         Public Property PendingConfirmations As Integer
@@ -33,7 +33,7 @@ Namespace Models
     ''' <summary>One day of the bookings calendar (month view).</summary>
     Public Class CalendarDay
         Public Property [Date] As DateTime
-        ''' <summary>Sessions that hold or held time: Pending, Confirmed, Checked-in, Completed.</summary>
+        ''' <summary>Sessions that hold or held time: Pending and Completed.</summary>
         Public Property Sessions As Integer
         Public Property Pending As Integer
         Public Property Cancelled As Integer
@@ -89,7 +89,7 @@ Namespace Models
         Public Property ClosesAt As TimeSpan?
         ''' <summary>Why the studio is closed, or Nothing when it's open.</summary>
         Public Property ClosedReason As String
-        ''' <summary>Pending, Confirmed, Checked-in and Completed sessions, by start time.</summary>
+        ''' <summary>Pending and Completed sessions, by start time.</summary>
         Public Property Items As New List(Of AppointmentListItem)
 
         Public ReadOnly Property IsClosed As Boolean
@@ -119,7 +119,8 @@ Namespace Models
         Public Property AddonsText As String = String.Empty
         Public Property PaxText As String = String.Empty
         Public Property NotesText As String = String.Empty
-        Public Property RemindersText As String = String.Empty
+        ''' <summary>The studio's terms and conditions, one point a line (v1.7: the old Reminders are part of them).</summary>
+        Public Property TermsText As String = String.Empty
         Public Property PrintedText As String = String.Empty
     End Class
 

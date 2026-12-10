@@ -39,7 +39,45 @@ Namespace Data
         ''' <summary>Columns added after v1.3, as (table, column, definition placed after the named column).</summary>
         Public Shared ReadOnly UpgradeColumns As (Table As String, Column As String, Definition As String)() = {
             ("users", "email", "VARCHAR(120) NULL AFTER full_name"),
-            ("studio_profile", "max_sessions_per_day", "TINYINT UNSIGNED NULL AFTER idle_lock_min")}
+            ("studio_profile", "max_sessions_per_day", "TINYINT UNSIGNED NULL AFTER idle_lock_min"),
+            ("studio_profile", "terms_text", "TEXT NULL COMMENT 'v1.7: slip terms and conditions, NULL = the standard text' AFTER max_sessions_per_day"),
+            ("packages", "enhanced_photos", "TINYINT UNSIGNED NOT NULL DEFAULT 0 COMMENT 'v1.7: edited photos included' AFTER prints_included"),
+            ("packages", "raw_softcopy", "TINYINT(1) NOT NULL DEFAULT 1 COMMENT 'v1.7: 1 = soft copy of all raw photos' AFTER enhanced_photos"),
+            ("packages", "photo", "MEDIUMBLOB NULL COMMENT 'v1.7: poster photo, JPEG or PNG, at most 1200 px and 1 MB' AFTER description")}
+
+        ''' <summary>
+        ''' Statements run once, right after a column in <see cref="UpgradeColumns"/> is added ("table.column" → SQL).
+        ''' v1.7: the seeded Self-Love / Solo package gets its poster inclusions (1 printed copy, 10 enhanced photos),
+        ''' but only while the row still has the original seed values, so an Owner's own edits are never overwritten.
+        ''' </summary>
+        Public Shared ReadOnly UpgradeFollowUps As New Dictionary(Of String, String())(StringComparer.OrdinalIgnoreCase) From {
+            {"packages.enhanced_photos", {
+                "UPDATE packages SET enhanced_photos = 10, prints_included = 1 " &
+                "WHERE name = 'Self-Love / Solo' AND base_price = 300.00 AND duration_min = 15 AND pax_included = 1 " &
+                "AND prints_included = 0 AND enhanced_photos = 0"}}}
+
+        ''' <summary>v1.7: the four appointment statuses (Confirmed and Checked-in were folded into Pending).</summary>
+        Public Const StatusEnum As String = "ENUM('PENDING','COMPLETED','CANCELLED','RESCHEDULED')"
+
+        ''' <summary>Pre-v1.7 status codes. Rows that hold them are turned into PENDING before the ENUMs are narrowed.</summary>
+        Public Shared ReadOnly RetiredStatuses As String() = {"CONFIRMED", "CHECKED_IN"}
+
+        ''' <summary>Status columns narrowed in v1.7, as (table, column, full new definition).</summary>
+        Public Shared ReadOnly UpgradeEnums As (Table As String, Column As String, Definition As String)() = {
+            ("appointments", "status", StatusEnum & " NOT NULL DEFAULT 'PENDING'"),
+            ("appointment_status_log", "from_status", StatusEnum & " NULL COMMENT 'NULL on create'"),
+            ("appointment_status_log", "to_status", StatusEnum & " NOT NULL")}
+
+        ''' <summary>
+        ''' v1.7 data step, run before the ENUMs are narrowed (never deletes a row). A log entry that recorded a
+        ''' Confirm or Check-in keeps what happened in its remark, so the history still reads sensibly.
+        ''' </summary>
+        Public Shared ReadOnly RetireStatusStatements As String() = {
+            "UPDATE appointments SET status = 'PENDING' WHERE status IN ('CONFIRMED','CHECKED_IN')",
+            "UPDATE appointment_status_log SET " &
+            "remark = COALESCE(remark, CASE to_status WHEN 'CONFIRMED' THEN 'Confirmed (before v1.7)' ELSE 'Checked in (before v1.7)' END), " &
+            "to_status = 'PENDING' WHERE to_status IN ('CONFIRMED','CHECKED_IN')",
+            "UPDATE appointment_status_log SET from_status = 'PENDING' WHERE from_status IN ('CONFIRMED','CHECKED_IN')"}
 
         Public Shared Function ReadResource(name As String) As String
             Dim asm = GetType(SqlScripts).Assembly

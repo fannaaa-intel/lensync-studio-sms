@@ -14,7 +14,7 @@ Read `PLAN.md` first. It is the source of truth for scope, screens, schema and s
 - **One studio space**: no studio sets (no "Set A / Set B") anywhere.
 - Appointment create/reschedule must go through `SchedulingService` (conflict check + `SELECT … FOR UPDATE` on the single `studio_profile` row).
 - Date/time are chosen only through the availability calendar (`AvailabilityMonthControl` + `SlotChipBoard`, PLAN.md §6.5A: pick a day → pick a time). `AvailabilityService` and `SchedulingService` must share one overlap/buffer rule, so a time shown as free is always bookable.
-- Statuses: Pending, Confirmed, Checked-in, Completed, Cancelled, Rescheduled. **No "No-show".**
+- Statuses (v1.7): Pending, Completed, Cancelled, Rescheduled. **No "No-show", no Confirmed, no Checked-in.** Pending → Completed (from the session day on) / Cancelled / Rescheduled.
 - Role checks happen in services, not only by hiding buttons.
 - No hard deletes for clients/appointments/services: archive or deactivate.
 - Passwords: BCrypt.Net-Next. Never log passwords or connection strings.

@@ -27,10 +27,11 @@ Namespace Reports
         Private Const NotReady As Integer = &H80070015
 
         ''' <summary>Tells the user where the file went; "Show in folder" opens Explorer with the file selected.</summary>
-        Public Shared Sub ShowSaved(owner As IWin32Window, fullPath As String)
+        Public Shared Sub ShowSaved(owner As IWin32Window, fullPath As String, Optional title As String = "Your file is saved.", Optional note As String = Nothing)
             Dim folder = Path.GetDirectoryName(fullPath)
-            Dim message = $"File: {Path.GetFileName(fullPath)}{Environment.NewLine}Folder: {ShortFolder(folder)}"
-            If Not LsDialog.SuccessChoice(owner, "Your file is saved.", message, "Show in folder", "Done") Then Return
+            Dim message = $"File: {Path.GetFileName(fullPath)}{Environment.NewLine}Folder: {ShortFolder(folder)}" &
+                          If(String.IsNullOrWhiteSpace(note), "", Environment.NewLine & note)
+            If Not LsDialog.SuccessChoice(owner, title, message, "Show in folder", "Done") Then Return
             Try
                 Process.Start("explorer.exe", $"/select,""{fullPath}""")
             Catch ex As Exception

@@ -10,7 +10,7 @@
   the database, then builds bookings that follow the app's rules (PLAN.md §6.4, §14 Sprint 3):
     - inside opening hours, on the slot step, buffer between sessions, no overlaps among active sessions;
     - statuses that agree with "now" (server time): past = Completed or Cancelled, a session in progress =
-      Checked-in, later today and ahead = Confirmed or Pending; a few reschedules linked both ways;
+      Pending, later today and ahead = Pending (v1.7: four statuses); a few reschedules linked both ways;
     - a status-log row for every change (remarks "Booked", "Rescheduled from …", "Moved to …", cancel reason);
     - prices and minutes snapshotted, codes <prefix>-<YYMM>-#### with ref_counters kept in step.
   One Saturday 1–2 weeks ahead is packed, so the availability calendar shows "Fully booked" / "Filling up".
@@ -204,12 +204,9 @@ try {
         $a.Created = $created
         $a.Log.Add(@($null, 'PENDING', 'Booked', $created, $a.By))
 
-        $confirmAt = $created.AddHours($rng.Next(2, 30))
-        $limit = $(if ($a.Start.AddMinutes(-30) -lt $now) { $a.Start.AddMinutes(-30) } else { $now })
-        if ($confirmAt -gt $limit) { $confirmAt = $limit }
-        if ($confirmAt -le $created) { $confirmAt = $created.AddMinutes(1) }
         $by = Pick $users
 
+        # v1.7: four statuses only. Pending until the session is marked Completed, Cancelled or Rescheduled.
         if ($a.End -le $now) {
             # Done: mostly completed, some cancelled.
             if (Chance 0.12) {
@@ -217,43 +214,33 @@ try {
                 $at = $(if ($reason -eq 'Did not arrive') { $a.Start.AddMinutes(30) } else { $a.Start.AddHours( - $rng.Next(2, 48)) })
                 if ($at -gt $now) { $at = $now }
                 if ($at -le $created) { $at = $created.AddMinutes(2) }
-                $from = 'PENDING'
-                if ($reason -eq 'Did not arrive' -or (Chance 0.5)) { $a.Log.Add(@('PENDING', 'CONFIRMED', $null, $confirmAt, $by)); $from = 'CONFIRMED'; if ($at -le $confirmAt) { $at = $confirmAt.AddMinutes(2) } }
-                $a.Log.Add(@($from, 'CANCELLED', $reason, $at, (Pick $users)))
+                $a.Log.Add(@('PENDING', 'CANCELLED', $reason, $at, (Pick $users)))
                 $a.Status = 'CANCELLED'; $a.Cancel = $reason
             } else {
-                $a.Log.Add(@('PENDING', 'CONFIRMED', $null, $confirmAt, $by))
-                $in = $a.Start.AddMinutes( - $rng.Next(0, 3) * 5); if ($in -le $confirmAt) { $in = $confirmAt.AddMinutes(1) }
                 $out = $a.End.AddMinutes($rng.Next(0, 3) * 5); if ($out -gt $now) { $out = $now }
-                $a.Log.Add(@('CONFIRMED', 'CHECKED_IN', $null, $in, (Pick $users)))
-                $a.Log.Add(@('CHECKED_IN', 'COMPLETED', $null, $out, (Pick $users)))
+                if ($out -le $created) { $out = $created.AddMinutes(2) }
+                $a.Log.Add(@('PENDING', 'COMPLETED', $null, $out, (Pick $users)))
                 $a.Status = 'COMPLETED'
             }
         } elseif ($a.Start -le $now) {
-            # In progress right now.
-            $a.Log.Add(@('PENDING', 'CONFIRMED', $null, $confirmAt, $by))
-            $in = $a.Start.AddMinutes(-5); if ($in -le $confirmAt) { $in = $confirmAt.AddMinutes(1) }
-            $a.Log.Add(@('CONFIRMED', 'CHECKED_IN', $null, $in, (Pick $users)))
-            $a.Status = 'CHECKED_IN'
+            # In progress right now: still Pending until staff mark it completed.
+            $a.Status = 'PENDING'
         } else {
-            # Ahead: confirmed, still pending (today and tomorrow feed "Needs confirmation"), a few cancelled.
+            # Ahead: pending (today and tomorrow feed the Pending KPI), a few cancelled.
             $near = $a.Start.Date -le $today.AddDays(1)
-            $pPending = $(if ($near) { 0.3 } else { 0.35 })
             if ((-not $near) -and (Chance 0.05)) {
                 $reason = Pick $cancelAhead
                 $at = $now.AddHours( - $rng.Next(1, 48)); if ($at -le $created) { $at = $created.AddMinutes(5) }
                 $a.Log.Add(@('PENDING', 'CANCELLED', $reason, $at, $by)); $a.Status = 'CANCELLED'; $a.Cancel = $reason
-            } elseif (Chance $pPending) {
-                $a.Status = 'PENDING'; if ($near) { $pendingNear++ }
             } else {
-                $a.Log.Add(@('PENDING', 'CONFIRMED', $null, $confirmAt, $by)); $a.Status = 'CONFIRMED'
+                $a.Status = 'PENDING'; if ($near) { $pendingNear++ }
             }
         }
     }
 
     # A few reschedules: an older booking for the same client, moved to an upcoming one. Its old time no longer
     # blocks anything (Rescheduled rows don't count in the conflict check), so it can sit anywhere earlier.
-    $moved = @($appts | Where-Object { $_.Start -gt $now.AddDays(1) -and $_.Status -in 'CONFIRMED', 'PENDING' } | Sort-Object { $rng.Next() } | Select-Object -First 5)
+    $moved = @($appts | Where-Object { $_.Start -gt $now.AddDays(1) -and $_.Status -eq 'PENDING' } | Sort-Object { $rng.Next() } | Select-Object -First 5)
     foreach ($new in $moved) {
         $oldStart = $new.Start.AddDays( - $rng.Next(2, 9))
         if ($oldStart.DayOfWeek -eq 'Monday') { $oldStart = $oldStart.AddDays(-1) }
@@ -261,7 +248,6 @@ try {
         $old.ClientId = $new.ClientId
         $old.Created = $new.Created.AddDays( - $rng.Next(3, 10))
         $old.Log.Add(@($null, 'PENDING', 'Booked', $old.Created, $old.By))
-        $old.Log.Add(@('PENDING', 'CONFIRMED', $null, $old.Created.AddHours(5), (Pick $users)))
         $old.Status = 'RESCHEDULED'
         $old.Notes = 'Client asked to move the session.'
         $appts.Add($old)
@@ -282,7 +268,7 @@ try {
     foreach ($new in $moved) {
         $old = $new.FromId
         $new.Log[0] = @($null, 'PENDING', "Rescheduled from $($old.Ref)", $new.Created, $new.By)
-        $old.Log.Add(@('CONFIRMED', 'RESCHEDULED', "Moved to $($new.Ref)", $new.Created, $new.By))
+        $old.Log.Add(@('PENDING', 'RESCHEDULED', "Moved to $($new.Ref)", $new.Created, $new.By))
     }
 
     # ------------------------------------------------------------------ SQL

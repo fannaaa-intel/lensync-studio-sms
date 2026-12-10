@@ -108,11 +108,11 @@ Namespace Services
             End If
             Dim reason = ClosedReason(snapshot, startAt)
             If reason IsNot Nothing Then
-                Return Fail(SlotProblem.Closed, $"The studio is closed on {startAt.ToString("ddd, MMM d", En)} ({reason}).")
+                Return Fail(SlotProblem.Closed, $"The studio is closed on {startAt.ToString("ddd, MMM d, yyyy", En)} ({reason}).")
             End If
             Dim limit = SessionLimit(snapshot, startAt)
             If limit.HasValue AndAlso SessionsOn(snapshot, startAt, excludeId) >= limit.Value Then
-                Return Fail(SlotProblem.DayLimit, $"{startAt.ToString("ddd, MMM d", En)} already has {limit.Value} {If(limit.Value = 1, "session", "sessions")}, the most the studio takes that day. Pick another day, or raise the limit in Settings → Daily limits.")
+                Return Fail(SlotProblem.DayLimit, $"{startAt.ToString("ddd, MMM d, yyyy", En)} already has {limit.Value} {If(limit.Value = 1, "session", "sessions")}, the most the studio takes that day. Pick another day, or raise the limit in Settings → Daily limits.")
             End If
             Dim h = HoursFor(snapshot, startAt)
             Dim opens = startAt.Date.Add(h.OpensAt)
@@ -166,7 +166,7 @@ Namespace Services
         End Function
 
         Private Shared Function Moment(t As DateTime) As String
-            Return t.ToString("ddd, MMM d", En) & " at " & t.ToString("h:mm tt", En)
+            Return t.ToString("ddd, MMM d, yyyy", En) & " at " & t.ToString("h:mm tt", En)
         End Function
 
     End Class

@@ -2,19 +2,17 @@
 
 Appointment scheduling for a photography studio's front desk. VB.NET WinForms on .NET Framework 4.8, with MariaDB (XAMPP) or MySQL 8.
 
-**Status:** Sprint 5, Reports & admin (PLAN.md §10). Working now:
+**Status:** Sprints 1–5 done, plus the client revisions up to **v1.7** (PLAN.md §14; checklist in [`REVISIONS-v1.7.md`](REVISIONS-v1.7.md)). Working now:
 - database setup, first-run setup, and a sign-in screen that matches the studio's LenSync billing app
-- **Today**: KPI cards, the day's timeline with a "now" line, Needs confirmation with a ready-to-paste message
-- **Availability**: pick a day → pick a time for a package; copy free times; next available day; book this time
-- **Calendar**: month view with sessions and busy level per day, week view on the same timeline
-- **Appointments**: book with the availability calendar (only free times are offered), edit, confirm → check in → complete, cancel with a reason, reschedule (new linked booking with its own `LS-YYMM-####` code), A5 appointment slip (print or PDF). Overlaps are refused again inside the save, so two PCs can't book the same time.
-- **Clients**: live search, add and edit, duplicate-mobile warning, archive and restore (Owner), appointment history
-- **Services**: packages and add-ons (Owner edits, Staff view)
+- **Dashboard** (v1.7): KPI cards; the availability month on the left; Package and Extra time on the right with the upcoming Pending appointments (click one for its details) or, once a day is picked, its free times with Book this time, Copy free times and Back to appointments. Reloads after every change and every 60 seconds.
+- **Appointments**: book with the availability calendar (only free times are offered), edit, mark completed, cancel with a reason, reschedule (new linked booking with its own `LS-YYMM-####` code), A5 appointment slip with the studio's terms and conditions (print or PDF). Four statuses: Pending, Completed, Cancelled, Rescheduled. Overlaps are refused again inside the save, so two PCs can't book the same time.
+- **Clients**: live search, add and edit, duplicate-mobile warning, archive and restore (Owner), sessions, visits and appointment history
+- **Services**: packages as marketing poster cards (photo, inclusions with icons, price pill; Save as image = 1080 × 1080 PNG, Export all posters) or as a table, and add-ons (Owner edits, Staff view)
 - **Reports**: Daily Schedule, Appointment Summary, Service Demand, Cancellations, Client Directory & History, Activity Log (Owner); print, PDF, Excel, Word
-- **Settings**: studio profile and logo, business hours, closed dates, Staff accounts (Owner), Backup and restore (Owner), My account
+- **Settings**: studio profile, logo and the slip's terms and conditions, business hours and closed dates, daily session limits, Staff accounts (Owner), Backup (Back up now, Restore; Owner), Email for password reset codes (Owner), My account
 - idle lock (and `Ctrl+L`), backup reminder after 7 days
 
-Shortcuts: `Ctrl+N` new appointment, `Ctrl+F` search, `F5` refresh, `Ctrl+L` lock, `Esc` close the drawer.
+Shortcuts: `Ctrl+1`…`Ctrl+6` modules in sidebar order, `Ctrl+N` new appointment, `Ctrl+F` search, `F5` refresh, `Ctrl+L` lock, `Esc` close the drawer.
 
 ---
 
@@ -28,7 +26,7 @@ Shortcuts: `Ctrl+N` new appointment, `Ctrl+F` search, `F5` refresh, `Ctrl+L` loc
 
 NuGet restores the packages (MySqlConnector 2.6.2, BCrypt.Net-Next 4.2.0, ReportViewer WinForms 150.1652.0, MSTest 3.11.1) on the first build.
 
-Backup and restore use XAMPP's `mysqldump.exe` and `mysql.exe` (`C:\xampp\mysql\bin`), so run them on the PC that hosts XAMPP.
+Backup and restore use XAMPP's `mysqldump.exe` and `mysql.exe`, found by themselves (`C:\xampp`, `\xampp` on any fixed drive, or the running MariaDB's folder), so run them on the PC that hosts XAMPP.
 
 ## 2. Start the database (XAMPP)
 
@@ -73,7 +71,7 @@ Every main window opens full window (maximized).
    - *Ready* → **Save and continue**. The settings go to `%ProgramData%\LenSync\lensync.config`. The password is encrypted with Windows DPAPI for this PC.
 2. **First-run setup** (only while there is no Owner): studio profile → business hours → Owner account → done. You're signed in as the Owner straight away.
 3. **Sign in** on later runs. Five wrong passwords lock the account for five minutes. Accounts flagged *must change password* are asked for a new one right after signing in.
-4. **Shell.** The sidebar on the left has the modules (**Collapse menu** at its foot shrinks it to icons). Your name at the foot of the sidebar opens *My account* (change password, lock screen, sign out). Shortcuts: `Ctrl+1`…`Ctrl+8` switch modules, `Ctrl+N` new appointment, `Ctrl+F` search, `F5` refreshes, `Ctrl+L` locks, `Esc` closes the drawer.
+4. **Shell.** The sidebar on the left has the modules (**Collapse menu** at its foot shrinks it to icons). Your name at the foot of the sidebar opens *My account* (change password, lock screen, sign out). Shortcuts: `Ctrl+1`…`Ctrl+6` switch modules (Dashboard, Clients, Appointments, Services, Reports, Settings), `Ctrl+N` new appointment, `Ctrl+F` search, `F5` refreshes, `Ctrl+L` locks, `Esc` closes the drawer.
 
 To point a PC at another server later, use **Connection settings** on the sign-in screen.
 
@@ -104,7 +102,7 @@ powershell -ExecutionPolicy Bypass -File tools\seed-sample-data.ps1
 |---|---|
 | `PLAN.md` | Scope, screens, schema, sprints and the decision log (§14). Read first. |
 | `CLAUDE.md` | Rules for working on the code. |
-| `design/` | Phase 1 design pack (HTML prototype, style guide, diagrams). The prototype still shows the v1.1 look; the app follows PLAN.md v1.3 (navy and white, one studio space). |
+| `design/` | Phase 1 design pack (HTML prototype, style guide, diagrams). The prototype still shows the v1.1 look; the app follows PLAN.md v1.7 (navy, white and gold, one studio space, sidebar, Dashboard). See `design/changes-from-prototype.md`. |
 | `src/LenSync.Core` | Models, data access (MySqlConnector, parameterized SQL), services, `schema.sql`, `seed.sql`. |
 | `src/LenSync.App` | WinForms UI: `Kit/` (owner-drawn controls, `Theme.vb`, `Glyphs.vb`), `Shell/` (connection, setup, sign-in, shell), `Views/`. |
 | `tests/LenSync.Tests` | MSTest unit and database tests. |

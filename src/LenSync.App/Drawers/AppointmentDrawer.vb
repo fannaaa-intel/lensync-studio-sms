@@ -38,13 +38,11 @@ Namespace Drawers
         Private _start As DateTime?
         Private _paxTouched As Boolean
         Private _filling As Boolean
-        Private _clientDrawer As ClientDrawer
 
         ' Left column
         Private ReadOnly capClient As LsText = Caption("Client")
         Private ReadOnly lkpClient As New LsLookup With {.LabelText = "Client", .Required = True, .Placeholder = "Type a name or mobile number", .MaxLength = 80}
         Private ReadOnly lblClientFixed As New LsText With {.Font = Theme.BodyBold, .ForeColor = Theme.Ink}
-        Private ReadOnly lnkNewClient As New LsLink With {.Text = "Add a new client", .Glyph = Glyphs.Add}
         Private ReadOnly capSession As LsText = Caption("Session")
         Private ReadOnly cboPackage As New LsSelect With {.LabelText = "Package", .Placeholder = "Choose a package"}
         Private ReadOnly lblAddons As New LsText With {.Text = "Add-ons", .Font = Theme.Label, .ForeColor = Theme.Charcoal}
@@ -95,12 +93,11 @@ Namespace Drawers
             End Select
             FooterHint = If(mode = AppointmentDrawerMode.Edit, "Changes are checked against other bookings.", "Only free times are offered, so bookings can't overlap.")
 
-            Body.Controls.AddRange(New Control() {capClient, lkpClient, lblClientFixed, lnkNewClient, capSession, cboPackage, lblAddons, qtyAddons,
+            Body.Controls.AddRange(New Control() {capClient, lkpClient, lblClientFixed, capSession, cboPackage, lblAddons, qtyAddons,
                                                   cboPax, lblPaxHint, capNotes, txtNotes,
                                                   ntcError, capDay, calDays, capTime, chpTimes, capWhen, lblWhenNote, crdSummary})
             Dim booking = mode = AppointmentDrawerMode.Book
             lkpClient.Visible = booking
-            lnkNewClient.Visible = booking
             lblClientFixed.Visible = Not booking
             Dim picking = mode <> AppointmentDrawerMode.Edit
             capDay.Visible = picking : calDays.Visible = picking : capTime.Visible = picking : chpTimes.Visible = picking
@@ -135,7 +132,6 @@ Namespace Drawers
 
             AddHandler lkpClient.SearchRequested, AddressOf SearchClients
             AddHandler lkpClient.SelectionChanged, Sub(s, e) If lkpClient.SelectedItem IsNot Nothing Then lkpClient.ClearError()
-            AddHandler lnkNewClient.Click, Sub(s, e) OpenClientDrawer()
             AddHandler cboPackage.SelectionChanged, Sub(s, e) PackageChanged()
             AddHandler qtyAddons.QuantityChanged, Sub(s, e) LengthChanged()
             AddHandler cboPax.SelectionChanged, Sub(s, e)
@@ -144,6 +140,7 @@ Namespace Drawers
                                                 End Sub
             AddHandler calDays.DayPicked, Sub(s, e) DayPicked()
             AddHandler calDays.MonthRequested, Sub(m) LoadMonth(m)
+            AddHandler _svc.ScheduleChanged, AddressOf OnScheduleChanged
             AddHandler calDays.NextAvailableRequested, Sub(s, e) GoToNextFree()
             AddHandler chpTimes.TimePicked, Sub(s, e) TimePicked()
             AddHandler chpTimes.JumpRequested, Sub(d) GoToDay(d)
@@ -248,32 +245,10 @@ Namespace Drawers
             Try
                 Dim found = _svc.Clients.Search(q, False).Take(8).
                     Select(Function(c) New LsSelectItem($"{c.FullName} · {Validators.FormatMobile(c.MobileNo)}", c.ClientId)).ToList()
-                lkpClient.SetResults(found, $"No client matches ""{q}"". Use Add a new client below.")
+                lkpClient.SetResults(found, $"No client matches ""{q}"". Add them first in Clients.")
             Catch ex As Exception
                 AppLog.Error("Client search failed.", ex)
             End Try
-        End Sub
-
-        Private Sub OpenClientDrawer()
-            If Parent Is Nothing Then Return
-            _clientDrawer = New ClientDrawer(_svc, _user, Nothing)
-            AddHandler _clientDrawer.Saved, Sub(id)
-                                                Try
-                                                    Dim c = _svc.Clients.GetClient(id)
-                                                    If c IsNot Nothing Then lkpClient.SetSelected(New LsSelectItem($"{c.FullName} · {Validators.FormatMobile(c.MobileNo)}", c.ClientId))
-                                                Catch ex As Exception
-                                                    AppLog.Error("The new client couldn't be read back.", ex)
-                                                End Try
-                                            End Sub
-            AddHandler _clientDrawer.OpenClientRequested, Sub(id)
-                                                              _clientDrawer.CloseDrawer()
-                                                              Dim c = _svc.Clients.GetClient(id)
-                                                              If c IsNot Nothing AndAlso Not c.IsArchived Then
-                                                                  lkpClient.SetSelected(New LsSelectItem($"{c.FullName} · {Validators.FormatMobile(c.MobileNo)}", c.ClientId))
-                                                              End If
-                                                          End Sub
-            _clientDrawer.OpenIn(Parent)
-            _clientDrawer.FocusFirst()
         End Sub
 
         Private Sub PackageChanged()
@@ -424,7 +399,7 @@ Namespace Drawers
             Dim whenText As String
             If _start.HasValue AndAlso q IsNot Nothing Then
                 Dim e = _start.Value.AddMinutes(q.DurationMin)
-                whenText = $"{_start.Value.ToString("ddd, MMM d", _en)} · {_start.Value.ToString("h:mm", _en)} – {e.ToString("h:mm tt", _en)}"
+                whenText = $"{_start.Value.ToString("ddd, MMM d, yyyy", _en)} · {_start.Value.ToString("h:mm", _en)} – {e.ToString("h:mm tt", _en)}"
             ElseIf _mode = AppointmentDrawerMode.Edit Then
                 whenText = AppointmentService.Moment(_existing.StartAt)
             Else
@@ -461,8 +436,7 @@ Namespace Drawers
             Dim y = Theme.Dpi(4)
             Place(capClient, xL, y, leftW, Theme.Dpi(22), oy) : y += Theme.Dpi(26)
             If _mode = AppointmentDrawerMode.Book Then
-                Place(lkpClient, xL, y, leftW, lkpClient.PreferredFieldHeight(), oy) : y += lkpClient.Height - Theme.Dpi(4)
-                Place(lnkNewClient, xL, y, lnkNewClient.Width, lnkNewClient.Height, oy) : y += lnkNewClient.Height + Theme.Dpi(14)
+                Place(lkpClient, xL, y, leftW, lkpClient.PreferredFieldHeight(), oy) : y += lkpClient.Height + Theme.Dpi(10)
             Else
                 Place(lblClientFixed, xL, y, leftW, Theme.Dpi(26), oy) : y += Theme.Dpi(26) + Theme.Dpi(14)
             End If
@@ -551,8 +525,18 @@ Namespace Drawers
             End Try
         End Sub
 
+
+        ''' <summary>
+        ''' v1.7: a booking, cancel or reschedule made in another view while this drawer is open frees or takes times,
+        ''' so the calendar and the day's times reload (a picked time that was taken is dropped by ShowSelectedDay).
+        ''' </summary>
+        Private Sub OnScheduleChanged(source As Object)
+            If IsDisposed OrElse Not IsOpen OrElse Not calDays.Visible Then Return
+            LoadMonth(calDays.Month)
+        End Sub
+
         Protected Overrides Sub Dispose(disposing As Boolean)
-            If disposing AndAlso _clientDrawer IsNot Nothing Then _clientDrawer.Dispose()
+            If disposing Then RemoveHandler _svc.ScheduleChanged, AddressOf OnScheduleChanged
             MyBase.Dispose(disposing)
         End Sub
 

@@ -17,8 +17,10 @@ Namespace Data
             _db = db
         End Sub
 
+        ' The photo itself never comes with a list (up to 1 MB each); has_photo says whether one is stored.
         Private Const PackageColumns As String =
-            "SELECT package_id, name, category, base_price, duration_min, pax_included, pax_max, backdrops_included, prints_included, description, is_active FROM packages "
+            "SELECT package_id, name, category, base_price, duration_min, pax_included, pax_max, backdrops_included, prints_included, " &
+            "enhanced_photos, raw_softcopy, description, is_active, (photo IS NOT NULL) AS has_photo FROM packages "
 
         Private Const AddonColumns As String =
             "SELECT addon_id, name, unit_label, price, extra_min, is_active FROM addons "
@@ -51,10 +53,12 @@ Namespace Data
             _db.WriteWithAudit(
                 Sub(conn As MySqlConnection, tx As MySqlTransaction)
                     Const sql As String =
-                        "INSERT INTO packages (name, category, base_price, duration_min, pax_included, pax_max, backdrops_included, prints_included, description, is_active) " &
-                        "VALUES (@n, @c, @p, @d, @x, @mx, @b, @pr, @ds, @a)"
+                        "INSERT INTO packages (name, category, base_price, duration_min, pax_included, pax_max, backdrops_included, prints_included, " &
+                        "enhanced_photos, raw_softcopy, description, is_active, photo) " &
+                        "VALUES (@n, @c, @p, @d, @x, @mx, @b, @pr, @en, @raw, @ds, @a, @ph)"
                     Using cmd = Db.Command(conn, sql, tx)
                         AddPackage(cmd, p)
+                        Db.Param(cmd, "@ph", If(p.PhotoChanged, p.Photo, Nothing))
                         cmd.ExecuteNonQuery()
                         newId = CInt(cmd.LastInsertedId)
                     End Using
@@ -66,11 +70,14 @@ Namespace Data
         Public Sub UpdatePackage(p As Package, audit As AuditEntry) Implements ICatalogRepository.UpdatePackage
             _db.WriteWithAudit(
                 Sub(conn As MySqlConnection, tx As MySqlTransaction)
-                    Const sql As String =
+                    ' The photo column is written only when the photo was chosen or removed in this edit.
+                    Dim sql As String =
                         "UPDATE packages SET name = @n, category = @c, base_price = @p, duration_min = @d, pax_included = @x, pax_max = @mx, " &
-                        "backdrops_included = @b, prints_included = @pr, description = @ds, is_active = @a WHERE package_id = @id"
+                        "backdrops_included = @b, prints_included = @pr, enhanced_photos = @en, raw_softcopy = @raw, description = @ds, is_active = @a" &
+                        If(p.PhotoChanged, ", photo = @ph", "") & " WHERE package_id = @id"
                     Using cmd = Db.Command(conn, sql, tx)
                         AddPackage(cmd, p)
+                        If p.PhotoChanged Then Db.Param(cmd, "@ph", p.Photo)
                         Db.Param(cmd, "@id", p.PackageId)
                         cmd.ExecuteNonQuery()
                     End Using
@@ -90,9 +97,34 @@ Namespace Data
             Db.Param(cmd, "@mx", If(p.PaxMax.HasValue, CObj(p.PaxMax.Value), Nothing))
             Db.Param(cmd, "@b", p.BackdropsIncluded)
             Db.Param(cmd, "@pr", p.PrintsIncluded)
+            Db.Param(cmd, "@en", p.EnhancedPhotos)
+            Db.Param(cmd, "@raw", p.RawSoftcopy)
             Db.Param(cmd, "@ds", p.Description)
             Db.Param(cmd, "@a", p.IsActive)
         End Sub
+
+        Public Function GetPackagePhoto(packageId As Integer) As Byte() Implements ICatalogRepository.GetPackagePhoto
+            Using conn = _db.Open()
+                Using cmd = Db.Command(conn, "SELECT photo FROM packages WHERE package_id = @id")
+                    Db.Param(cmd, "@id", packageId)
+                    Return TryCast(cmd.ExecuteScalar(), Byte())
+                End Using
+            End Using
+        End Function
+
+        Public Function ListPackagePhotos() As Dictionary(Of Integer, Byte()) Implements ICatalogRepository.ListPackagePhotos
+            Dim map As New Dictionary(Of Integer, Byte())
+            Using conn = _db.Open()
+                Using cmd = Db.Command(conn, "SELECT package_id, photo FROM packages WHERE photo IS NOT NULL")
+                    Using r = cmd.ExecuteReader()
+                        While r.Read()
+                            map(Db.GetInt(r, "package_id")) = DirectCast(r.GetValue(1), Byte())
+                        End While
+                    End Using
+                End Using
+            End Using
+            Return map
+        End Function
 
         Private Shared Function ReadPackages(cmd As MySqlCommand) As List(Of Package)
             Dim list As New List(Of Package)
@@ -109,8 +141,11 @@ Namespace Data
                         .PaxMax = If(r.IsDBNull(mx), CType(Nothing, Integer?), Convert.ToInt32(r.GetValue(mx))),
                         .BackdropsIncluded = Db.GetInt(r, "backdrops_included"),
                         .PrintsIncluded = Db.GetInt(r, "prints_included"),
+                        .EnhancedPhotos = Db.GetInt(r, "enhanced_photos"),
+                        .RawSoftcopy = Db.GetBool(r, "raw_softcopy"),
                         .Description = Db.GetString(r, "description"),
-                        .IsActive = Db.GetBool(r, "is_active")
+                        .IsActive = Db.GetBool(r, "is_active"),
+                        .HasPhoto = Db.GetBool(r, "has_photo")
                     })
                 End While
             End Using

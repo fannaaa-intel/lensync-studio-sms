@@ -38,7 +38,7 @@ Namespace Drawers
             Title = If(existing Is Nothing, "Add a staff account", "Edit " & existing.FullName)
             Subtitle = If(existing Is Nothing, "LenSync makes a temporary password for them", "Signs in as " & existing.Username)
             btnSave.Text = If(existing Is Nothing, "Create account", "Save changes")
-            FooterHint = "Accounts are turned off, never deleted."
+            FooterHint = "Accounts are deactivated, never deleted."
             cboRole.Items.Add(New LsSelectItem("Staff · front desk", UserRole.Staff))
             cboRole.Items.Add(New LsSelectItem("Owner · everything, including staff and backups", UserRole.Owner))
             cboRole.SelectValue(If(existing Is Nothing, UserRole.Staff, existing.Role))

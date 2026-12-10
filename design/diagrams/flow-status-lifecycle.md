@@ -1,31 +1,26 @@
 # LenSync: Appointment Status Lifecycle
 
-*Design Pack v1 · LenSync project · December 2026 · PLAN.md §6.4*
+*Design Pack v1 · LenSync project · December 2026 · updated for v1.7 (December 10, 2026) · PLAN.md §6.4*
 
-Every arrow is written to `appointment_status_log` (who, when, remark). **Active** statuses (Pending, Confirmed, Checked-in) block their time slot. The other statuses free it.
+Every arrow is written to `appointment_status_log` (who, when, remark). Only **Pending** holds its time; the other three statuses are final and free the time.
 
-This version fills the gaps in the plan's first sketch: Pending can also be rescheduled or marked no-show. **These transitions need the client's confirmation** (VERIFY.md question 12).
+**v1.7 (client revision):** four statuses only. The Confirm and Check-in steps were dropped, and there is no "No-show" (since v1.2): a client who never arrives is **Cancelled** with a reason such as "Did not arrive". Older databases are upgraded automatically: Confirmed and Checked-in bookings become Pending, and their log rows keep what happened in the remark ("Confirmed (before v1.7)").
 
 ```mermaid
 stateDiagram-v2
   direction LR
   [*] --> Pending : booked
-  Pending --> Confirmed : confirm
-  Confirmed --> CheckedIn : check in
-  CheckedIn --> Completed : complete
+  Pending --> Completed : mark completed
   Pending --> Cancelled : cancel + reason
-  Confirmed --> Cancelled : cancel + reason
-  Pending --> NoShow : no-show (after start)
-  Confirmed --> NoShow : no-show (after start)
   Pending --> Rescheduled : reschedule
-  Confirmed --> Rescheduled : reschedule
   Completed --> [*]
   Cancelled --> [*]
-  NoShow --> [*]
   Rescheduled --> [*]
 
-  CheckedIn : Checked-in
-  NoShow : No-show
+  note right of Completed
+    From the session's day on.
+    Asks first: it is final.
+  end note
 
   note right of Rescheduled
     New linked appointment,
@@ -39,11 +34,8 @@ stateDiagram-v2
 
 | From → To | Action | Who | Rule |
 |---|---|---|---|
-| (new) → Pending | Book | Staff, Owner | Passes the conflict check |
-| Pending → Confirmed | Confirm | Staff, Owner | |
-| Confirmed → Checked-in | Check in | Staff, Owner | On the appointment day |
-| Checked-in → Completed | Complete | Staff, Owner | |
-| Pending / Confirmed → Cancelled | Cancel | Staff, Owner | Reason required |
-| Pending / Confirmed → No-show | Mark no-show | Staff, Owner | Only after the start time |
-| Pending / Confirmed → Rescheduled | Reschedule | Staff, Owner | New slot passes the conflict check, in the same transaction |
-| Completed, Cancelled, No-show, Rescheduled → anything | – | – | Final. No further changes. |
+| (new) → Pending | Book | Staff, Owner | Passes the conflict check and the daily limit |
+| Pending → Completed | Mark completed | Staff, Owner | From the session's day on; asks for confirmation first |
+| Pending → Cancelled | Cancel | Staff, Owner | Reason required (also for a client who didn't arrive) |
+| Pending → Rescheduled | Reschedule | Staff, Owner | New time passes the conflict check, in the same transaction |
+| Completed, Cancelled, Rescheduled → anything | – | – | Final. No further changes. |

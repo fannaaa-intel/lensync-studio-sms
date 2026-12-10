@@ -13,6 +13,9 @@
 -- An older database keeps them, unused, until migrations/002_v1.5_remove_photographers.sql is run.
 -- v1.6: daily session limits: studio_profile.max_sessions_per_day and day_limits. An older database gets them
 -- automatically (SchemaRepository.Upgrade), or run migrations/003_v1.6_daily_limits.sql.
+-- v1.7: four statuses (Pending, Completed, Cancelled, Rescheduled), package poster columns and
+-- studio_profile.terms_text (slip terms). An older database gets them automatically, or run the
+-- migrations/004_v1.7_*.sql scripts.
 -- Collation utf8mb4_unicode_ci everywhere (exists on both engines; VERIFY S1).
 -- =====================================================================================
 
@@ -33,6 +36,7 @@ CREATE TABLE IF NOT EXISTS studio_profile (
   buffer_min      TINYINT UNSIGNED  NOT NULL DEFAULT 5,
   idle_lock_min   SMALLINT UNSIGNED NOT NULL DEFAULT 15,
   max_sessions_per_day TINYINT UNSIGNED NULL COMMENT 'v1.6: most sessions a day, NULL = no limit',
+  terms_text      TEXT              NULL COMMENT 'v1.7: slip terms and conditions, NULL = the standard text',
   last_backup_at  DATETIME          NULL,
   updated_at      DATETIME          NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (profile_id),
@@ -110,7 +114,10 @@ CREATE TABLE IF NOT EXISTS packages (
   pax_max             TINYINT UNSIGNED  NULL COMMENT 'NULL = same as pax_included',
   backdrops_included  TINYINT UNSIGNED  NOT NULL DEFAULT 0,
   prints_included     TINYINT UNSIGNED  NOT NULL DEFAULT 0,
+  enhanced_photos     TINYINT UNSIGNED  NOT NULL DEFAULT 0 COMMENT 'v1.7: edited photos included',
+  raw_softcopy        TINYINT(1)        NOT NULL DEFAULT 1 COMMENT 'v1.7: 1 = soft copy of all raw photos',
   description         TEXT              NULL,
+  photo               MEDIUMBLOB        NULL COMMENT 'v1.7: poster photo, JPEG or PNG, at most 1200 px and 1 MB',
   is_active           TINYINT(1)        NOT NULL DEFAULT 1,
   PRIMARY KEY (package_id),
   UNIQUE KEY uq_packages_name (name),
@@ -139,7 +146,7 @@ CREATE TABLE IF NOT EXISTS appointments (
   pax_count            TINYINT UNSIGNED NOT NULL DEFAULT 1,
   start_at             DATETIME         NOT NULL,
   end_at               DATETIME         NOT NULL,
-  status               ENUM('PENDING','CONFIRMED','CHECKED_IN','COMPLETED','CANCELLED','RESCHEDULED') NOT NULL DEFAULT 'PENDING',
+  status               ENUM('PENDING','COMPLETED','CANCELLED','RESCHEDULED') NOT NULL DEFAULT 'PENDING',
   quoted_total         DECIMAL(10,2)    NOT NULL DEFAULT 0.00 COMMENT 'Snapshot at booking; quoted, not collected',
   notes                TEXT             NULL,
   cancel_reason        VARCHAR(200)     NULL,
@@ -177,8 +184,8 @@ CREATE TABLE IF NOT EXISTS appointment_addons (
 CREATE TABLE IF NOT EXISTS appointment_status_log (
   log_id          INT UNSIGNED NOT NULL AUTO_INCREMENT,
   appointment_id  INT UNSIGNED NOT NULL,
-  from_status     ENUM('PENDING','CONFIRMED','CHECKED_IN','COMPLETED','CANCELLED','RESCHEDULED') NULL COMMENT 'NULL on create',
-  to_status       ENUM('PENDING','CONFIRMED','CHECKED_IN','COMPLETED','CANCELLED','RESCHEDULED') NOT NULL,
+  from_status     ENUM('PENDING','COMPLETED','CANCELLED','RESCHEDULED') NULL COMMENT 'NULL on create',
+  to_status       ENUM('PENDING','COMPLETED','CANCELLED','RESCHEDULED') NOT NULL,
   remark          VARCHAR(200) NULL,
   changed_by      INT UNSIGNED NOT NULL,
   changed_at      DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,

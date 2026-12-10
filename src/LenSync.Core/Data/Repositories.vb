@@ -97,6 +97,8 @@ Namespace Data
         Function InsertPackage(p As Package, audit As AuditEntry) As Integer
         Sub UpdatePackage(p As Package, audit As AuditEntry)
         Sub SetPackageActive(packageId As Integer, active As Boolean, audit As AuditEntry)
+        Function GetPackagePhoto(packageId As Integer) As Byte()
+        Function ListPackagePhotos() As Dictionary(Of Integer, Byte())
 
         Function ListAddons(includeInactive As Boolean) As List(Of Addon)
         Function GetAddon(addonId As Integer) As Addon

@@ -19,7 +19,7 @@ Namespace Data
 
         Public Function GetProfile() As StudioProfile Implements IStudioRepository.GetProfile
             Const sql As String =
-                "SELECT studio_name, address, contact_no, email, ref_prefix, slot_step_min, buffer_min, idle_lock_min, last_backup_at, max_sessions_per_day " &
+                "SELECT studio_name, address, contact_no, email, ref_prefix, slot_step_min, buffer_min, idle_lock_min, last_backup_at, max_sessions_per_day, terms_text " &
                 "FROM studio_profile WHERE profile_id = 1"
             Using conn = _db.Open()
                 Using cmd = Db.Command(conn, sql)
@@ -35,7 +35,8 @@ Namespace Data
                             .BufferMin = Db.GetInt(r, "buffer_min"),
                             .IdleLockMin = Db.GetInt(r, "idle_lock_min"),
                             .LastBackupAt = Db.GetDateTime(r, "last_backup_at"),
-                            .MaxSessionsPerDay = Db.GetNullableInt(r, "max_sessions_per_day")
+                            .MaxSessionsPerDay = Db.GetNullableInt(r, "max_sessions_per_day"),
+                            .TermsText = Db.GetString(r, "terms_text")
                         }
                     End Using
                 End Using
@@ -231,11 +232,11 @@ Namespace Data
 
         Private Shared Sub SaveProfile(conn As MySqlConnection, tx As MySqlTransaction, p As StudioProfile)
             Const sql As String =
-                "INSERT INTO studio_profile (profile_id, studio_name, address, contact_no, email, ref_prefix, slot_step_min, buffer_min, idle_lock_min) " &
-                "VALUES (1, @n, @a, @c, @e, @p, @s, @b, @i) " &
+                "INSERT INTO studio_profile (profile_id, studio_name, address, contact_no, email, ref_prefix, slot_step_min, buffer_min, idle_lock_min, terms_text) " &
+                "VALUES (1, @n, @a, @c, @e, @p, @s, @b, @i, @t) " &
                 "ON DUPLICATE KEY UPDATE studio_name = VALUES(studio_name), address = VALUES(address), contact_no = VALUES(contact_no), " &
                 "email = VALUES(email), ref_prefix = VALUES(ref_prefix), slot_step_min = VALUES(slot_step_min), " &
-                "buffer_min = VALUES(buffer_min), idle_lock_min = VALUES(idle_lock_min)"
+                "buffer_min = VALUES(buffer_min), idle_lock_min = VALUES(idle_lock_min), terms_text = VALUES(terms_text)"
             Using cmd = Db.Command(conn, sql, tx)
                 Db.Param(cmd, "@n", p.StudioName)
                 Db.Param(cmd, "@a", p.Address)
@@ -245,6 +246,7 @@ Namespace Data
                 Db.Param(cmd, "@s", p.SlotStepMin)
                 Db.Param(cmd, "@b", p.BufferMin)
                 Db.Param(cmd, "@i", p.IdleLockMin)
+                Db.Param(cmd, "@t", StudioTerms.Normalize(p.TermsText))
                 cmd.ExecuteNonQuery()
             End Using
         End Sub

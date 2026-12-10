@@ -12,9 +12,9 @@ Namespace Services
 
     ''' <summary>
     ''' Staff accounts (PLAN.md §4, §6.1): the Owner creates accounts with a temporary password, edits names and
-    ''' roles, turns accounts off and on, and resets forgotten passwords. A new or reset password must be changed
+    ''' roles, deactivates and activates accounts, and resets forgotten passwords. A new or reset password must be changed
     ''' at the next sign-in. Nothing is deleted. The studio always keeps at least one active Owner, and the Owner
-    ''' can't turn off or demote their own account (they'd lock themselves out).
+    ''' can't deactivate or demote their own account (they'd lock themselves out).
     ''' </summary>
     Public NotInheritable Class StaffService
 
@@ -142,7 +142,7 @@ Namespace Services
             Return Result.Success($"{name}'s account saved.")
         End Function
 
-        ''' <summary>Turns an account off (it can't sign in) or back on. History stays.</summary>
+        ''' <summary>Deactivates an account (it can't sign in) or activates it again. History stays.</summary>
         Public Function SetActive(session As SessionUser, userId As Integer, active As Boolean) As Result
             Dim allowed = Permissions.Check(session, Permission.ManageStaff)
             If Not allowed.Ok Then Return allowed
@@ -150,7 +150,7 @@ Namespace Services
             If u Is Nothing Then Return Result.Fail("That account no longer exists. Refresh the list.")
             If u.IsActive = active Then Return Result.Success()
             If Not active Then
-                If u.UserId = session.UserId Then Return Result.Fail("You can't turn off your own account while you're signed in to it.")
+                If u.UserId = session.UserId Then Return Result.Fail("You can't deactivate your own account while you're signed in to it.")
                 If u.Role = UserRole.Owner AndAlso _users.CountActiveOwners() <= 1 Then Return Result.Fail("The studio needs at least one active Owner.")
             End If
             _users.SetActive(u.UserId, active,
@@ -168,7 +168,7 @@ Namespace Services
             Dim u = _users.FindById(userId)
             If u Is Nothing Then Return Result(Of TempPasswordIssued).Fail("That account no longer exists. Refresh the list.")
             If u.UserId = session.UserId Then Return Result(Of TempPasswordIssued).Fail("To change your own password, use My account → Change password.")
-            If Not u.IsActive Then Return Result(Of TempPasswordIssued).Fail($"{u.FullName}'s account is turned off. Turn it on first.")
+            If Not u.IsActive Then Return Result(Of TempPasswordIssued).Fail($"{u.FullName}'s account is deactivated. Activate it first.")
             Dim temp = GenerateTempPassword()
             _users.ResetPassword(u.UserId, PasswordHasher.Hash(temp),
                                  CatalogService.Entry(session, AuditActions.PasswordReset, "users", u.UserId, u.Username & " · temporary password issued, account unlocked"))
@@ -199,9 +199,9 @@ Namespace Services
             Return If(u Is Nothing, Nothing, u.Email)
         End Function
 
-        ''' <summary>"Locked until 2:41 PM", "Active", "Turned off" for the list.</summary>
+        ''' <summary>"Locked until 2:41 PM", "Active", "Deactivated" for the list.</summary>
         Public Function StatusText(u As AppUser) As String
-            If Not u.IsActive Then Return "Turned off"
+            If Not u.IsActive Then Return "Deactivated"
             If u.LockedUntil.HasValue AndAlso u.LockedUntil.Value > _clock.Now Then Return "Locked"
             If u.MustChangePassword Then Return "Temporary password"
             Return "Active"

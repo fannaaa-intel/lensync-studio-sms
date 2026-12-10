@@ -275,7 +275,7 @@ Public Class DbIntegrationTests
         Dim row = cancellations.DataSets("Rows").Cast(Of CancellationRow)().Single()
         Assert.AreEqual("Did not arrive", row.Reason)
         StringAssert.Contains(row.CancelledText, "by Studio Owner")
-        StringAssert.Contains(cancellations.SummaryText, "1 cancellation out of 3 bookings")
+        StringAssert.Contains(cancellations.SummaryText, "1 Cancelled")
         Dim directory = reports.Build(owner, New ReportRequest With {.Kind = ReportKind.ClientDirectory}).Value
         Dim client = directory.DataSets("Rows").Cast(Of DirectoryRow)().Single()
         Assert.AreEqual(2, client.Booked)
@@ -357,13 +357,12 @@ Public Class DbIntegrationTests
         Dim a = book(9) : Assert.IsTrue(a.Ok, a.Message)
         Dim b = book(11) : Assert.IsTrue(b.Ok, b.Message)
         Dim c = book(15) : Assert.IsTrue(c.Ok, c.Message)
-        Assert.IsTrue(appts.Confirm(staff, a.Value.AppointmentId).Ok)
         Assert.IsTrue(appts.Cancel(staff, c.Value.AppointmentId, "Client asked to cancel").Ok)
 
         ' The GROUP BY query runs under the strict session sql_mode (ONLY_FULL_GROUP_BY).
         Dim totals = New AppointmentRepository(db).DayTotals(tue, tue.AddDays(1))
-        Assert.AreEqual(1, totals.Single(Function(t) t.Status = AppointmentStatus.Confirmed).Count)
-        Assert.AreEqual(1, totals.Single(Function(t) t.Status = AppointmentStatus.Pending).Count)
+
+        Assert.AreEqual(2, totals.Single(Function(t) t.Status = AppointmentStatus.Pending).Count)
         Assert.AreEqual(30, totals.Single(Function(t) t.Status = AppointmentStatus.Cancelled).Minutes)
         Assert.AreEqual(tue, totals(0).Day)
 
@@ -428,8 +427,7 @@ Public Class DbIntegrationTests
         Assert.AreEqual(tue.AddHours(10).AddMinutes(30), day.FreeStarts.First())
         Assert.AreEqual(DayState.Closed, m.DayOf(tue.AddDays(-1)).State, "Mondays are closed.")
 
-        ' 3. Confirm, then reschedule: new code, old one Rescheduled, both linked, all logged.
-        Assert.IsTrue(appts.Confirm(staff, first.Value.AppointmentId).Ok)
+        ' 3. Reschedule: new code, old one Rescheduled, both linked, all logged.
         Dim moved = appts.Reschedule(staff, first.Value.AppointmentId, input(14, 0))
         Assert.IsTrue(moved.Ok, moved.Message)
         Assert.AreEqual($"LS-{yymm}-0003", moved.Value.RefCode)
@@ -437,14 +435,14 @@ Public Class DbIntegrationTests
         Assert.AreEqual(CLng(first.Value.AppointmentId), Convert.ToInt64(Scalar($"SELECT rescheduled_from_id FROM appointments WHERE appointment_id = {moved.Value.AppointmentId}")))
         Dim oldDetail = appts.GetDetail(first.Value.AppointmentId)
         Assert.AreEqual(moved.Value.RefCode, oldDetail.RescheduledToRef)
-        CollectionAssert.AreEqual({AppointmentStatus.Pending, AppointmentStatus.Confirmed, AppointmentStatus.Rescheduled}, oldDetail.Log.Select(Function(l) l.ToStatus).ToArray())
+        CollectionAssert.AreEqual({AppointmentStatus.Pending, AppointmentStatus.Rescheduled}, oldDetail.Log.Select(Function(l) l.ToStatus).ToArray())
         Assert.AreEqual("Studio Owner", oldDetail.Log.Last().ChangedByName, "The log names the user account that made the change.")
         Assert.IsTrue(avail.GetDay(tue, 30).FreeStarts.Contains(tue.AddHours(9)), "The old 9:00 hold no longer blocks.")
 
         ' 4. Cancel with a reason.
         Assert.IsTrue(appts.Cancel(staff, moved.Value.AppointmentId, "Did not arrive").Ok)
         Assert.AreEqual("Did not arrive", CStr(Scalar($"SELECT cancel_reason FROM appointments WHERE appointment_id = {moved.Value.AppointmentId}")))
-        Assert.IsFalse(appts.Confirm(staff, moved.Value.AppointmentId).Ok)
+        Assert.IsFalse(appts.Complete(staff, moved.Value.AppointmentId).Ok, "Cancelled is final.")
 
         ' 5. Search by code and by client name.
         Assert.AreEqual(1, appts.Search(second.Value.RefCode, AppointmentPeriod.All, Nothing).Count)
@@ -467,7 +465,7 @@ Public Class DbIntegrationTests
             End Using
             Assert.AreEqual(1, results.Count(Function(r) r.Ok), $"Round {round}: exactly one PC may book {startHour}:15.")
             Assert.AreEqual("time", results.Single(Function(r) Not r.Ok).Field)
-            Assert.AreEqual(1L, Convert.ToInt64(Scalar($"SELECT COUNT(*) FROM appointments WHERE status IN ('PENDING','CONFIRMED','CHECKED_IN') AND start_at = '{tue.AddHours(startHour).AddMinutes(15):yyyy-MM-dd HH:mm:ss}'")))
+            Assert.AreEqual(1L, Convert.ToInt64(Scalar($"SELECT COUNT(*) FROM appointments WHERE status = 'PENDING' AND start_at = '{tue.AddHours(startHour).AddMinutes(15):yyyy-MM-dd HH:mm:ss}'")))
         Next
 
         ' Every booking and status change left a log row and an audit row; ref codes never repeat.
@@ -477,7 +475,7 @@ Public Class DbIntegrationTests
         Assert.AreEqual(6L, Convert.ToInt64(Scalar("SELECT COUNT(*) FROM audit_log WHERE action = 'APPOINTMENT_CREATED'")))
         Assert.AreEqual(1L, Convert.ToInt64(Scalar("SELECT COUNT(*) FROM audit_log WHERE action = 'APPOINTMENT_RESCHEDULED'")))
         Assert.AreEqual(0L, Convert.ToInt64(Scalar("SELECT COUNT(*) FROM audit_log WHERE details LIKE '%{ref}%'")))
-        Assert.AreEqual(10L, Convert.ToInt64(Scalar("SELECT COUNT(*) FROM appointment_status_log")))
+        Assert.AreEqual(9L, Convert.ToInt64(Scalar("SELECT COUNT(*) FROM appointment_status_log")))
     End Sub
 
     <TestMethod>
@@ -533,6 +531,191 @@ Public Class DbIntegrationTests
             threw = True
         End Try
         Assert.IsTrue(threw, "Weekday 8 must be rejected.")
+    End Sub
+
+    <TestMethod>
+    Public Sub ClientProfile_CountsABookingAsASession_AndListsVisits()
+        Assert.IsTrue(New ConnectionService(New ConfigStore(IO.Path.GetTempPath())).Install(_settings).Ok)
+        Dim db As New Db(_settings)
+        Dim owner = New SetupService(New StudioRepository(db)).Complete(New SetupInput With {
+            .Profile = New StudioProfile With {.StudioName = "Harbor Light", .RefPrefix = "LS"}, .Hours = BusinessHour.Defaults(),
+            .OwnerFullName = "Studio Owner", .OwnerUsername = "owner", .OwnerPassword = "lensync26", .OwnerPasswordConfirm = "lensync26"}).Value
+        Dim staff As New SessionUser(owner.UserId, "Front Desk", "staff", UserRole.Staff, False)
+        Dim clock As New FixedClock(db.ServerNow())
+        Dim tue = Bench.NextDow(clock.Now.Date.AddDays(3), DayOfWeek.Tuesday)
+        Dim clients As New ClientService(New ClientRepository(db), clock)
+        Dim clientId = clients.Save(staff, New ClientInput With {.FullName = "Rhea Agustin", .Mobile = "09175550140"}).Value
+        Dim appts As New AppointmentService(New AppointmentRepository(db), New CatalogRepository(db), New ClientRepository(db), clock)
+        Dim solo = appts.ListPackages().Single(Function(x) x.Name = "Self-Love / Solo")
+        Dim book = Function(hh As Integer) appts.Create(staff, New AppointmentInput With {.ClientId = clientId, .PackageId = solo.PackageId, .PaxCount = 1, .StartAt = tue.AddHours(hh)})
+
+        ' The v1.6 bug: one booking showed "0 sessions" because only Completed ones were counted.
+        Dim first = book(10) : Assert.IsTrue(first.Ok, first.Message)
+        Dim p = clients.GetProfile(clientId)
+        Assert.AreEqual(1, p.Sessions, "A booked (Pending) session counts.")
+        Assert.AreEqual(0, p.Completed)
+        Assert.AreEqual(0, p.Cancelled)
+        Assert.AreEqual(1, p.Upcoming)
+        Assert.AreEqual(0, p.Visits.Count)
+        Assert.AreEqual(1, clients.Search("rhea", False).Single().Sessions, "The Clients list counts it too.")
+
+        ' A cancelled booking is not a session; a completed one is, and it is a visit.
+        Dim second = book(11) : Assert.IsTrue(second.Ok, second.Message)
+        Assert.IsTrue(appts.Cancel(staff, second.Value.AppointmentId, "Client asked to cancel").Ok)
+        Dim third = book(14) : Assert.IsTrue(third.Ok, third.Message)
+        Scalar($"UPDATE appointments SET status = 'COMPLETED' WHERE appointment_id = {first.Value.AppointmentId}")
+        p = clients.GetProfile(clientId)
+        Assert.AreEqual(2, p.Sessions, "Completed + Pending")
+        Assert.AreEqual(1, p.Completed)
+        Assert.AreEqual(1, p.Cancelled)
+        Assert.AreEqual(1, p.Upcoming)
+        Assert.AreEqual(1, p.Visits.Count)
+        Assert.AreEqual(tue.AddHours(10), p.Visits(0).StartAt)
+        Assert.AreEqual(tue.AddHours(10).AddMinutes(solo.DurationMin), p.Visits(0).EndAt)
+        Assert.AreEqual("Self-Love / Solo", p.Visits(0).PackageName)
+        Assert.AreEqual(3, p.History.Count)
+        Assert.AreEqual(2, clients.Search("rhea", False).Single().Sessions)
+    End Sub
+
+    <TestMethod>
+    Public Sub PackageCards_OnRealServer_SeedPhotoRoundTrip_AndUpgradeFromV16()
+        Assert.IsTrue(New ConnectionService(New ConfigStore(IO.Path.GetTempPath())).Install(_settings).Ok)
+        Dim db As New Db(_settings)
+        Dim catalog As New CatalogService(New CatalogRepository(db))
+        Dim created = New SetupService(New StudioRepository(db)).Complete(New SetupInput With {
+            .Profile = New StudioProfile With {.StudioName = "Harbor Light", .RefPrefix = "LS"}, .Hours = BusinessHour.Defaults(),
+            .OwnerFullName = "Studio Owner", .OwnerUsername = "owner", .OwnerPassword = "lensync26", .OwnerPasswordConfirm = "lensync26"}).Value
+        Dim owner As New SessionUser(created.UserId, "Studio Owner", "owner", UserRole.Owner, False)
+
+        ' Seed: Self-Love / Solo as on the studio's poster.
+        Dim solo = catalog.ListPackages(True).Single(Function(x) x.Name = "Self-Love / Solo")
+        Assert.AreEqual(1, solo.PrintsIncluded)
+        Assert.AreEqual(10, solo.EnhancedPhotos)
+        Assert.IsTrue(solo.RawSoftcopy)
+        Assert.IsFalse(solo.HasPhoto)
+
+        ' Photo round trip; a later edit without a new photo keeps it; Remove photo clears it.
+        Dim jpg As Byte()
+        Using bmp As New Drawing.Bitmap(60, 80), ms As New IO.MemoryStream()
+            bmp.Save(ms, Drawing.Imaging.ImageFormat.Jpeg)
+            jpg = ms.ToArray()
+        End Using
+        solo.Photo = jpg : solo.PhotoChanged = True : solo.EnhancedPhotos = 12
+        Assert.IsTrue(catalog.SavePackage(owner, solo).Ok)
+        Dim again = catalog.ListPackages(True).Single(Function(x) x.Name = "Self-Love / Solo")
+        Assert.IsTrue(again.HasPhoto)
+        Assert.IsNull(again.Photo, "Lists never carry the photo itself.")
+        Assert.AreEqual(12, again.EnhancedPhotos)
+        CollectionAssert.AreEqual(jpg, catalog.GetPackagePhoto(again.PackageId))
+        again.BasePrice = 320D
+        Assert.IsTrue(catalog.SavePackage(owner, again).Ok)
+        CollectionAssert.AreEqual(jpg, catalog.GetPackagePhoto(again.PackageId))
+        Assert.AreEqual(1, catalog.ListPackagePhotos().Count)
+        again.PhotoChanged = True : again.Photo = Nothing
+        Assert.IsTrue(catalog.SavePackage(owner, again).Ok)
+        Assert.IsNull(catalog.GetPackagePhoto(again.PackageId))
+
+        ' Back to the v1.6 shape: no new columns; Self-Love at its old seed values, Birthday Treat edited by the Owner.
+        Scalar("ALTER TABLE packages DROP COLUMN photo, DROP COLUMN raw_softcopy, DROP COLUMN enhanced_photos")
+        Scalar("UPDATE packages SET base_price = 300.00, prints_included = 0 WHERE name = 'Self-Love / Solo'")
+        Scalar("UPDATE packages SET prints_included = 0 WHERE name = 'Birthday Treat'")
+        Dim repo As New SchemaRepository(db)
+        Dim info = repo.Inspect()
+        Assert.AreEqual(3, info.MissingColumns.Count)
+        Assert.IsTrue(info.OnlyNeedsUpgrade)
+        repo.Upgrade()
+        Assert.AreEqual(0, repo.Inspect().MissingColumns.Count)
+        Dim upgraded = catalog.ListPackages(True)
+        Dim s2 = upgraded.Single(Function(x) x.Name = "Self-Love / Solo")
+        Assert.AreEqual(1, s2.PrintsIncluded, "The untouched seed row gets its poster inclusions.")
+        Assert.AreEqual(10, s2.EnhancedPhotos)
+        Assert.IsTrue(s2.RawSoftcopy)
+        Dim bt = upgraded.Single(Function(x) x.Name = "Birthday Treat")
+        Assert.AreEqual(0, bt.EnhancedPhotos, "Other packages start with none.")
+        Assert.IsTrue(bt.RawSoftcopy)
+        Assert.AreEqual(7, upgraded.Count, "Nothing is deleted.")
+    End Sub
+
+    <TestMethod>
+    Public Sub SlipTerms_OnRealServer_RoundTrip_AndUpgradeFromV16()
+        Assert.IsTrue(New ConnectionService(New ConfigStore(IO.Path.GetTempPath())).Install(_settings).Ok)
+        Dim db As New Db(_settings)
+        Dim created = New SetupService(New StudioRepository(db)).Complete(New SetupInput With {
+            .Profile = New StudioProfile With {.StudioName = "Harbor Light", .RefPrefix = "LS"}, .Hours = BusinessHour.Defaults(),
+            .OwnerFullName = "Studio Owner", .OwnerUsername = "owner", .OwnerPassword = "lensync26", .OwnerPasswordConfirm = "lensync26"}).Value
+        Dim owner As New SessionUser(created.UserId, "Studio Owner", "owner", UserRole.Owner, False)
+        Dim studio As New StudioService(New StudioRepository(db))
+        Assert.IsNull(studio.GetProfile().TermsText, "Setup leaves the terms NULL (standard text).")
+        Assert.IsTrue(IsDBNull(Scalar("SELECT terms_text FROM studio_profile WHERE profile_id = 1")))
+
+        Dim own = "1. Pay a ₱100 downpayment to book." & Environment.NewLine & "2. Be on time."
+        Dim prof = studio.GetProfile()
+        prof.TermsText = own
+        Assert.IsTrue(studio.SaveProfile(owner, prof).Ok)
+        Assert.AreEqual(own, studio.GetProfile().TermsText)
+        StringAssert.Contains(CStr(Scalar("SELECT details FROM audit_log WHERE action = 'STUDIO_UPDATED' ORDER BY audit_id DESC LIMIT 1")), "own terms")
+        prof.TermsText = StudioTerms.Standard
+        Assert.IsTrue(studio.SaveProfile(owner, prof).Ok)
+        Assert.IsTrue(IsDBNull(Scalar("SELECT terms_text FROM studio_profile WHERE profile_id = 1")), "The standard text is stored as NULL.")
+
+        ' Back to the v1.6 shape: no terms_text. The upgrade adds it (NULL) and keeps the profile.
+        Scalar("ALTER TABLE studio_profile DROP COLUMN terms_text")
+        Dim repo As New SchemaRepository(db)
+        Assert.IsTrue(repo.Inspect().MissingColumns.Contains("studio_profile.terms_text"))
+        repo.Upgrade()
+        Assert.AreEqual(0, repo.Inspect().MissingColumns.Count)
+        Dim after = studio.GetProfile()
+        Assert.AreEqual("Harbor Light", after.StudioName)
+        Assert.IsNull(after.TermsText)
+    End Sub
+
+    <TestMethod>
+    Public Sub V17Upgrade_TurnsConfirmedAndCheckedInIntoPending_ThenNarrowsTheEnums()
+        Assert.IsTrue(New ConnectionService(New ConfigStore(IO.Path.GetTempPath())).Install(_settings).Ok)
+        Dim db As New Db(_settings)
+        Dim owner = New SetupService(New StudioRepository(db)).Complete(New SetupInput With {
+            .Profile = New StudioProfile With {.StudioName = "Harbor Light", .RefPrefix = "LS"}, .Hours = BusinessHour.Defaults(),
+            .OwnerFullName = "Studio Owner", .OwnerUsername = "owner", .OwnerPassword = "lensync26", .OwnerPasswordConfirm = "lensync26"}).Value
+        Dim staff As New SessionUser(owner.UserId, "Front Desk", "staff", UserRole.Staff, False)
+        Dim clock As New FixedClock(db.ServerNow())
+        Dim tue = Bench.NextDow(clock.Now.Date.AddDays(3), DayOfWeek.Tuesday)
+        Dim clientId = New ClientService(New ClientRepository(db)).Save(staff, New ClientInput With {.FullName = "Rhea Agustin", .Mobile = "09175550140"}).Value
+        Dim appts As New AppointmentService(New AppointmentRepository(db), New CatalogRepository(db), New ClientRepository(db), clock)
+        Dim solo = appts.ListPackages().Single(Function(p) p.Name = "Self-Love / Solo")
+        Dim ids = {9, 11}.Select(Function(hh) appts.Create(staff, New AppointmentInput With {.ClientId = clientId, .PackageId = solo.PackageId, .PaxCount = 1, .StartAt = tue.AddHours(hh)}).Value.AppointmentId).ToArray()
+
+        ' Put the database back into its v1.6 shape: wide ENUMs, one Confirmed and one Checked-in booking with their log rows.
+        Const wide As String = "ENUM('PENDING','CONFIRMED','CHECKED_IN','COMPLETED','CANCELLED','RESCHEDULED')"
+        Scalar($"ALTER TABLE appointments MODIFY COLUMN status {wide} NOT NULL DEFAULT 'PENDING'")
+        Scalar($"ALTER TABLE appointment_status_log MODIFY COLUMN from_status {wide} NULL, MODIFY COLUMN to_status {wide} NOT NULL")
+        Scalar($"UPDATE appointments SET status = 'CONFIRMED' WHERE appointment_id = {ids(0)}")
+        Scalar($"UPDATE appointments SET status = 'CHECKED_IN' WHERE appointment_id = {ids(1)}")
+        Scalar($"INSERT INTO appointment_status_log (appointment_id, from_status, to_status, changed_by) VALUES ({ids(0)}, 'PENDING', 'CONFIRMED', {owner.UserId})")
+        Scalar($"INSERT INTO appointment_status_log (appointment_id, from_status, to_status, changed_by) VALUES ({ids(1)}, 'CONFIRMED', 'CHECKED_IN', {owner.UserId})")
+        Dim logRows = Convert.ToInt64(Scalar("SELECT COUNT(*) FROM appointment_status_log"))
+
+        ' Old rows already read as Pending before the upgrade.
+        Assert.AreEqual(AppointmentStatus.Pending, appts.GetDetail(ids(1)).Status)
+
+        Dim repo As New SchemaRepository(db)
+        Dim info = repo.Inspect()
+        Assert.AreEqual(3, info.OutdatedColumns.Count)
+        Assert.IsTrue(info.OnlyNeedsUpgrade, "The connection probe upgrades this in place.")
+        repo.Upgrade()
+
+        Assert.AreEqual(0L, Convert.ToInt64(Scalar("SELECT COUNT(*) FROM appointments WHERE status <> 'PENDING'")))
+        Assert.AreEqual(logRows, Convert.ToInt64(Scalar("SELECT COUNT(*) FROM appointment_status_log")), "No log row is deleted.")
+        Assert.AreEqual("Confirmed (before v1.7)", CStr(Scalar($"SELECT remark FROM appointment_status_log WHERE appointment_id = {ids(0)} ORDER BY log_id DESC LIMIT 1")))
+        Assert.AreEqual("Checked in (before v1.7)", CStr(Scalar($"SELECT remark FROM appointment_status_log WHERE appointment_id = {ids(1)} ORDER BY log_id DESC LIMIT 1")))
+        StringAssert.StartsWith(CStr(Scalar($"SELECT COLUMN_TYPE FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = '{_settings.Database}' AND TABLE_NAME = 'appointments' AND COLUMN_NAME = 'status'")),
+                                "enum('PENDING','COMPLETED','CANCELLED','RESCHEDULED')")
+        Dim after = repo.Inspect()
+        Assert.AreEqual(0, after.OutdatedColumns.Count)
+        Assert.IsFalse(after.OnlyNeedsUpgrade)
+
+        ' The converted bookings still hold their time and can be completed or cancelled.
+        Assert.IsTrue(appts.Cancel(staff, ids(0), "Client asked to cancel").Ok)
+        Assert.AreEqual(AppointmentStatus.Pending, appts.GetDetail(ids(1)).Status)
     End Sub
 
 End Class

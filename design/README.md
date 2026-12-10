@@ -23,7 +23,19 @@
 
 To re-render the SVGs after editing a `.md`: `powershell -ExecutionPolicy Bypass -File design\tools\render-diagrams.ps1` (uses Microsoft Edge and loads Mermaid 11.4.1 from jsDelivr; installs nothing).
 
-## Things to try in the prototype
+## The app has moved on since this pack (v1.2 → v1.7)
+
+The prototype and the diagrams' first drafts show the December 1 design. The working app follows PLAN.md §14. The main differences:
+
+- **One studio space** (v1.2): no Set A / Set B anywhere, so the per-set timeline and "Any set" are gone.
+- **Navy, white and gold** look (v1.3–v1.4) and a **left sidebar** (v1.5) instead of the top bar; details slide in on pick.
+- **Four statuses** (v1.7): Pending, Completed, Cancelled, Rescheduled. No Confirmed, Checked-in or No-show.
+- **Dashboard** (v1.7) replaces Today, Calendar and Availability: KPIs, the availability month, and the upcoming Pending list or the picked day's free times.
+- **Packages as poster cards** with Save as image (v1.7), **daily session limits** (v1.6), **terms and conditions on the slip** (v1.7), emailed reset codes for staff (v1.4).
+
+The diagrams in `diagrams/` are updated to v1.7; the clickable prototype (`index.html`) and the style guide are not, and are kept as the approved Phase 1 record.
+
+## Things to try in the prototype (December 1 design)
 
 - **Availability**: change the package and watch the month re-color. Dec 19 is *Fully booked* for Family / Barkada but *Filling up* for Birthday Treat. Hover days and chips. Toggle **Per-set timeline**: green windows are where the session fits (hover to see its outline, click to place it), amber hatched gaps are too short. Use **Copy free times** and **Next available**.
 - **Book**: pick a chip → **Book this slot** → choose a client → **Save**. The slot disappears from the calendar. In the drawer, *"Prototype: simulate another PC booking this slot first"* shows the conflict check catching a two-PC race.
@@ -44,13 +56,13 @@ These fill gaps listed in VERIFY.md. They are shown working so they're easy to j
 | 3 | Morning = before 12:00 PM, Afternoon = 12:00–5:00 PM, Evening = after 5:00 PM. | Q10 |
 | 4 | The buffer applies between sessions only. A session may start at opening time and end exactly at closing time. | Q11 |
 | 5 | Acceptance test 3's "15-minute gaps" means gaps *after* buffers (25 raw minutes). The Dec 19 sample day is built that way. | C4 |
-| 6 | Pending and Confirmed can both be cancelled, rescheduled or marked no-show (no-show only after the start time). Checked-in can only be completed. A rescheduled booking gets a new reference code; the old one stays and links to it. | C8, Q12 |
-| 7 | With "Any set", the lowest-numbered free set is picked first, and staff can switch to another free set before saving. | §1.2 gap |
+| 6 | Pending and Confirmed can both be cancelled, rescheduled or marked no-show (no-show only after the start time). Checked-in can only be completed. A rescheduled booking gets a new reference code; the old one stays and links to it. *(Superseded: v1.2 dropped No-show, v1.7 dropped Confirmed and Checked-in. Pending → Completed / Cancelled / Rescheduled.)* | C8, Q12 |
+| 7 | With "Any set", the lowest-numbered free set is picked first, and staff can switch to another free set before saving. *(Superseded by v1.2: one studio space.)* | §1.2 gap |
 | 8 | When pax exceeds what the package includes, LenSync warns and offers a one-click "Additional pax" add-on. It doesn't force it. | Q14 |
 | 9 | Booked chips show the ref code and client on hover; **Copy free times** never includes client details. | C6 |
 | 10 | Date pickers appear only for report date ranges. | C10 |
 | 11 | The quoted amount is shown as "quoted, not collected". It disappears if Q1 = no money at all. | Q1 |
-| 12 | The sample studio has two sets, Monday closed, Tue–Fri 9 AM–6 PM, Sat–Sun 9 AM–7 PM. | Q4, Q5 |
+| 12 | The sample studio has two sets, Monday closed, Tue–Fri 9 AM–6 PM, Sat–Sun 9 AM–7 PM. *(Sets superseded by v1.2: one studio space.)* | Q4, Q5 |
 
 ## Sample data and metadata
 

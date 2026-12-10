@@ -31,7 +31,7 @@
         <Field Name="AddonsText"><DataField>AddonsText</DataField><rd:TypeName>System.String</rd:TypeName></Field>
         <Field Name="PaxText"><DataField>PaxText</DataField><rd:TypeName>System.String</rd:TypeName></Field>
         <Field Name="NotesText"><DataField>NotesText</DataField><rd:TypeName>System.String</rd:TypeName></Field>
-        <Field Name="RemindersText"><DataField>RemindersText</DataField><rd:TypeName>System.String</rd:TypeName></Field>
+        <Field Name="TermsText"><DataField>TermsText</DataField><rd:TypeName>System.String</rd:TypeName></Field>
         <Field Name="PrintedText"><DataField>PrintedText</DataField><rd:TypeName>System.String</rd:TypeName></Field>
       </Fields>
     </DataSet>
@@ -117,7 +117,7 @@
                 <Top>0.55cm</Top>
                 <Left>0cm</Left>
                 <Height>0.5cm</Height>
-                <Width>8cm</Width>
+                <Width>5.4cm</Width>
                 <Style><PaddingLeft>0pt</PaddingLeft><PaddingTop>0pt</PaddingTop><PaddingBottom>0pt</PaddingBottom></Style>
               </Textbox>
               <Textbox Name="txtRef">
@@ -163,6 +163,46 @@
                   <VerticalAlign>Middle</VerticalAlign>
                 </Style>
               </Textbox>
+              <Textbox Name="txtKeep">
+                <CanGrow>false</CanGrow>
+                <KeepTogether>true</KeepTogether>
+                <Paragraphs>
+                  <Paragraph>
+                    <TextRuns>
+                      <TextRun>
+                        <Value>Keep this slip and show it at the front desk.</Value>
+                        <Style><FontFamily>Segoe UI</FontFamily><FontSize>7pt</FontSize><Color>#5A6B85</Color></Style>
+                      </TextRun>
+                    </TextRuns>
+                    <Style><TextAlign>Right</TextAlign></Style>
+                  </Paragraph>
+                </Paragraphs>
+                <Top>0.55cm</Top>
+                <Left>5.4cm</Left>
+                <Height>0.5cm</Height>
+                <Width>7cm</Width>
+                <Style><PaddingRight>0pt</PaddingRight><PaddingTop>0pt</PaddingTop><PaddingBottom>0pt</PaddingBottom></Style>
+              </Textbox>
+              <Textbox Name="txtPrinted">
+                <CanGrow>false</CanGrow>
+                <KeepTogether>true</KeepTogether>
+                <Paragraphs>
+                  <Paragraph>
+                    <TextRuns>
+                      <TextRun>
+                        <Value>=First(Fields!PrintedText.Value, "Slip")</Value>
+                        <Style><FontFamily>Segoe UI</FontFamily><FontSize>7pt</FontSize><Color>#5A6B85</Color></Style>
+                      </TextRun>
+                    </TextRuns>
+                    <Style><TextAlign>Right</TextAlign></Style>
+                  </Paragraph>
+                </Paragraphs>
+                <Top>2.0cm</Top>
+                <Left>8.6cm</Left>
+                <Height>0.4cm</Height>
+                <Width>3.8cm</Width>
+                <Style><PaddingRight>0pt</PaddingRight><PaddingTop>0pt</PaddingTop><PaddingBottom>0pt</PaddingBottom></Style>
+              </Textbox>
             </ReportItems>
             <KeepTogether>true</KeepTogether>
             <Top>1.75cm</Top>
@@ -173,78 +213,78 @@
           </Rectangle>
           <Rectangle Name="rowClient">
             <ReportItems>
-              <Textbox Name="keyClient"><CanGrow>false</CanGrow><KeepTogether>true</KeepTogether><Paragraphs><Paragraph><TextRuns><TextRun><Value>Client</Value><Style><FontFamily>Segoe UI</FontFamily><FontSize>9pt</FontSize><Color>#5A6B85</Color></Style></TextRun></TextRuns><Style /></Paragraph></Paragraphs><Top>0cm</Top><Left>0cm</Left><Height>0.6cm</Height><Width>3cm</Width><Style><PaddingLeft>0pt</PaddingLeft></Style></Textbox>
-              <Textbox Name="valClient"><CanGrow>true</CanGrow><KeepTogether>true</KeepTogether><Paragraphs><Paragraph><TextRuns><TextRun><Value>=First(Fields!ClientName.Value, "Slip")</Value><Style><FontFamily>Segoe UI Semibold</FontFamily><FontSize>10pt</FontSize><Color>#102A4C</Color></Style></TextRun></TextRuns><Style /></Paragraph></Paragraphs><Top>0cm</Top><Left>3cm</Left><Height>0.6cm</Height><Width>9.4cm</Width><Style><PaddingLeft>0pt</PaddingLeft></Style></Textbox>
+              <Textbox Name="keyClient"><CanGrow>false</CanGrow><KeepTogether>true</KeepTogether><Paragraphs><Paragraph><TextRuns><TextRun><Value>Client</Value><Style><FontFamily>Segoe UI</FontFamily><FontSize>9pt</FontSize><Color>#5A6B85</Color></Style></TextRun></TextRuns><Style /></Paragraph></Paragraphs><Top>0cm</Top><Left>0cm</Left><Height>0.55cm</Height><Width>3cm</Width><Style><PaddingLeft>0pt</PaddingLeft><PaddingBottom>0pt</PaddingBottom></Style></Textbox>
+              <Textbox Name="valClient"><CanGrow>true</CanGrow><KeepTogether>true</KeepTogether><Paragraphs><Paragraph><TextRuns><TextRun><Value>=First(Fields!ClientName.Value, "Slip")</Value><Style><FontFamily>Segoe UI Semibold</FontFamily><FontSize>10pt</FontSize><Color>#102A4C</Color></Style></TextRun></TextRuns><Style /></Paragraph></Paragraphs><Top>0cm</Top><Left>3cm</Left><Height>0.55cm</Height><Width>9.4cm</Width><Style><PaddingLeft>0pt</PaddingLeft><PaddingBottom>0pt</PaddingBottom></Style></Textbox>
             </ReportItems>
             <KeepTogether>true</KeepTogether>
-            <Top>4.3cm</Top><Left>0cm</Left><Height>0.65cm</Height><Width>12.4cm</Width>
+            <Top>4.3cm</Top><Left>0cm</Left><Height>0.55cm</Height><Width>12.4cm</Width>
             <Style><Border><Style>None</Style></Border></Style>
           </Rectangle>
           <Rectangle Name="rowMobile">
             <ReportItems>
-              <Textbox Name="keyMobile"><CanGrow>false</CanGrow><KeepTogether>true</KeepTogether><Paragraphs><Paragraph><TextRuns><TextRun><Value>Mobile</Value><Style><FontFamily>Segoe UI</FontFamily><FontSize>9pt</FontSize><Color>#5A6B85</Color></Style></TextRun></TextRuns><Style /></Paragraph></Paragraphs><Top>0cm</Top><Left>0cm</Left><Height>0.6cm</Height><Width>3cm</Width><Style><PaddingLeft>0pt</PaddingLeft></Style></Textbox>
-              <Textbox Name="valMobile"><CanGrow>true</CanGrow><KeepTogether>true</KeepTogether><Paragraphs><Paragraph><TextRuns><TextRun><Value>=First(Fields!ClientMobile.Value, "Slip")</Value><Style><FontFamily>Segoe UI</FontFamily><FontSize>10pt</FontSize><Color>#102A4C</Color></Style></TextRun></TextRuns><Style /></Paragraph></Paragraphs><Top>0cm</Top><Left>3cm</Left><Height>0.6cm</Height><Width>9.4cm</Width><Style><PaddingLeft>0pt</PaddingLeft></Style></Textbox>
+              <Textbox Name="keyMobile"><CanGrow>false</CanGrow><KeepTogether>true</KeepTogether><Paragraphs><Paragraph><TextRuns><TextRun><Value>Mobile</Value><Style><FontFamily>Segoe UI</FontFamily><FontSize>9pt</FontSize><Color>#5A6B85</Color></Style></TextRun></TextRuns><Style /></Paragraph></Paragraphs><Top>0cm</Top><Left>0cm</Left><Height>0.55cm</Height><Width>3cm</Width><Style><PaddingLeft>0pt</PaddingLeft><PaddingBottom>0pt</PaddingBottom></Style></Textbox>
+              <Textbox Name="valMobile"><CanGrow>true</CanGrow><KeepTogether>true</KeepTogether><Paragraphs><Paragraph><TextRuns><TextRun><Value>=First(Fields!ClientMobile.Value, "Slip")</Value><Style><FontFamily>Segoe UI</FontFamily><FontSize>10pt</FontSize><Color>#102A4C</Color></Style></TextRun></TextRuns><Style /></Paragraph></Paragraphs><Top>0cm</Top><Left>3cm</Left><Height>0.55cm</Height><Width>9.4cm</Width><Style><PaddingLeft>0pt</PaddingLeft><PaddingBottom>0pt</PaddingBottom></Style></Textbox>
             </ReportItems>
             <KeepTogether>true</KeepTogether>
-            <Top>4.95cm</Top><Left>0cm</Left><Height>0.65cm</Height><Width>12.4cm</Width>
+            <Top>4.85cm</Top><Left>0cm</Left><Height>0.55cm</Height><Width>12.4cm</Width>
             <Style><Border><Style>None</Style></Border></Style>
           </Rectangle>
           <Rectangle Name="rowDate">
             <ReportItems>
-              <Textbox Name="keyDate"><CanGrow>false</CanGrow><KeepTogether>true</KeepTogether><Paragraphs><Paragraph><TextRuns><TextRun><Value>Date</Value><Style><FontFamily>Segoe UI</FontFamily><FontSize>9pt</FontSize><Color>#5A6B85</Color></Style></TextRun></TextRuns><Style /></Paragraph></Paragraphs><Top>0cm</Top><Left>0cm</Left><Height>0.6cm</Height><Width>3cm</Width><Style><PaddingLeft>0pt</PaddingLeft></Style></Textbox>
-              <Textbox Name="valDate"><CanGrow>true</CanGrow><KeepTogether>true</KeepTogether><Paragraphs><Paragraph><TextRuns><TextRun><Value>=First(Fields!DateText.Value, "Slip")</Value><Style><FontFamily>Segoe UI Semibold</FontFamily><FontSize>10pt</FontSize><Color>#102A4C</Color></Style></TextRun></TextRuns><Style /></Paragraph></Paragraphs><Top>0cm</Top><Left>3cm</Left><Height>0.6cm</Height><Width>9.4cm</Width><Style><PaddingLeft>0pt</PaddingLeft></Style></Textbox>
+              <Textbox Name="keyDate"><CanGrow>false</CanGrow><KeepTogether>true</KeepTogether><Paragraphs><Paragraph><TextRuns><TextRun><Value>Date</Value><Style><FontFamily>Segoe UI</FontFamily><FontSize>9pt</FontSize><Color>#5A6B85</Color></Style></TextRun></TextRuns><Style /></Paragraph></Paragraphs><Top>0cm</Top><Left>0cm</Left><Height>0.55cm</Height><Width>3cm</Width><Style><PaddingLeft>0pt</PaddingLeft><PaddingBottom>0pt</PaddingBottom></Style></Textbox>
+              <Textbox Name="valDate"><CanGrow>true</CanGrow><KeepTogether>true</KeepTogether><Paragraphs><Paragraph><TextRuns><TextRun><Value>=First(Fields!DateText.Value, "Slip")</Value><Style><FontFamily>Segoe UI Semibold</FontFamily><FontSize>10pt</FontSize><Color>#102A4C</Color></Style></TextRun></TextRuns><Style /></Paragraph></Paragraphs><Top>0cm</Top><Left>3cm</Left><Height>0.55cm</Height><Width>9.4cm</Width><Style><PaddingLeft>0pt</PaddingLeft><PaddingBottom>0pt</PaddingBottom></Style></Textbox>
             </ReportItems>
             <KeepTogether>true</KeepTogether>
-            <Top>5.6cm</Top><Left>0cm</Left><Height>0.65cm</Height><Width>12.4cm</Width>
+            <Top>5.4cm</Top><Left>0cm</Left><Height>0.55cm</Height><Width>12.4cm</Width>
             <Style><Border><Style>None</Style></Border></Style>
           </Rectangle>
           <Rectangle Name="rowTime">
             <ReportItems>
-              <Textbox Name="keyTime"><CanGrow>false</CanGrow><KeepTogether>true</KeepTogether><Paragraphs><Paragraph><TextRuns><TextRun><Value>Time</Value><Style><FontFamily>Segoe UI</FontFamily><FontSize>9pt</FontSize><Color>#5A6B85</Color></Style></TextRun></TextRuns><Style /></Paragraph></Paragraphs><Top>0cm</Top><Left>0cm</Left><Height>0.6cm</Height><Width>3cm</Width><Style><PaddingLeft>0pt</PaddingLeft></Style></Textbox>
-              <Textbox Name="valTime"><CanGrow>true</CanGrow><KeepTogether>true</KeepTogether><Paragraphs><Paragraph><TextRuns><TextRun><Value>=First(Fields!TimeText.Value, "Slip")</Value><Style><FontFamily>Segoe UI Semibold</FontFamily><FontSize>10pt</FontSize><Color>#102A4C</Color></Style></TextRun></TextRuns><Style /></Paragraph></Paragraphs><Top>0cm</Top><Left>3cm</Left><Height>0.6cm</Height><Width>9.4cm</Width><Style><PaddingLeft>0pt</PaddingLeft></Style></Textbox>
+              <Textbox Name="keyTime"><CanGrow>false</CanGrow><KeepTogether>true</KeepTogether><Paragraphs><Paragraph><TextRuns><TextRun><Value>Time</Value><Style><FontFamily>Segoe UI</FontFamily><FontSize>9pt</FontSize><Color>#5A6B85</Color></Style></TextRun></TextRuns><Style /></Paragraph></Paragraphs><Top>0cm</Top><Left>0cm</Left><Height>0.55cm</Height><Width>3cm</Width><Style><PaddingLeft>0pt</PaddingLeft><PaddingBottom>0pt</PaddingBottom></Style></Textbox>
+              <Textbox Name="valTime"><CanGrow>true</CanGrow><KeepTogether>true</KeepTogether><Paragraphs><Paragraph><TextRuns><TextRun><Value>=First(Fields!TimeText.Value, "Slip")</Value><Style><FontFamily>Segoe UI Semibold</FontFamily><FontSize>10pt</FontSize><Color>#102A4C</Color></Style></TextRun></TextRuns><Style /></Paragraph></Paragraphs><Top>0cm</Top><Left>3cm</Left><Height>0.55cm</Height><Width>9.4cm</Width><Style><PaddingLeft>0pt</PaddingLeft><PaddingBottom>0pt</PaddingBottom></Style></Textbox>
             </ReportItems>
             <KeepTogether>true</KeepTogether>
-            <Top>6.25cm</Top><Left>0cm</Left><Height>0.65cm</Height><Width>12.4cm</Width>
+            <Top>5.95cm</Top><Left>0cm</Left><Height>0.55cm</Height><Width>12.4cm</Width>
             <Style><Border><Style>None</Style></Border></Style>
           </Rectangle>
           <Rectangle Name="rowPackage">
             <ReportItems>
-              <Textbox Name="keyPackage"><CanGrow>false</CanGrow><KeepTogether>true</KeepTogether><Paragraphs><Paragraph><TextRuns><TextRun><Value>Package</Value><Style><FontFamily>Segoe UI</FontFamily><FontSize>9pt</FontSize><Color>#5A6B85</Color></Style></TextRun></TextRuns><Style /></Paragraph></Paragraphs><Top>0cm</Top><Left>0cm</Left><Height>0.6cm</Height><Width>3cm</Width><Style><PaddingLeft>0pt</PaddingLeft></Style></Textbox>
-              <Textbox Name="valPackage"><CanGrow>true</CanGrow><KeepTogether>true</KeepTogether><Paragraphs><Paragraph><TextRuns><TextRun><Value>=First(Fields!PackageText.Value, "Slip")</Value><Style><FontFamily>Segoe UI</FontFamily><FontSize>10pt</FontSize><Color>#102A4C</Color></Style></TextRun></TextRuns><Style /></Paragraph></Paragraphs><Top>0cm</Top><Left>3cm</Left><Height>0.6cm</Height><Width>9.4cm</Width><Style><PaddingLeft>0pt</PaddingLeft></Style></Textbox>
+              <Textbox Name="keyPackage"><CanGrow>false</CanGrow><KeepTogether>true</KeepTogether><Paragraphs><Paragraph><TextRuns><TextRun><Value>Package</Value><Style><FontFamily>Segoe UI</FontFamily><FontSize>9pt</FontSize><Color>#5A6B85</Color></Style></TextRun></TextRuns><Style /></Paragraph></Paragraphs><Top>0cm</Top><Left>0cm</Left><Height>0.55cm</Height><Width>3cm</Width><Style><PaddingLeft>0pt</PaddingLeft><PaddingBottom>0pt</PaddingBottom></Style></Textbox>
+              <Textbox Name="valPackage"><CanGrow>true</CanGrow><KeepTogether>true</KeepTogether><Paragraphs><Paragraph><TextRuns><TextRun><Value>=First(Fields!PackageText.Value, "Slip")</Value><Style><FontFamily>Segoe UI</FontFamily><FontSize>10pt</FontSize><Color>#102A4C</Color></Style></TextRun></TextRuns><Style /></Paragraph></Paragraphs><Top>0cm</Top><Left>3cm</Left><Height>0.55cm</Height><Width>9.4cm</Width><Style><PaddingLeft>0pt</PaddingLeft><PaddingBottom>0pt</PaddingBottom></Style></Textbox>
             </ReportItems>
             <KeepTogether>true</KeepTogether>
-            <Top>6.9cm</Top><Left>0cm</Left><Height>0.65cm</Height><Width>12.4cm</Width>
+            <Top>6.5cm</Top><Left>0cm</Left><Height>0.55cm</Height><Width>12.4cm</Width>
             <Style><Border><Style>None</Style></Border></Style>
           </Rectangle>
           <Rectangle Name="rowAddons">
             <ReportItems>
-              <Textbox Name="keyAddons"><CanGrow>false</CanGrow><KeepTogether>true</KeepTogether><Paragraphs><Paragraph><TextRuns><TextRun><Value>Add-ons</Value><Style><FontFamily>Segoe UI</FontFamily><FontSize>9pt</FontSize><Color>#5A6B85</Color></Style></TextRun></TextRuns><Style /></Paragraph></Paragraphs><Top>0cm</Top><Left>0cm</Left><Height>0.6cm</Height><Width>3cm</Width><Style><PaddingLeft>0pt</PaddingLeft></Style></Textbox>
-              <Textbox Name="valAddons"><CanGrow>true</CanGrow><KeepTogether>true</KeepTogether><Paragraphs><Paragraph><TextRuns><TextRun><Value>=First(Fields!AddonsText.Value, "Slip")</Value><Style><FontFamily>Segoe UI</FontFamily><FontSize>10pt</FontSize><Color>#102A4C</Color></Style></TextRun></TextRuns><Style /></Paragraph></Paragraphs><Top>0cm</Top><Left>3cm</Left><Height>0.6cm</Height><Width>9.4cm</Width><Style><PaddingLeft>0pt</PaddingLeft></Style></Textbox>
+              <Textbox Name="keyAddons"><CanGrow>false</CanGrow><KeepTogether>true</KeepTogether><Paragraphs><Paragraph><TextRuns><TextRun><Value>Add-ons</Value><Style><FontFamily>Segoe UI</FontFamily><FontSize>9pt</FontSize><Color>#5A6B85</Color></Style></TextRun></TextRuns><Style /></Paragraph></Paragraphs><Top>0cm</Top><Left>0cm</Left><Height>0.55cm</Height><Width>3cm</Width><Style><PaddingLeft>0pt</PaddingLeft><PaddingBottom>0pt</PaddingBottom></Style></Textbox>
+              <Textbox Name="valAddons"><CanGrow>true</CanGrow><KeepTogether>true</KeepTogether><Paragraphs><Paragraph><TextRuns><TextRun><Value>=First(Fields!AddonsText.Value, "Slip")</Value><Style><FontFamily>Segoe UI</FontFamily><FontSize>10pt</FontSize><Color>#102A4C</Color></Style></TextRun></TextRuns><Style /></Paragraph></Paragraphs><Top>0cm</Top><Left>3cm</Left><Height>0.55cm</Height><Width>9.4cm</Width><Style><PaddingLeft>0pt</PaddingLeft><PaddingBottom>0pt</PaddingBottom></Style></Textbox>
             </ReportItems>
             <KeepTogether>true</KeepTogether>
-            <Top>7.55cm</Top><Left>0cm</Left><Height>0.65cm</Height><Width>12.4cm</Width>
+            <Top>7.05cm</Top><Left>0cm</Left><Height>0.55cm</Height><Width>12.4cm</Width>
             <Style><Border><Style>None</Style></Border></Style>
           </Rectangle>
           <Rectangle Name="rowPax">
             <ReportItems>
-              <Textbox Name="keyPax"><CanGrow>false</CanGrow><KeepTogether>true</KeepTogether><Paragraphs><Paragraph><TextRuns><TextRun><Value>People</Value><Style><FontFamily>Segoe UI</FontFamily><FontSize>9pt</FontSize><Color>#5A6B85</Color></Style></TextRun></TextRuns><Style /></Paragraph></Paragraphs><Top>0cm</Top><Left>0cm</Left><Height>0.6cm</Height><Width>3cm</Width><Style><PaddingLeft>0pt</PaddingLeft></Style></Textbox>
-              <Textbox Name="valPax"><CanGrow>true</CanGrow><KeepTogether>true</KeepTogether><Paragraphs><Paragraph><TextRuns><TextRun><Value>=First(Fields!PaxText.Value, "Slip")</Value><Style><FontFamily>Segoe UI</FontFamily><FontSize>10pt</FontSize><Color>#102A4C</Color></Style></TextRun></TextRuns><Style /></Paragraph></Paragraphs><Top>0cm</Top><Left>3cm</Left><Height>0.6cm</Height><Width>9.4cm</Width><Style><PaddingLeft>0pt</PaddingLeft></Style></Textbox>
+              <Textbox Name="keyPax"><CanGrow>false</CanGrow><KeepTogether>true</KeepTogether><Paragraphs><Paragraph><TextRuns><TextRun><Value>People</Value><Style><FontFamily>Segoe UI</FontFamily><FontSize>9pt</FontSize><Color>#5A6B85</Color></Style></TextRun></TextRuns><Style /></Paragraph></Paragraphs><Top>0cm</Top><Left>0cm</Left><Height>0.55cm</Height><Width>3cm</Width><Style><PaddingLeft>0pt</PaddingLeft><PaddingBottom>0pt</PaddingBottom></Style></Textbox>
+              <Textbox Name="valPax"><CanGrow>true</CanGrow><KeepTogether>true</KeepTogether><Paragraphs><Paragraph><TextRuns><TextRun><Value>=First(Fields!PaxText.Value, "Slip")</Value><Style><FontFamily>Segoe UI</FontFamily><FontSize>10pt</FontSize><Color>#102A4C</Color></Style></TextRun></TextRuns><Style /></Paragraph></Paragraphs><Top>0cm</Top><Left>3cm</Left><Height>0.55cm</Height><Width>9.4cm</Width><Style><PaddingLeft>0pt</PaddingLeft><PaddingBottom>0pt</PaddingBottom></Style></Textbox>
             </ReportItems>
             <KeepTogether>true</KeepTogether>
-            <Top>8.2cm</Top><Left>0cm</Left><Height>0.65cm</Height><Width>12.4cm</Width>
+            <Top>7.6cm</Top><Left>0cm</Left><Height>0.55cm</Height><Width>12.4cm</Width>
             <Style><Border><Style>None</Style></Border></Style>
           </Rectangle>
           <Rectangle Name="rowNotes">
             <ReportItems>
-              <Textbox Name="keyNotes"><CanGrow>false</CanGrow><KeepTogether>true</KeepTogether><Paragraphs><Paragraph><TextRuns><TextRun><Value>Notes</Value><Style><FontFamily>Segoe UI</FontFamily><FontSize>9pt</FontSize><Color>#5A6B85</Color></Style></TextRun></TextRuns><Style /></Paragraph></Paragraphs><Top>0cm</Top><Left>0cm</Left><Height>0.6cm</Height><Width>3cm</Width><Style><PaddingLeft>0pt</PaddingLeft></Style></Textbox>
-              <Textbox Name="valNotes"><CanGrow>true</CanGrow><KeepTogether>true</KeepTogether><Paragraphs><Paragraph><TextRuns><TextRun><Value>=First(Fields!NotesText.Value, "Slip")</Value><Style><FontFamily>Segoe UI</FontFamily><FontSize>9pt</FontSize><Color>#243B5E</Color></Style></TextRun></TextRuns><Style /></Paragraph></Paragraphs><Top>0cm</Top><Left>3cm</Left><Height>0.6cm</Height><Width>9.4cm</Width><Style><PaddingLeft>0pt</PaddingLeft></Style></Textbox>
+              <Textbox Name="keyNotes"><CanGrow>false</CanGrow><KeepTogether>true</KeepTogether><Paragraphs><Paragraph><TextRuns><TextRun><Value>Notes</Value><Style><FontFamily>Segoe UI</FontFamily><FontSize>9pt</FontSize><Color>#5A6B85</Color></Style></TextRun></TextRuns><Style /></Paragraph></Paragraphs><Top>0cm</Top><Left>0cm</Left><Height>0.55cm</Height><Width>3cm</Width><Style><PaddingLeft>0pt</PaddingLeft><PaddingBottom>0pt</PaddingBottom></Style></Textbox>
+              <Textbox Name="valNotes"><CanGrow>true</CanGrow><KeepTogether>true</KeepTogether><Paragraphs><Paragraph><TextRuns><TextRun><Value>=First(Fields!NotesText.Value, "Slip")</Value><Style><FontFamily>Segoe UI</FontFamily><FontSize>9pt</FontSize><Color>#243B5E</Color></Style></TextRun></TextRuns><Style /></Paragraph></Paragraphs><Top>0cm</Top><Left>3cm</Left><Height>0.55cm</Height><Width>9.4cm</Width><Style><PaddingLeft>0pt</PaddingLeft><PaddingBottom>0pt</PaddingBottom></Style></Textbox>
             </ReportItems>
             <KeepTogether>true</KeepTogether>
             <Visibility><Hidden>=Len(First(Fields!NotesText.Value, "Slip")) = 0</Hidden></Visibility>
-            <Top>8.85cm</Top><Left>0cm</Left><Height>0.65cm</Height><Width>12.4cm</Width>
+            <Top>8.15cm</Top><Left>0cm</Left><Height>0.55cm</Height><Width>12.4cm</Width>
             <Style><Border><Style>None</Style></Border></Style>
           </Rectangle>
-          <Rectangle Name="rctReminders">
+          <Rectangle Name="rctTerms">
             <ReportItems>
               <Line Name="lnMiddle">
                 <Top>0.1cm</Top>
@@ -253,76 +293,57 @@
                 <Width>12.4cm</Width>
                 <Style><Border><Color>#97A6BB</Color><Style>Dashed</Style><Width>1pt</Width></Border></Style>
               </Line>
-              <Textbox Name="txtRemindersCaption">
+              <Textbox Name="txtTermsCaption">
                 <CanGrow>false</CanGrow>
                 <KeepTogether>true</KeepTogether>
                 <Paragraphs>
                   <Paragraph>
                     <TextRuns>
                       <TextRun>
-                        <Value>R E M I N D E R S</Value>
+                        <Value>T E R M S   A N D   C O N D I T I O N S</Value>
                         <Style><FontFamily>Segoe UI Semibold</FontFamily><FontSize>7.5pt</FontSize><Color>#5A6B85</Color></Style>
                       </TextRun>
                     </TextRuns>
                     <Style />
                   </Paragraph>
                 </Paragraphs>
-                <Top>0.4cm</Top>
+                <Top>0.35cm</Top>
                 <Left>0cm</Left>
-                <Height>0.5cm</Height>
-                <Width>8cm</Width>
-                <Style><PaddingLeft>0pt</PaddingLeft><PaddingTop>0pt</PaddingTop></Style>
+                <Height>0.45cm</Height>
+                <Width>12.4cm</Width>
+                <Style><PaddingLeft>0pt</PaddingLeft><PaddingTop>0pt</PaddingTop><PaddingBottom>0pt</PaddingBottom></Style>
               </Textbox>
-              <Textbox Name="txtReminders">
+              <!-- v1.7: the Owner's terms (Settings → Studio profile), at most 1,500 characters / 12 lines; small print so they fit one A5 page. -->
+              <Textbox Name="txtTerms">
                 <CanGrow>true</CanGrow>
                 <KeepTogether>true</KeepTogether>
                 <Paragraphs>
                   <Paragraph>
                     <TextRuns>
                       <TextRun>
-                        <Value>=First(Fields!RemindersText.Value, "Slip")</Value>
-                        <Style><FontFamily>Segoe UI</FontFamily><FontSize>8.5pt</FontSize><Color>#243B5E</Color></Style>
-                      </TextRun>
-                    </TextRuns>
-                    <Style><LineHeight>14pt</LineHeight></Style>
-                  </Paragraph>
-                </Paragraphs>
-                <Top>0.9cm</Top>
-                <Left>0cm</Left>
-                <Height>1.6cm</Height>
-                <Width>12.4cm</Width>
-                <Style><PaddingLeft>0pt</PaddingLeft><PaddingTop>0pt</PaddingTop></Style>
-              </Textbox>
-              <Textbox Name="txtPrinted">
-                <CanGrow>false</CanGrow>
-                <KeepTogether>true</KeepTogether>
-                <Paragraphs>
-                  <Paragraph>
-                    <TextRuns>
-                      <TextRun>
-                        <Value>=First(Fields!PrintedText.Value, "Slip") &amp; "  ·  Keep this slip and show it at the front desk."</Value>
-                        <Style><FontFamily>Segoe UI</FontFamily><FontSize>7.5pt</FontSize><Color>#5A6B85</Color></Style>
+                        <Value>=First(Fields!TermsText.Value, "Slip")</Value>
+                        <Style><FontFamily>Segoe UI</FontFamily><FontSize>7pt</FontSize><Color>#243B5E</Color></Style>
                       </TextRun>
                     </TextRuns>
                     <Style />
                   </Paragraph>
                 </Paragraphs>
-                <Top>2.75cm</Top>
+                <Top>0.8cm</Top>
                 <Left>0cm</Left>
-                <Height>0.5cm</Height>
+                <Height>0.45cm</Height>
                 <Width>12.4cm</Width>
-                <Style><PaddingLeft>0pt</PaddingLeft><PaddingTop>0pt</PaddingTop></Style>
+                <Style><PaddingLeft>0pt</PaddingLeft><PaddingRight>0pt</PaddingRight><PaddingTop>0pt</PaddingTop><PaddingBottom>0pt</PaddingBottom></Style>
               </Textbox>
             </ReportItems>
             <KeepTogether>true</KeepTogether>
-            <Top>9.8cm</Top>
+            <Top>8.85cm</Top>
             <Left>0cm</Left>
-            <Height>3.3cm</Height>
+            <Height>1.3cm</Height>
             <Width>12.4cm</Width>
             <Style><Border><Style>None</Style></Border></Style>
           </Rectangle>
         </ReportItems>
-        <Height>13.15cm</Height>
+        <Height>10.15cm</Height>
         <Style />
       </Body>
       <Width>12.4cm</Width>

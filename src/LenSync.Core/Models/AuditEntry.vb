@@ -56,8 +56,8 @@ Namespace Models
         Public Const AppointmentCreated As String = "APPOINTMENT_CREATED"
         Public Const AppointmentUpdated As String = "APPOINTMENT_UPDATED"
         Public Const AppointmentRescheduled As String = "APPOINTMENT_RESCHEDULED"
-        Public Const AppointmentConfirmed As String = "APPOINTMENT_CONFIRMED"
-        Public Const AppointmentCheckedIn As String = "APPOINTMENT_CHECKED_IN"
+        ' v1.7: APPOINTMENT_CONFIRMED and APPOINTMENT_CHECKED_IN are no longer written; older log rows still read
+        ' as "Appointment confirmed" / "Appointment checked in" through Describe.
         Public Const AppointmentCompleted As String = "APPOINTMENT_COMPLETED"
         Public Const AppointmentCancelled As String = "APPOINTMENT_CANCELLED"
 

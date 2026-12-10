@@ -127,11 +127,10 @@ Namespace Models
         Public Property StatusText As String = String.Empty
     End Class
 
-    ''' <summary>A label with a count and its share: status totals, reasons, packages, days, hours.</summary>
+    ''' <summary>A label with a count (v1.7: no percentages): status totals, reasons, packages, days, hours.</summary>
     Public Class CountRow
         Public Property Label As String = String.Empty
         Public Property Count As Integer
-        Public Property ShareText As String = String.Empty
         ''' <summary>Packages: booked time ("12 h 30 min"); add-ons: units. Empty elsewhere.</summary>
         Public Property ExtraText As String = String.Empty
     End Class

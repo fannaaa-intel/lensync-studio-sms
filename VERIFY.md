@@ -3,6 +3,8 @@
 Sources: PLAN.md, CLAUDE.md, read-only system commands, and the public NuGet API (anonymous; only package IDs were sent).
 No SQL was run against either local server. §4 is a review of the schema on paper.
 
+> **Status (December 10, 2026):** this is the historical pre-build record. Every item below was answered in PLAN.md §14 (Decision log). In particular, v1.7 has four appointment statuses (Pending, Completed, Cancelled, Rescheduled; no Confirmed, Checked-in or No-show), one studio space, and a Dashboard instead of the Today, Calendar and Availability screens. Statuses and screens named below are as they were planned on November 30.
+
 ---
 
 ## 1. Plan consistency
@@ -17,7 +19,7 @@ No SQL was run against either local server. §4 is a review of the schema on pap
 | C5 | §6.5A availability query vs its features | The query returns only `set_id, start_at, end_at`. The calendar also filters by **photographer**, and booked chips show the **ref code and client** on hover. | The query must also return `photographer_id, appointment_id, ref_code` and the client name. |
 | C6 | §6.5A "Booked (hover…, staff only)" vs §4/§6 | Every user is Owner or Staff, and there are no client logins, so "staff only" restricts nothing. | Clarify the intent. It probably means "never included in *Copy free times* text". |
 | C7 | §6.5A slot chips | "Default 5 min, shown as a 15-min grid" is unclear. A 9 AM–7 PM day at 5-min steps is 120 chips. | Pick one: chips every 5 min, or chips every 15 min with 5-min precision only in timeline mode. |
-| C8 | §6.4 status diagram vs workflow text | Reschedule is drawn only from **Confirmed**. Cancel is drawn from Pending and Confirmed. There's no path for Pending → No-show, Checked-in → Cancel, or Pending → Reschedule. | Write a full transition table (from × to × role), and use it as the unit-test source. |
+| C8 | §6.4 status diagram vs workflow text | Reschedule is drawn only from **Confirmed**. Cancel is drawn from Pending and Confirmed. There's no path for Pending → No-show, Checked-in → Cancel, or Pending → Reschedule. | Write a full transition table (from × to × role), and use it as the unit-test source. *Resolved (v1.7): Pending → Completed / Cancelled / Rescheduled, the rest final; see `design/diagrams/flow-status-lifecycle.md`.* |
 | C9 | §6.3 seed vs §12 | Family/Barkada has pax **4–6**, but `pax_included` is a single number. | Add `pax_max` (or keep `pax_included=4` and use the "Additional pax" add-on). |
 | C10 | §8.2 control prefixes include `dtp` vs §6.4/§14 | §14 removes free-typed date/time fields. | Allow `dtp` only for report date-range filters. Say so explicitly. |
 | C11 | §6.1 vs §10 | Forced first-login password change and Owner-created staff are S5 ("staff management"), but login and `must_change_pw` arrive in S1. | Put the forced-change dialog in S1. It also applies after an Owner resets a password. |
@@ -145,7 +147,7 @@ Pending. No path has been given. When you send it, I'll read that folder **only*
 9. **Slot grid (C7):** 5-min chips, or 15-min chips?
 10. **Availability metric:** how should "≥ 50% bookable" be measured (free minutes or fitting slots)? Where do Morning/Afternoon/Evening start and end?
 11. **Buffer:** does it apply against opening/closing time? Is the test-3 "15-min gap" measured before or after buffers (C4)?
-12. **Status transitions (C8):** can Pending be rescheduled or marked No-show? Can Checked-in be cancelled? Does a rescheduled appointment get a new ref code?
+12. **Status transitions (C8):** can Pending be rescheduled or marked No-show? Can Checked-in be cancelled? Does a rescheduled appointment get a new ref code? *(Answered: v1.7 four statuses; a reschedule gets a new code.)*
 13. **Editing:** after booking, which fields can staff edit? Is changing date/time always a reschedule?
 14. **Pax:** is the "Additional pax" add-on forced when pax exceeds what the package includes? Family 4–6: store a max?
 15. **Business hours:** is a lunch break needed? Are recurring yearly holidays needed?

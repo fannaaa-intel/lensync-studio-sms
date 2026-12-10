@@ -101,7 +101,7 @@ The thesis objectives map to modules as follows:
 | Thesis objective / scope item | Module |
 |---|---|
 | Client information management | Clients |
-| Appointment scheduling | Appointments + Slot finder + Today board |
+| Appointment scheduling | Appointments + Slot finder + Dashboard (v1.7) |
 | Appointment confirmation | Status workflow + Confirmation list + Appointment slip |
 | Service tracking | Services (packages/add-ons) + status log + reports |
 | Prevent scheduling conflicts | Conflict engine (one studio space, with buffer time) |
@@ -116,41 +116,42 @@ The thesis objectives map to modules as follows:
 
 | Capability | Owner | Staff |
 |---|:-:|:-:|
-| Today board, calendar, appointments (create/confirm/check-in/complete/cancel/reschedule) | ✅ | ✅ |
+| Dashboard (KPIs, availability calendar, upcoming appointments), appointments (create/edit/mark completed/cancel/reschedule, slip) | ✅ | ✅ |
 | Clients (add/edit/archive) | ✅ | ✅ (archive: ❌) |
-| Services, business hours, closed dates | ✅ | 👁 view |
+| Services, business hours, closed dates, daily limits | ✅ | 👁 view |
+| Package posters (Save as image, Export all posters) | ✅ | ✅ |
 | Reports (view/print/export) | ✅ | ✅ (except Activity Log) |
-| Staff accounts (create, deactivate, reset password) | ✅ | ❌ |
-| Studio profile, backup and restore | ✅ | ❌ |
+| Staff accounts (create, deactivate/activate, reset password) | ✅ | ❌ |
+| Studio profile (incl. the slip's terms and conditions) | ✅ | 👁 view |
+| Backup and restore, Email for reset codes | ✅ | ❌ |
 | My account (change password) | ✅ | ✅ |
 
 ---
 
 ## 5. Screen map (navigation)
 
-The layout is a **top navigation strip** with a context **inspector panel** on the right. It deliberately isn't the prototype's left sidebar plus "form above, grid below" pattern (see §8).
+The layout is a **collapsible left sidebar** (`LsSideNav`, v1.5) with full-width bodies; details slide in from the right when a row is picked (Close or Esc hides them), and add/edit forms open as slide-in drawers. It deliberately isn't the prototype's "form above, grid below" pattern (see §8). *(Before v1.5: a top navigation strip with an always-on inspector panel.)*
 
 ```
 First-run Setup Wizard (only when DB has no Owner)
   └─ 1 Studio profile → 2 Business hours → 3 Owner account → 4 Done
 Login
-Shell (single main window; views swap inside)
-  ├─ Today         day timeline (one studio) + KPIs + "needs confirmation" list
-  ├─ Availability  ★ adviser rec.: month calendar + simple time list
-  │                for a chosen package; "Book this time"; copy free times
-  ├─ Calendar      bookings month view (count per day) ↔ week view
+Shell (single main window; views swap inside)        (v1.7 order and modules)
+  ├─ Dashboard     KPIs + availability month (pick a day) + Package/Extra time;
+  │                upcoming Pending list → details, or the day's free times →
+  │                Book this time · Copy free times · Back to appointments
+  ├─ Clients       list + profile inspector (sessions, visits, history, notes)
   ├─ Appointments  searchable list + filters; New/Edit drawer with embedded
   │                mini availability calendar + time list
-  ├─ Clients       list + profile inspector (history, cancellations, notes)
-  ├─ Services      Packages tab · Add-ons tab
-  ├─ Reports       report picker → RDLC viewer (print / PDF / Excel)
-  └─ Settings      Studio profile · Hours & closed dates ·
-                   Staff (Owner) · Backup/Restore (Owner) · Email (Owner) · My account
+  ├─ Services      Packages (poster cards or table; Save as image, Export all) · Add-ons
+  ├─ Reports       report picker → RDLC viewer (print / PDF / Excel / Word)
+  └─ Settings      Studio profile (+ slip terms) · Hours & closed dates · Daily limits ·
+                   Staff (Owner) · Backup (Owner) · Email (Owner) · My account
 ```
 
 **Window rule (client, v1.2):** every main window (Database connection, Setup wizard, Login, Shell) opens **full window, maximized**, and its content stays centered and readable at any size from 1280×720 up. Only small modal dialogs (confirm, change password, toasts) are not maximized.
 
-Global: `Ctrl+N` new appointment, `Ctrl+F` search, `F5` refresh, `Esc` close drawer. Live search (filters as you type, no Search button).
+Global: `Ctrl+1`…`Ctrl+6` modules in sidebar order, `Ctrl+N` new appointment (books in place on the Dashboard and Appointments), `Ctrl+F` search, `F5` refresh, `Ctrl+L` lock, `Esc` close drawer. Live search (filters as you type, no Search button).
 
 ---
 
@@ -166,11 +167,11 @@ Global: `Ctrl+N` new appointment, `Ctrl+F` search, `F5` refresh, `Esc` close dra
 ### 6.2 Clients
 - **Fields:** full name\*, mobile\* (PH format `09XXXXXXXXX` or `+639XXXXXXXXX`, normalized on save), email (optional), Facebook/Messenger name (optional, since many PH clients book through chat), notes.
 - **Duplicate guard:** warns if the mobile number already exists and offers to open that client.
-- **Profile inspector:** appointment history, total sessions, cancellations, last visit.
+- **Profile inspector:** sessions (Pending + Completed), completed, cancelled, upcoming, a **Visits** list (every Completed session, newest first; v1.7 replaces "last visit") and the appointment history.
 - **Archive** instead of delete (Owner only). Archived clients are hidden from pickers but keep their history.
 
 ### 6.3 Services
-- **Package:** name\*, category (Solo / Group / Family / Kids / Promo / Event), base price, **duration (min)\***, pax included, backdrops included, prints included, description, active flag.
+- **Package:** name\*, category (Solo / Group / Family / Kids / Promo / Event), base price, **duration (min)\***, pax included, backdrops included, prints (4R) included, enhanced photos (v1.7), soft copy of all raw photos (v1.7), description, poster photo (v1.7), active flag. Services → Packages shows each package as its marketing poster card (v1.7, §14).
 - **Add-on:** name\*, unit label, price, **extra minutes** (0 if none), active flag.
 - **Seed data** (from the prototype; confirm with the studio):
 
@@ -185,13 +186,13 @@ Global: `Ctrl+N` new appointment, `Ctrl+F` search, `F5` refresh, `Esc` close dra
 | Family / Barkada | 800 | 30 | 4–6 | | Polaroid/Instax print (10 pcs) | 75 | 0 |
 
 ### 6.4 Appointments (core)
-- **Create** from the New button, `Ctrl+N`, or by clicking an empty slot on the Today/Week timeline (this pre-fills the date and time).
+- **Create** from the New button, `Ctrl+N`, or from the Dashboard: pick a day and a free time, then **Book this time** (this pre-fills the date, time and package). *(The Today/Week timelines were removed in v1.7.)*
 - **One studio space (v1.2).** The studio shoots one session at a time, so there are no studio sets (no "Set A / Set B") anywhere in the UI or the database.
-- **Drawer form:** client (type-ahead + "quick add client"), package, add-ons (qty), pax count, then **date and time picked on the embedded availability calendar** (§6.5A), then notes. There are no free-typed date or time fields.
+- **Drawer form:** client (type-ahead; v1.7: new clients are added in Clients first), package, add-ons (qty), pax count, then **date and time picked on the embedded availability calendar** (§6.5A), then notes. There are no free-typed date or time fields.
 - **Computed fields:** `end_at = start_at + package.duration + Σ addon.extra_min × qty`, and `quoted_total = base_price + Σ addon.price × qty` (a snapshot).
 - **Reference code:** `LS-YYMM-####` (for example `LS-2612-0042`). It goes on the printed slip.
 
-**Conflict engine** (in `LenSync.Core`, unit-tested). Because the studio has one shooting space, a new appointment is rejected if **any** *active* appointment (Pending, Confirmed or Checked-in) satisfies:
+**Conflict engine** (in `LenSync.Core`, unit-tested). Because the studio has one shooting space, a new appointment is rejected if **any** *active* appointment (Pending; v1.7) satisfies:
 
 ```
 existing.start_at < new.end_at + buffer  AND  existing.end_at + buffer > new.start_at
@@ -201,32 +202,33 @@ It's also rejected if it falls outside business hours, on a closed date, or in t
 
 **Slot finder:** given a date and computed duration, it lists every valid start time (5-minute grid by default) and suggests the next 3 free times if the chosen time is taken.
 
-**Status workflow (v1.2: no "No-show"):**
+**Status workflow (v1.7: four statuses, no "No-show", no Confirmed or Checked-in):**
 
 ```
-Pending ──confirm──► Confirmed ──check-in──► Checked-in ──complete──► Completed
-   │                    │
-   └──cancel(reason)────┤
-                        └──reschedule──► new appointment (linked) + old = Rescheduled
+Pending ──mark completed (from the session day on)──► Completed
+   │
+   ├──cancel(reason)──► Cancelled
+   └──reschedule──► new appointment (linked) + old = Rescheduled
 ```
 
 A client who never arrives is **Cancelled** with a reason (for example "Did not arrive").
 
 Every status change is written to `appointment_status_log` (who, when, remark).
 
-- **Confirmation message** (v1.5: the separate "Needs confirmation" panel was removed; the Today KPI still counts Pending sessions for today and tomorrow). An open Pending or Confirmed appointment has a **Copy message** button that puts a ready-made confirmation text (studio name, date, time, package, reference code) on the clipboard so staff can paste it into Messenger or SMS. This needs no third-party integration, so it stays in scope.
-- **Appointment slip** (RDLC, half-letter/A5): studio header and logo, reference code, client, package and add-ons, date and time, set, reminders. Print or save as PDF.
+- **Confirmation message** (v1.5: the separate "Needs confirmation" panel was removed; the Dashboard's "Pending sessions" KPI counts Pending sessions for today and tomorrow). An open Pending appointment has a **Copy message** button that puts a ready-made confirmation text (studio name, date, time, package, reference code) on the clipboard so staff can paste it into Messenger or SMS. This needs no third-party integration, so it stays in scope.
+- **Appointment slip** (RDLC, A5): studio header and logo, reference code and status, client, mobile, date and time, package and add-ons, people, notes, and the studio's **terms and conditions** (v1.7: they replace the old "Reminders" box; the Owner edits them in Settings → Studio profile). No amounts. Print or save as PDF; always one page.
 
-### 6.5 Today board and calendar
-- **KPI cards:** today's sessions, pending confirmations, this week's sessions, cancelled appointments as a count (last 30 days, v1.5).
-- **Day timeline:** one column for the studio, 15-minute gridlines, appointment blocks styled by status (one hue: fill, outline, pattern and icon), a "now" line, click to open. It uses the full width: the inspector stays hidden until a session is clicked, then shows its details with **Close** (or Esc) to hide them again (v1.5).
-- **Calendar:** a custom-drawn month grid with appointment counts and a busy-level shade per day. Click a day to open the week view.
+### 6.5 Dashboard (v1.7; replaces the Today board, the Calendar and the Availability view)
+- **KPI cards:** today's sessions, pending sessions (today and tomorrow), this week's sessions, cancelled appointments as a count (last 30 days, v1.5).
+- **Left:** the availability month (`AvailabilityMonthControl`, §6.5A) with Today and Next available day.
+- **Right:** Package and Extra time (they set the session length the month uses), then either **Appointments · upcoming pending** (Pending bookings from today on, earliest first; click one for its details: Mark completed, Edit, Reschedule, Cancel, slip, Copy message) or, once a day is picked, that day's free times (`SlotChipBoard`) with **Book this time**, **Copy free times** and **← Back to appointments**.
+- **Refresh:** after every save, cancel, completion or reschedule, on F5, and every 60 seconds while the Dashboard is shown and no drawer is open.
 
 ### 6.5A Availability Calendar (adviser's recommendation) ★
 **Purpose:** staff see at a glance which dates and times are free, both when booking and when answering a client's inquiry ("Free ka ba Saturday 3pm?"). It replaces the prototype's plain date/time pickers and its 8-month MonthCalendar.
 
 **Two places it appears**
-1. **Availability view** (its own tab): a full-size calendar for checking availability and handling inquiries.
+1. **Dashboard** (v1.7; was the Availability tab): the full-size calendar for checking availability and handling inquiries, next to the upcoming appointments.
 2. **Appointment drawer:** a compact version that is the only way to choose the date and time.
 
 **Inputs that drive it:** the selected package + add-ons, which set the session length. Availability is **duration-aware**: a day can be open for a 10-minute Student Promo but full for a 30-minute Family session.
@@ -258,7 +260,7 @@ Every status change is written to `appointment_status_log` (who, when, remark).
 - **Next available day:** finds the first date with at least one fitting time.
 
 **How it's computed** (`AvailabilityService` in `LenSync.Core`, unit-tested)
-- **One query per month:** `SELECT appointment_id, ref_code, client name, start_at, end_at FROM appointments … WHERE status IN ('PENDING','CONFIRMED','CHECKED_IN') AND start_at < @monthEnd AND end_at > @monthStart`, plus business hours and closed dates. Everything else is calculated in memory, so it responds instantly.
+- **One query per month:** `SELECT appointment_id, ref_code, client name, start_at, end_at FROM appointments … WHERE status = 'PENDING' AND start_at < @monthEnd AND end_at > @monthStart`, plus business hours and closed dates. Everything else is calculated in memory, so it responds instantly.
 - It uses the **same overlap rule and buffer as the conflict engine** (§6.4), so a time shown as free is always bookable. The final check still runs inside the save transaction to catch a booking made from another PC at the same moment.
 - The calendar refreshes automatically after any appointment is saved, cancelled or rescheduled, and when you press F5.
 
@@ -271,16 +273,16 @@ Every status change is written to `appointment_status_log` (who, when, remark).
 ### 6.6 Reports (RDLC, all exportable to PDF, Excel and Word)
 1. **Daily Schedule Sheet**: the day's appointments by time. Printed each morning.
 2. **Appointment Summary**: by date range and status, with totals.
-3. **Service Demand**: bookings per package/add-on and the busiest days and hours.
-4. **Cancellations**: with reasons and rate.
+3. **Service Demand**: bookings per package/add-on and the busiest days and hours (counts only, no Share column since v1.7).
+4. **Cancellations**: with reasons, counted (no rate or percentages: v1.5 and v1.7).
 5. **Client Directory & History**: one client or all.
 6. **Activity Log** (Owner): audit trail by user and date.
 7. *(Only if Q1 = yes)* **Quoted Value Summary**: clearly labelled "quoted, not collected".
 
 ### 6.7 Settings and administration
-- Studio profile (name, address, contact, logo, reference prefix), business hours per weekday, closed dates/holidays, slot step (default 5 min), buffer between sessions (default 5 min), idle-lock minutes.
+- Studio profile (name, address, contact, logo, reference prefix, **terms and conditions for the slip**: v1.7, Owner only, at most 1,500 characters and 12 lines, "Use the standard text" goes back to the built-in text), business hours per weekday, closed dates/holidays, slot step (default 5 min), buffer between sessions (default 5 min), idle-lock minutes, daily session limits (v1.6, Settings → Daily limits).
 - *(Studio sets removed in v1.2: one studio space. Photographers removed in v1.5: the studio has none.)*
-- **Backup/restore:** calls XAMPP's `mysqldump.exe` / `mysql.exe` (path auto-detected at `C:\xampp\mysql\bin`, editable). Timestamped `.sql` files. Reminds the owner if there's been no backup in 7 days.
+- **Backup/restore:** calls XAMPP's `mysqldump.exe` / `mysql.exe` (path auto-detected; v1.7: no setting). Timestamped `.sql` files. Reminds the owner if there's been no backup in 7 days.
 - **Database connection:** `lensync.config` (host, port, db, user). Password stored encrypted with Windows DPAPI. Includes a "Test connection" button.
 
 ---
@@ -320,7 +322,7 @@ Fill in the right-hand column from your other project and make sure no row match
 | Icons | Segoe MDL2 Assets glyphs | |
 | Signature screens | Duration-aware availability calendar (pick a day → pick a time) + day timeline | |
 | Terminology | Appointments · Services · Clients | |
-| Status set | Pending/Confirmed/Checked-in/Completed/Cancelled/Rescheduled | |
+| Status set | Pending/Completed/Cancelled/Rescheduled (v1.7) | |
 | Projects | `LenSync.App`, `LenSync.Core`, `LenSync.Tests` | |
 | Form naming | `ShellForm`, `LoginForm`; views are `*View` UserControls; drawers are `*Drawer` | |
 | Control naming | `txtFullName`, `cboPackage`, `dgvAppointments`, `btnSaveAppt` (camel prefixes) | |
@@ -411,6 +413,7 @@ LenSync.sln (.NET Framework 4.8, VB.NET, VS 2022)
 ```
 studio_profile        (profile_id PK=1, studio_name, address, contact_no, email, logo MEDIUMBLOB,
                        ref_prefix 'LS', slot_step_min 5, buffer_min 5, idle_lock_min 15,
+                       max_sessions_per_day NULL [v1.6], terms_text TEXT NULL [v1.7: NULL = standard terms],
                        last_backup_at NULL, updated_at)
 business_hours        (weekday 1-7 PK [ISO: 1 = Monday], opens_at TIME, closes_at TIME, is_closed)
 closed_dates          (closed_date PK, reason)
@@ -420,11 +423,12 @@ users                 (user_id PK, full_name, email NULL [v1.4], username UQ, pa
 clients               (client_id PK, full_name, mobile_no IDX, email, social_handle, notes,
                        is_archived, created_by FK users, created_at, updated_at)
 packages              (package_id PK, name UQ, category, base_price DECIMAL(10,2), duration_min,
-                       pax_included, pax_max NULL, backdrops_included, prints_included, description, is_active)
+                       pax_included, pax_max NULL, backdrops_included, prints_included, enhanced_photos [v1.7],
+                       raw_softcopy [v1.7], description, photo MEDIUMBLOB NULL [v1.7], is_active)
 addons                (addon_id PK, name UQ, unit_label, price DECIMAL(10,2), extra_min, is_active)
 appointments          (appointment_id PK, ref_code UQ, client_id FK, package_id FK,
                        pax_count, start_at DATETIME, end_at DATETIME,
-                       status ENUM('PENDING','CONFIRMED','CHECKED_IN','COMPLETED',
+                       status ENUM('PENDING','COMPLETED',
                                    'CANCELLED','RESCHEDULED'),
                        quoted_total DECIMAL(10,2), notes, cancel_reason,
                        rescheduled_from_id FK appointments NULL,
@@ -436,6 +440,7 @@ audit_log             (audit_id PK, user_id FK NULL, action, entity, entity_id, 
 ref_counters          (yymm CHAR(4) PK, last_no INT UNSIGNED)   -- locked FOR UPDATE when a code is issued
 password_resets       (code_id PK, user_id FK, code_hash CHAR(60), expires_at, attempts, used_at NULL,
                        created_at)                                -- v1.4: emailed reset codes, BCrypt hash only
+day_limits            (limit_date PK, max_sessions, note)            -- v1.6: overrides max_sessions_per_day for one date
 ```
 
 `utf8mb4_unicode_ci` on the database and every table (exists on both MariaDB 10.4 and MySQL 8). Every connection sets a strict session `sql_mode` so XAMPP behaves like MySQL 8. The exact DDL is `database/schema.sql` (embedded into LenSync.Core).
@@ -492,6 +497,13 @@ Prices and minutes are **snapshotted** into `appointments` and `appointment_addo
 | 2026-12-10 | **Clear save feedback for exports and slip PDFs.** On a client Windows 10 laptop staff couldn't tell where exported files went (the 3-second toast was missed). A successful report export or slip "Save as PDF" now shows a success box that stays until closed, naming the file and folder (long folders shortened), with **Show in folder** (Explorer, file selected) and **Done** (`Reports/SaveFeedback`, `LsDialog.SuccessChoice`; a success box with two buttons doesn't auto-close). Failed saves explain the cause in plain English: folder blocked by Windows/antivirus (Controlled folder access), file open in another program, drive full or not ready, folder missing, path too long, or the file couldn't be built. If the activity-log entry fails after the file is written, the user still sees "saved" and the failure is only logged. | Client feedback |
 | 2026-12-10 | **Daily session limit (v1.6).** The Owner sets how many sessions the studio takes a day: an every-day limit (`studio_profile.max_sessions_per_day`, blank = no limit) and limits for single dates (`day_limits`, which override the every-day one), 1–50, in Settings → **Daily limits** (Owner only, checked in `StudioService`; changes are audited). The limit is part of the one rule: `ScheduleRules.Check` refuses a start time on a day that already has that many active sessions (the booking being edited or rescheduled doesn't count), so the calendar shows the day as "Full (limit)" and the save refuses it under the same `FOR UPDATE` lock. The calendar's count was free *start times*, not clients, so it now reads "12 open times" (short "12 open"); the tooltip and time board say "Daily limit reached (x of N)". Older databases get the column and table at start-up (`SqlScripts` upgrade lists) or by hand with `database/migrations/003_v1.6_daily_limits.sql`. | Client request (v1.6) |
 | 2026-12-10 | **Custom title bar (v1.6).** The shell, sign-in and connection windows drop the Windows caption (`Kit/BorderlessWindow`) and draw their own minimize / maximize-restore / close buttons (`Kit/LsWindowButtons`, Segoe MDL2 glyphs) on the page's navy title band (on white for sign-in and connection). Kept: snap, edge resizing (6 px band, also over child controls), drag and double-click on the band or sidebar logo, taskbar-aware maximize, drop shadow and Windows 11 rounded corners, Alt+Space menu. Drawers start below the buttons. Close on the shell asks before exiting unless the user signed out. **Exception to "no other hues":** the close button turns Windows red `#E81123` (pressed `#B50E1C`) on hover only, the platform convention users expect; it never carries meaning on its own (the × glyph does). All Win32 declarations now live in `Kit/NativeMethods.vb`. | Client request (v1.6) |
+| 2026-12-10 | **Four statuses (v1.7, phase 1).** The client dropped the Confirm and Check-in steps: appointments are **Pending, Completed, Cancelled or Rescheduled**. Workflow: Pending → Completed (**Mark completed**, from the session's day on, asks first because it is final) / Cancelled (with a reason) / Rescheduled; the other three are final. Only Pending holds time, so the conflict check, availability, daily limit and client "upcoming" count use Pending only. The inspector's main button is "Mark completed"; Copy message (the reminder text) shows for Pending; the Appointments status filter starts on "Pending (not finished)"; the Today KPI reads "Pending sessions"; the Daily Schedule summary reads "N pending". The timeline and pills keep Pending = outline and Completed = grey. **Database:** `appointments.status` and both `appointment_status_log` columns narrow to the four values. Existing CONFIRMED and CHECKED_IN rows become PENDING first (nothing is deleted); a log row that recorded a Confirm or Check-in keeps it in its remark ("Confirmed (before v1.7)"). The app does this at start-up (`SchemaRepository.Upgrade`, detected from information_schema's COLUMN_TYPE via `SqlScripts.UpgradeEnums`), or by hand with `database/migrations/004_v1.7_four_statuses.sql`. `StatusCodes.FromDb` still reads the old codes as Pending, so an old backup or unmigrated database still opens. Old activity-log rows still read "Appointment confirmed / checked in". Supersedes the Confirm/Check-in parts of §6.4 and the Sprint 3–4 entries. | Client revision (v1.7) |
+| 2026-12-10 | **Quick fixes (v1.7, phase 2).** *Wording:* "Turn off / Turn on" becomes **Deactivate / Activate** for staff accounts (buttons, confirm boxes, list status "Deactivated", sign-in and service messages), emailed reset codes (Settings → Email) and services (list and detail status "Deactivated", "Show deactivated"). Google's own "Turn on 2-Step Verification" keeps Google's words. *Dates:* the Appointments list's Date column shows the full date ("Sat, December 12, 2026"; column widened to 196 px minimum); `AppointmentService.Moment` and the drawer's picked time, the picked-time card, the time board's heading and "Next free day", the scheduling rule messages, the copy-free-times text and the reminder message carry the year (`ddd, MMM d, yyyy`). Calendar cells and timeline tooltips stay short. *Reports:* no percentages anywhere: the Share column is removed from the Appointment Summary (status totals) and from all four Service Demand tables (the width goes to the first column); `CountRow.ShareText` and `ReportService.Share` are gone; Daily Schedule's summary reads "N pending". *Backup:* only two actions, **Back up now** and **Restore**. The XAMPP folder and backup folder buttons and Open folder are removed; a finished backup shows the saved-file box with **Show in folder** (`SaveFeedback`). One Restore button restores the selected backup, or opens a file picker when none is selected ("Restore from a file…"). XAMPP's tools are found by themselves: a folder saved by an older version, `C:\xampp`, `\xampp` on every fixed drive, then the folder of the running `mysqld`/`mariadbd`. A backup folder chosen before v1.7 is still used; otherwise `Documents\LenSync Backups`. *Sidebar:* Clients comes before Appointments (Ctrl+1…8 follow the order). *Booking drawer:* no "Add a new client" link or client drawer inside it; a search with no match says "No client matches … Add them first in Clients." and the service asks to "Choose a client. New clients are added in Clients first." | Client revision (v1.7) |
+| 2026-12-10 | **Clients: visits and the session count (v1.7, phase 3).** *Bug:* a client showed "0 sessions" right after being booked. Cause: both the Clients list query and the profile query (`ClientRepository.Search` / `GetProfile`) counted `status = 'COMPLETED'` only, so every Pending booking was left out (the views did reload after a booking; the count itself was wrong). *Fix:* **Sessions = Pending + Completed** in the list and the profile; Cancelled and Rescheduled are not sessions. The inspector's tiles are **Sessions · Completed · Cancelled**, with "N upcoming sessions (pending)" under them. *Visits:* "Last visit" is gone from the inspector; a **Visits** list shows every Completed session, newest first (date with year, time range, package), above the History list. Both lists scroll with the mouse wheel (thin thumb on the right). The Clients list keeps its Last visit column. A real-server test books one session and checks the count is 1, then completes and cancels others. | Client revision (v1.7) |
+| 2026-12-10 | **Dashboard with the calendar (v1.7, phase 4).** "Today" becomes **Dashboard** (`Views/DashboardView.vb`, sidebar glyph Home, first module) and the separate **Availability** and **Calendar** modules are removed (sidebar, `ShellForm.CreateView`, vbproj; `TodayView`, `AvailabilityView`, `CalendarView` deleted, and the `TimelineControl` / `MonthGridControl` kit controls they alone used). *Layout:* the four KPI cards on top; under them the `AvailabilityMonthControl` on the left (same look as the old Availability view; Today and Next available day kept); on the right **Package** and **Extra time** (they set the session length the month uses), then — with no day picked — **Appointments · upcoming pending** (a list of Pending bookings from today on, earliest first; three columns with two lines each: date with year / time, client / package, status pill, so all five fields fit at 1280×720); clicking a row slides in the appointment details (`AppointmentInspector` + `AppointmentDesk`: Mark completed, Edit, Reschedule, Cancel, slip, copy message). Picking a day swaps the list for that day's free times (`SlotChipBoard`), the picked-time card, **Copy free times** and **Book this time**, and a **← Back to appointments** link that clears the day and the picked time. New appointment / Ctrl+N books the picked day, time and package (or opens the drawer with the package). *Refresh:* after any save, cancel, completion or reschedule (here via `AppointmentDesk.Changed`, elsewhere via `AppServices.NotifyScheduleChanged`) the KPIs, month, picked day and list reload, so a booked time disappears from the free times and a picked time that was taken is dropped; F5 also reloads the package list; a 60-second timer reloads while the Dashboard is shown and no drawer is open (bookings from other PCs). The booking drawer now also listens to `NotifyScheduleChanged` and reloads its calendar while open. AppointmentsView and ClientsView already refresh on the same notice. *Keys:* Ctrl+1…6 = Dashboard, Clients, Appointments, Services, Reports, Settings (sidebar order; Ctrl+7…9 do nothing); Ctrl+N books in place on the Dashboard and Appointments, elsewhere it switches to Appointments. `FrontDeskService.GetDay/GetWeek/GetMonth` stay in Core (the Dashboard uses GetDay for the subtitle and the "completed" note; the rest keep their tests). Supersedes the Today board, the Availability view and the bookings calendar of §5, §6.5 and §6.5A. | Client revision (v1.7) |
+| 2026-12-10 | **Packages as marketing cards (v1.7, phase 5).** *Data:* `packages.enhanced_photos` (TINYINT UNSIGNED, default 0, 0–200), `raw_softcopy` (TINYINT(1), default 1) and `photo` (MEDIUMBLOB, NULL). Lists never load the photo (`has_photo` only); `CatalogService.GetPackagePhoto` / `ListPackagePhotos` read it, and an edit writes the column only when the photo was chosen or removed (`Package.PhotoChanged`). The service accepts only PNG/JPEG bytes of at most 1 MB. Seed: Self-Love / Solo = 1 pax, 15 min, 1 backdrop, 1 printed 4R copy, 10 enhanced photos, soft copy of all raw photos, ₱300. Older databases get the columns at start-up (`SqlScripts.UpgradeColumns`) or with `database/migrations/004_v1.7_package_cards.sql`; when `enhanced_photos` is first added, the seeded Self-Love row gets its 1 print and 10 enhanced photos only if it still has its original seed values (`SqlScripts.UpgradeFollowUps`), so an Owner's edits are never overwritten. `Install` now adds missing columns before running `seed.sql`. *Drawer:* Printed 4R copies, Enhanced photos, "Soft copy of all raw photos", and a Poster photo field (preview cropped like the poster, **Choose photo…** / **Remove photo**). A chosen PNG/JPG is turned upright (EXIF), shrunk to at most 1200 px, flattened onto white and saved as JPEG at the best quality within 1 MB (`Kit/ImageTools`). Staff choose the studio's own photo or a free-license one; LenSync ships no stock photos. *Poster* (`Kit/PackagePoster`): one drawing in a 1080 × 1080 design space, scaled, so the card on screen and the saved PNG are the same picture: navy gradient with a soft gold glow and faint lens rings, gold viewfinder corners, "PACKAGE #n" and the category in spaced gold caps, the package name in a big gold title band (shrinks to fit), the photo in a white print-like frame (cover-cropped; without a photo the card says "Add a photo" and the saved poster shows the studio logo), "WHAT'S INCLUDED" with gold-ringed Segoe MDL2 icons (person = pax, stopwatch = "N minutes (Unli Shots)", picture = backdrops, printer = "N printed 4R copy/copies", mail = enhanced photos and "Soft copy of all raw photos"; lines for things not included are left out), the price in a big gold pill ("Php 300.00"), and the studio logo (Settings logo, else LenSync's aperture badge) with the studio name and contact number (else address) at the bottom. Text is GDI+ with grayscale anti-aliasing (no ClearType fringes in the PNG). The wording lives in Core (`PackageInclusions`, tested). "4R" is a constant (`PackageInclusions.PrintSize`), from the studio's posters. *Services → Packages:* a wrapping grid of cards (`Views/PackageCards.vb`): 330–520 px a card, sized so a whole card fits the height at 1280 × 720, one more column whenever cards stay readable, kit scrollbar and mouse wheel; hover/focus draws gold viewfinder corners; click (or Enter) edits for the Owner and opens the details for Staff. "PACKAGE #n" numbers the active packages in list order (price, then name). Deactivated packages (with Show deactivated) are greyed out with a "Deactivated" tag and no Save button. **Table view / Card view** switches to the old table (now with an Enhanced column) and back. *Save as image:* a 1080 × 1080 PNG ("Package 3 - Self-Love Solo.png", default folder Pictures\LenSync Posters) with the saved-file box and Show in folder (`SaveFeedback`); **Export all posters** saves every active package's poster into a chosen folder. Exports are open to Staff too (read-only marketing). | Client revision (v1.7) |
+| 2026-12-10 | **Terms and conditions on the slip (v1.7, phase 6).** *Data:* `studio_profile.terms_text` (TEXT, NULL). NULL means "print the standard text", so a later wording fix reaches every studio that never changed it; older databases get the column at start-up (`SqlScripts.UpgradeColumns`) or with `database/migrations/004_v1.7_slip_terms.sql`, and the setup wizard leaves it NULL. *Standard text* (`Core/Models/Studio.vb`, `StudioTerms.Standard`, tested): 1. arrive 10 minutes before your time; 2. a late arrival shortens the session (the next client's time can't move); 3. reschedule at least 1 day ahead quoting the reference code; 4. no refunds for no-shows; 5. the studio may use session photos for marketing unless the client says no; 6. unclaimed files are kept for 30 days. *Settings → Studio profile:* a multi-line **Terms and conditions (printed on the slip)** box, prefilled with the text in use, a hint with the character count and whether it is the standard or own text, and **Use the standard text** (puts the standard text back; Save profile stores it). Saved with the profile by **Save profile**: Owner only (`StudioService.SaveProfile`, `ManageStudio`), audited in the STUDIO_UPDATED row ("standard terms" / "own terms (N characters)", never the text itself). `StudioTerms.Normalize` trims each line and drops blank lines at the ends; a blank box or the standard text (spacing ignored) is stored as NULL. Limit: **1,500 characters and 12 lines** (field "terms"). *Slip:* the **Reminders** box is merged into the terms, because the standard text already holds all three reminders (arrive early, late start, reschedule with the code), so nothing prints twice; `FrontDeskService.SlipReminders` and `AppointmentSlip.RemindersText` are gone (`TermsText` instead). The slip prints them under **T E R M S   A N D   C O N D I T I O N S** in 7 pt Segoe UI, as typed (one point a line). To keep the longest allowed text on one A5 page the detail rows are 0.55 cm instead of 0.65 cm, and the footer moved into the ticket: "Keep this slip and show it at the front desk." on the APPOINTMENT SLIP line and "Printed …" under the status box. Tests render the slip with 1,500 characters in 12 lines, in 11 lines that each wrap, and as one paragraph, and check it stays one page for printing (EMF) and PDF. At 7.5 pt the print renderer spilled the worst case onto a second page, so 7 pt it is. Very long appointment notes (up to 2,000 characters) can still push the terms to a second page, as before v1.7. | Client revision (v1.7) |
+| 2026-12-10 | **v1.7 final pass (phase 6, item 18).** Docs brought in line with v1.7: README (status, modules, shortcuts), PLAN §3–§6.6 (Dashboard, roles, sidebar layout, reports without rates), `design/README.md` and `changes-from-prototype.md`, VERIFY.md (marked as the historical record), and all nine `design/diagrams` sources (status lifecycle with four statuses; use cases; booking flow, DFDs and ERD without sets or photographers; ERD and data dictionary rebuilt from `schema.sql`), re-rendered to SVG with `design/tools/render-diagrams.ps1`. The diagrams keep the Phase 1 pack's warm colors: only their content changed. The clickable prototype and style guide stay as the approved Phase 1 record. `docs/LenSync User Manual.docx` was **not** edited; its outdated sections are listed in `REVISIONS-v1.7.md`. A by-hand test script for items 1–17 and the v1.6 upgrade check is in `TEST-SCRIPT-v1.7.md`. | Developer (v1.7) |
 
 ---
 

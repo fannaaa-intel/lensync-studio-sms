@@ -60,6 +60,8 @@ Namespace Kit
         Public Const Send As String = ChrW(&HE724)
         Public Const Pending As String = ChrW(&HE916)
         Public Const Stats As String = ChrW(&HE9D2)
+        Public Const Picture As String = ChrW(&HE8B9)      ' v1.7 poster: backdrop
+        Public Const Tiles As String = ChrW(&HE80A)        ' v1.7: card view
 
     End Class
 

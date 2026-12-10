@@ -34,7 +34,19 @@ Namespace Services
         End Function
 
         ' ---------------------------------------------------------------- packages
-        ''' <summary>Field names: name, category, price, duration, pax, paxMax, backdrops, prints, description.</summary>
+        Public Const MaxEnhancedPhotos As Integer = 200
+        ''' <summary>v1.7: a poster photo may take at most 1 MB once the UI has shrunk it (at most 1200 px a side).</summary>
+        Public Const MaxPhotoBytes As Integer = 1024 * 1024
+        Public Const MaxPhotoSide As Integer = 1200
+
+        ''' <summary>True for JPEG (FF D8 FF) or PNG (89 50 4E 47) bytes.</summary>
+        Public Shared Function IsJpegOrPng(bytes As Byte()) As Boolean
+            If bytes Is Nothing OrElse bytes.Length < 8 Then Return False
+            If bytes(0) = &HFF AndAlso bytes(1) = &HD8 AndAlso bytes(2) = &HFF Then Return True
+            Return bytes(0) = &H89 AndAlso bytes(1) = &H50 AndAlso bytes(2) = &H4E AndAlso bytes(3) = &H47
+        End Function
+
+        ''' <summary>Field names: name, category, price, duration, pax, paxMax, backdrops, prints, enhanced, description, photo.</summary>
         Public Shared Function ValidatePackage(p As Package) As Result
             Dim name = If(p.Name, String.Empty).Trim()
             If name.Length = 0 Then Return Result.Fail("Enter the package name.", "name")
@@ -47,8 +59,23 @@ Namespace Services
             If p.PaxMax.HasValue AndAlso (p.PaxMax.Value < p.PaxIncluded OrElse p.PaxMax.Value > MaxPax) Then Return Result.Fail($"Use a number from {p.PaxIncluded} to {MaxPax}, or leave it blank.", "paxMax")
             If p.BackdropsIncluded < 0 OrElse p.BackdropsIncluded > MaxPax Then Return Result.Fail($"Use 0 to {MaxPax}.", "backdrops")
             If p.PrintsIncluded < 0 OrElse p.PrintsIncluded > MaxPax Then Return Result.Fail($"Use 0 to {MaxPax}.", "prints")
+            If p.EnhancedPhotos < 0 OrElse p.EnhancedPhotos > MaxEnhancedPhotos Then Return Result.Fail($"Use 0 to {MaxEnhancedPhotos}.", "enhanced")
             If Validators.Clean(p.Description) IsNot Nothing AndAlso p.Description.Trim().Length > 1000 Then Return Result.Fail("Keep the description under 1,000 characters.", "description")
+            If p.PhotoChanged AndAlso p.Photo IsNot Nothing Then
+                If Not IsJpegOrPng(p.Photo) Then Return Result.Fail("Use a PNG or JPG photo.", "photo")
+                If p.Photo.Length > MaxPhotoBytes Then Return Result.Fail("The photo is still larger than 1 MB. Choose a smaller photo.", "photo")
+            End If
             Return Result.Success()
+        End Function
+
+        ''' <summary>One package's poster photo (JPEG or PNG bytes), or Nothing.</summary>
+        Public Function GetPackagePhoto(packageId As Integer) As Byte()
+            Return _repo.GetPackagePhoto(packageId)
+        End Function
+
+        ''' <summary>Every stored poster photo by package id, for the card view and Export all (one query).</summary>
+        Public Function ListPackagePhotos() As Dictionary(Of Integer, Byte())
+            Return _repo.ListPackagePhotos()
         End Function
 
         Public Function SavePackage(session As SessionUser, p As Package) As Result(Of Integer)
@@ -61,12 +88,15 @@ Namespace Services
                 .DurationMin = p.DurationMin, .PaxIncluded = p.PaxIncluded,
                 .PaxMax = If(p.PaxMax.HasValue AndAlso p.PaxMax.Value > p.PaxIncluded, p.PaxMax, CType(Nothing, Integer?)),
                 .BackdropsIncluded = p.BackdropsIncluded, .PrintsIncluded = p.PrintsIncluded,
-                .Description = Validators.Clean(p.Description), .IsActive = p.IsActive}
+                .EnhancedPhotos = p.EnhancedPhotos, .RawSoftcopy = p.RawSoftcopy,
+                .Description = Validators.Clean(p.Description), .IsActive = p.IsActive,
+                .PhotoChanged = p.PhotoChanged, .Photo = If(p.PhotoChanged, p.Photo, Nothing)}
             Dim isNew = p.PackageId <= 0
             If _repo.PackageNameTaken(clean.Name, If(isNew, CType(Nothing, Integer?), p.PackageId)) Then
                 Return Result(Of Integer).Fail("Another package already has this name.", "name")
             End If
-            Dim details = $"{clean.Name} · {Validators.FormatMoney(clean.BasePrice)} · {clean.DurationMin} min"
+            Dim details = $"{clean.Name} · {Validators.FormatMoney(clean.BasePrice)} · {clean.DurationMin} min" &
+                          If(Not clean.PhotoChanged, "", If(clean.Photo Is Nothing, " · photo removed", $" · photo set ({clean.Photo.Length \ 1024} KB)"))
             If isNew Then
                 Dim id = _repo.InsertPackage(clean, Entry(session, AuditActions.PackageCreated, "packages", Nothing, details))
                 Return Result(Of Integer).Success(id, "Package added.")

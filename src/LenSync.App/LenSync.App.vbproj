@@ -128,6 +128,7 @@
     <Compile Include="Views\ServicesView.vb">
       <SubType>UserControl</SubType>
     </Compile>
+    <Compile Include="Views\PackageCards.vb" />
     <Compile Include="Views\SettingsView.vb">
       <SubType>UserControl</SubType>
     </Compile>
@@ -169,17 +170,11 @@
       <SubType>Form</SubType>
     </Compile>
     <Compile Include="Kit\LsStatCard.vb" />
-    <Compile Include="Kit\TimelineControl.vb" />
-    <Compile Include="Kit\MonthGridControl.vb" />
+    <Compile Include="Kit\ImageTools.vb" />
+    <Compile Include="Kit\PackagePoster.vb" />
     <Compile Include="Views\AppointmentDesk.vb" />
     <Compile Include="Views\FrontDeskPanels.vb" />
-    <Compile Include="Views\TodayView.vb">
-      <SubType>UserControl</SubType>
-    </Compile>
-    <Compile Include="Views\AvailabilityView.vb">
-      <SubType>UserControl</SubType>
-    </Compile>
-    <Compile Include="Views\CalendarView.vb">
+    <Compile Include="Views\DashboardView.vb">
       <SubType>UserControl</SubType>
     </Compile>
   </ItemGroup>

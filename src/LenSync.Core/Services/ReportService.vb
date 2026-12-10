@@ -137,7 +137,7 @@ Namespace Services
             Dim pending = sessions.Where(Function(a) a.Status = AppointmentStatus.Pending).Count()
             Dim cancelled = all.Where(Function(a) a.Status = AppointmentStatus.Cancelled).Count()
             Dim parts As New List(Of String) From {Plural(sessions.Count, "session"), hours}
-            If pending > 0 Then parts.Insert(1, $"{pending} not confirmed yet")
+            If pending > 0 Then parts.Insert(1, $"{pending} pending")
             If cancelled > 0 Then parts.Add($"{cancelled} cancelled (not listed)")
             Dim d As New ReportData With {
                 .Kind = ReportKind.DailySchedule,
@@ -160,7 +160,7 @@ Namespace Services
                 .StatusText = StatusCodes.Display(a.Status)}).ToList()
             Dim order = [Enum].GetValues(GetType(AppointmentStatus)).Cast(Of AppointmentStatus)().ToList()
             Dim totals = list.GroupBy(Function(a) a.Status).OrderBy(Function(g) order.IndexOf(g.Key)).
-                Select(Function(g) New CountRow With {.Label = StatusCodes.Display(g.Key), .Count = g.Count(), .ShareText = Share(g.Count(), list.Count)}).ToList()
+                Select(Function(g) New CountRow With {.Label = StatusCodes.Display(g.Key), .Count = g.Count()}).ToList()
             Dim filterText = If(filter.Count = 0, "All statuses", String.Join(", ", filter.Select(Function(s) StatusCodes.Display(s))))
             Dim d As New ReportData With {
                 .Kind = ReportKind.AppointmentSummary,
@@ -180,23 +180,22 @@ Namespace Services
             Dim total = sessions.Count
             Dim packages = sessions.GroupBy(Function(a) a.PackageName).
                 Select(Function(g) New CountRow With {
-                    .Label = g.Key, .Count = g.Count(), .ShareText = Share(g.Count(), total),
+                    .Label = g.Key, .Count = g.Count(),
                     .ExtraText = Duration(g.Sum(Function(a) CInt((a.EndAt - a.StartAt).TotalMinutes)))}).
                 OrderByDescending(Function(r) r.Count).ThenBy(Function(r) r.Label).ToList()
             Dim addonLines = lines.Where(Function(l) ids.Contains(l.AppointmentId)).ToList()
             Dim addons = addonLines.GroupBy(Function(l) l.AddonName).
                 Select(Function(g) New CountRow With {
                     .Label = g.Key, .Count = g.Select(Function(l) l.AppointmentId).Distinct().Count(),
-                    .ShareText = Share(g.Select(Function(l) l.AppointmentId).Distinct().Count(), total),
                     .ExtraText = g.Sum(Function(l) l.Qty).ToString()}).
                 OrderByDescending(Function(r) r.Count).ThenBy(Function(r) r.Label).ToList()
             ' Every weekday, Monday first, even when it's zero, so quiet days show too.
             Dim days = Enumerable.Range(1, 7).Select(Function(iso)
                                                          Dim n = sessions.Where(Function(a) BusinessHour.IsoWeekday(a.StartAt) = iso).Count()
-                                                         Return New CountRow With {.Label = BusinessHour.WeekdayName(iso), .Count = n, .ShareText = Share(n, total)}
+                                                         Return New CountRow With {.Label = BusinessHour.WeekdayName(iso), .Count = n}
                                                      End Function).ToList()
             Dim hours = sessions.GroupBy(Function(a) a.StartAt.Hour).OrderBy(Function(g) g.Key).
-                Select(Function(g) New CountRow With {.Label = HourLabel(g.Key), .Count = g.Count(), .ShareText = Share(g.Count(), total)}).ToList()
+                Select(Function(g) New CountRow With {.Label = HourLabel(g.Key), .Count = g.Count()}).ToList()
             Dim parts As New List(Of String) From {Plural(total, "session")}
             If total > 0 Then
                 Dim topDay = days.OrderByDescending(Function(x) x.Count).First()
@@ -302,10 +301,6 @@ Namespace Services
         End Function
 
         ' ---------------------------------------------------------------- text helpers
-        Public Shared Function Share(part As Integer, whole As Integer) As String
-            If whole <= 0 Then Return "–"
-            Return CInt(Math.Round(100.0 * part / whole, MidpointRounding.AwayFromZero)).ToString() & "%"
-        End Function
 
         Public Shared Function Duration(minutes As Integer) As String
             Dim h = minutes \ 60, m = minutes Mod 60

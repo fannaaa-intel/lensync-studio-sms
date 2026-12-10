@@ -148,7 +148,7 @@ Namespace Views
                     Dim r = Svc.Staff.List(User)
                     If r.Ok Then
                         For Each u In r.Value
-                            cboUser.Items.Add(New LsSelectItem(u.FullName & If(u.IsActive, "", " (turned off)"), u.UserId))
+                            cboUser.Items.Add(New LsSelectItem(u.FullName & If(u.IsActive, "", " (deactivated)"), u.UserId))
                         Next
                     End If
                 Catch ex As Exception

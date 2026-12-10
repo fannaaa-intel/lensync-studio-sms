@@ -98,7 +98,7 @@ Namespace Data
                 "       COALESCE(s.booked, 0) AS booked, COALESCE(s.completed, 0) AS completed, COALESCE(s.cancelled, 0) AS cancelled, s.last_visit " &
                 "FROM clients c " &
                 "LEFT JOIN (SELECT client_id, " &
-                "                  SUM(CASE WHEN status IN ('PENDING','CONFIRMED','CHECKED_IN','COMPLETED') THEN 1 ELSE 0 END) AS booked, " &
+                "                  SUM(CASE WHEN status IN ('PENDING','COMPLETED') THEN 1 ELSE 0 END) AS booked, " &
                 "                  SUM(CASE WHEN status = 'COMPLETED' THEN 1 ELSE 0 END) AS completed, " &
                 "                  SUM(CASE WHEN status = 'CANCELLED' THEN 1 ELSE 0 END) AS cancelled, " &
                 "                  MAX(CASE WHEN status = 'COMPLETED' THEN start_at END) AS last_visit " &

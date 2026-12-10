@@ -176,10 +176,10 @@ Namespace Services
         ''' </summary>
         Public Shared Function CopyText(day As DayAvailability, packageName As String) As String
             Dim en = Globalization.CultureInfo.GetCultureInfo("en-US")
-            Dim head = $"{day.Date.ToString("ddd, MMM d", en)} for {packageName} ({day.DurationMin} min)"
+            Dim head = $"{day.Date.ToString("ddd, MMM d, yyyy", en)} for {packageName} ({day.DurationMin} min)"
             Select Case day.State
-                Case DayState.Closed : Return $"Sorry, the studio is closed on {day.Date.ToString("ddd, MMM d", en)} ({day.ClosedReason})."
-                Case DayState.Past : Return $"{day.Date.ToString("ddd, MMM d", en)} has passed."
+                Case DayState.Closed : Return $"Sorry, the studio is closed on {day.Date.ToString("ddd, MMM d, yyyy", en)} ({day.ClosedReason})."
+                Case DayState.Past : Return $"{day.Date.ToString("ddd, MMM d, yyyy", en)} has passed."
             End Select
             If day.Chips.Count = 0 Then Return "Sorry, " & head & " is fully booked."
             Dim groups = day.Chips.GroupBy(Function(c) c.StartAt.Hour < 12).

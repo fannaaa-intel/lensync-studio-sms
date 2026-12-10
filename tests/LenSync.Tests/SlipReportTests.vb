@@ -15,7 +15,7 @@ Public Class SlipReportTests
         Dim d As New AppointmentDetail With {
             .AppointmentId = 1, .RefCode = "LS-2612-0042", .ClientName = "Rhea Agustin", .MobileNo = "09175550140",
             .PackageName = "Family / Barkada", .PaxCount = 5, .StartAt = New DateTime(2026, 12, 12, 14, 15, 0),
-            .EndAt = New DateTime(2026, 12, 12, 14, 55, 0), .Status = AppointmentStatus.Confirmed, .Notes = notes}
+            .EndAt = New DateTime(2026, 12, 12, 14, 55, 0), .Status = AppointmentStatus.Pending, .Notes = notes}
         d.Lines.Add(New AddonLine With {.AddonId = 2, .Name = "Additional 10 minutes", .Qty = 1})
         d.Lines.Add(New AddonLine With {.AddonId = 4, .Name = "Additional pax", .Qty = 2})
         Dim p As New StudioProfile With {.StudioName = "Harbor Light Photo Studio", .Address = "Rizal St., Aparri", .ContactNo = "0917 555 0100"}

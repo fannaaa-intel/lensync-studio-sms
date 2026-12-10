@@ -91,7 +91,7 @@ Namespace Services
             ' Correct password from here on. A deactivated account is only revealed to someone who knows the password.
             If Not user.IsActive Then
                 _audit.Record(user.UserId, AuditActions.LoginBlocked, "users", user.UserId, "Sign-in to a deactivated account.")
-                Return New LoginResult With {.Outcome = LoginOutcome.Inactive, .Message = "This account is turned off. Ask the Owner to turn it back on."}
+                Return New LoginResult With {.Outcome = LoginOutcome.Inactive, .Message = "This account is deactivated. Ask the Owner to activate it again."}
             End If
 
             _users.SaveLoginSuccess(user.UserId, now)
@@ -130,7 +130,7 @@ Namespace Services
             If session Is Nothing Then Return Result.Fail("Sign in again.")
             If String.IsNullOrEmpty(password) Then Return Result.Fail("Enter your password.")
             Dim user = _users.FindById(session.UserId)
-            If user Is Nothing OrElse Not user.IsActive Then Return Result.Fail("This account was turned off. Sign out and ask the Owner.")
+            If user Is Nothing OrElse Not user.IsActive Then Return Result.Fail("This account was deactivated. Sign out and ask the Owner.")
             If Not PasswordHasher.Verify(password, user.PasswordHash) Then Return Result.Fail("That password isn't right.")
             _audit.Record(user.UserId, AuditActions.ScreenUnlocked, "users", user.UserId, Nothing)
             Return Result.Success()

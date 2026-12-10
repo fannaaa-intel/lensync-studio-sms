@@ -30,7 +30,7 @@ Namespace Data
                 "       COALESCE(s.sessions, 0) AS sessions, COALESCE(s.cancelled, 0) AS cancelled, s.last_visit " &
                 "FROM clients c " &
                 "LEFT JOIN (SELECT client_id, " &
-                "                  SUM(status = 'COMPLETED') AS sessions, " &
+                "                  SUM(status IN ('PENDING','COMPLETED')) AS sessions, " &
                 "                  SUM(status = 'CANCELLED') AS cancelled, " &
                 "                  MAX(CASE WHEN status = 'COMPLETED' THEN start_at END) AS last_visit " &
                 "           FROM appointments GROUP BY client_id) s ON s.client_id = c.client_id " &
@@ -81,34 +81,47 @@ Namespace Data
             End Using
         End Function
 
+        Private Shared Sub ReadHistory(conn As MySqlConnection, sql As String, clientId As Integer, into As List(Of ClientHistoryItem))
+            Using cmd = Db.Command(conn, sql)
+                Db.Param(cmd, "@id", clientId)
+                Using r = cmd.ExecuteReader()
+                    While r.Read()
+                        into.Add(New ClientHistoryItem With {
+                            .AppointmentId = Db.GetInt(r, "appointment_id"),
+                            .RefCode = Db.GetString(r, "ref_code"),
+                            .PackageName = Db.GetString(r, "package_name"),
+                            .StartAt = Db.GetDateTime(r, "start_at").GetValueOrDefault(),
+                            .EndAt = Db.GetDateTime(r, "end_at").GetValueOrDefault(),
+                            .Status = StatusCodes.FromDb(Db.GetString(r, "status"))
+                        })
+                    End While
+                End Using
+            End Using
+        End Sub
+
         Public Function GetProfile(clientId As Integer, now As DateTime) As ClientProfile Implements IClientRepository.GetProfile
             Using conn = _db.Open()
                 Dim c = ReadClient(conn, "WHERE client_id = @id", Sub(cmd) Db.Param(cmd, "@id", clientId))
                 If c Is Nothing Then Return Nothing
                 Dim p As New ClientProfile With {.Client = c}
                 Const histSql As String =
-                    "SELECT a.appointment_id, a.ref_code, a.start_at, a.status, pk.name AS package_name " &
+                    "SELECT a.appointment_id, a.ref_code, a.start_at, a.end_at, a.status, pk.name AS package_name " &
                     "FROM appointments a JOIN packages pk ON pk.package_id = a.package_id " &
                     "WHERE a.client_id = @id ORDER BY a.start_at DESC LIMIT 50"
-                Using cmd = Db.Command(conn, histSql)
-                    Db.Param(cmd, "@id", clientId)
-                    Using r = cmd.ExecuteReader()
-                        While r.Read()
-                            p.History.Add(New ClientHistoryItem With {
-                                .AppointmentId = Db.GetInt(r, "appointment_id"),
-                                .RefCode = Db.GetString(r, "ref_code"),
-                                .PackageName = Db.GetString(r, "package_name"),
-                                .StartAt = Db.GetDateTime(r, "start_at").GetValueOrDefault(),
-                                .Status = StatusCodes.FromDb(Db.GetString(r, "status"))
-                            })
-                        End While
-                    End Using
-                End Using
+                ReadHistory(conn, histSql, clientId, p.History)
+                ' Every day the client actually came (v1.7 "Visits"); the cap only guards against a runaway list.
+                Const visitSql As String =
+                    "SELECT a.appointment_id, a.ref_code, a.start_at, a.end_at, a.status, pk.name AS package_name " &
+                    "FROM appointments a JOIN packages pk ON pk.package_id = a.package_id " &
+                    "WHERE a.client_id = @id AND a.status = 'COMPLETED' ORDER BY a.start_at DESC LIMIT 500"
+                ReadHistory(conn, visitSql, clientId, p.Visits)
+                ' v1.7 fix: "sessions" used to count Completed only, so a new booking (Pending) showed 0 sessions.
+                ' Real sessions are Pending + Completed; Cancelled and Rescheduled rows are not sessions.
                 Const statSql As String =
-                    "SELECT COALESCE(SUM(status = 'COMPLETED'), 0) AS sessions, " &
+                    "SELECT COALESCE(SUM(status IN ('PENDING','COMPLETED')), 0) AS sessions, " &
+                    "       COALESCE(SUM(status = 'COMPLETED'), 0) AS completed, " &
                     "       COALESCE(SUM(status = 'CANCELLED'), 0) AS cancelled, " &
-                    "       COALESCE(SUM(status IN ('PENDING','CONFIRMED','CHECKED_IN') AND start_at >= @now), 0) AS upcoming, " &
-                    "       MAX(CASE WHEN status = 'COMPLETED' THEN start_at END) AS last_visit " &
+                    "       COALESCE(SUM(status = 'PENDING' AND start_at >= @now), 0) AS upcoming " &
                     "FROM appointments WHERE client_id = @id"
                 Using cmd = Db.Command(conn, statSql)
                     Db.Param(cmd, "@id", clientId)
@@ -116,9 +129,9 @@ Namespace Data
                     Using r = cmd.ExecuteReader()
                         If r.Read() Then
                             p.Sessions = Db.GetInt(r, "sessions")
+                            p.Completed = Db.GetInt(r, "completed")
                             p.Cancelled = Db.GetInt(r, "cancelled")
                             p.Upcoming = Db.GetInt(r, "upcoming")
-                            p.LastVisit = Db.GetDateTime(r, "last_visit")
                         End If
                     End Using
                 End Using

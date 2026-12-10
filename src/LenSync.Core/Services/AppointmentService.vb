@@ -27,21 +27,17 @@ Namespace Services
     <Flags>
     Public Enum AppointmentActions
         None = 0
-        Confirm = 1
-        CheckIn = 2
-        Complete = 4
-        Cancel = 8
-        Reschedule = 16
-        Edit = 32
+        Complete = 1
+        Cancel = 2
+        Reschedule = 4
+        Edit = 8
     End Enum
 
     ''' <summary>
-    ''' The status workflow (PLAN.md §6.4, v1.2; no "No-show"):
-    '''   Pending   → Confirmed, Cancelled, Rescheduled
-    '''   Confirmed → Checked-in, Cancelled, Rescheduled
-    '''   Checked-in → Completed
+    ''' The status workflow (PLAN.md §6.4, v1.7; no "No-show", no Confirmed or Checked-in):
+    '''   Pending → Completed, Cancelled, Rescheduled
     '''   Completed, Cancelled, Rescheduled are final.
-    ''' Check-in is allowed from the session's day on. Owner and Staff may do all of these (PLAN.md §4).
+    ''' Complete is allowed from the session's day on. Owner and Staff may do all of these (PLAN.md §4).
     ''' </summary>
     Public NotInheritable Class StatusWorkflow
 
@@ -49,16 +45,8 @@ Namespace Services
         End Sub
 
         Public Shared Function CanMove(fromStatus As AppointmentStatus, toStatus As AppointmentStatus) As Boolean
-            Select Case fromStatus
-                Case AppointmentStatus.Pending
-                    Return toStatus = AppointmentStatus.Confirmed OrElse toStatus = AppointmentStatus.Cancelled OrElse toStatus = AppointmentStatus.Rescheduled
-                Case AppointmentStatus.Confirmed
-                    Return toStatus = AppointmentStatus.CheckedIn OrElse toStatus = AppointmentStatus.Cancelled OrElse toStatus = AppointmentStatus.Rescheduled
-                Case AppointmentStatus.CheckedIn
-                    Return toStatus = AppointmentStatus.Completed
-                Case Else
-                    Return False
-            End Select
+            If fromStatus <> AppointmentStatus.Pending Then Return False
+            Return toStatus = AppointmentStatus.Completed OrElse toStatus = AppointmentStatus.Cancelled OrElse toStatus = AppointmentStatus.Rescheduled
         End Function
 
         Public Shared Function IsFinal(s As AppointmentStatus) As Boolean
@@ -67,16 +55,9 @@ Namespace Services
 
         ''' <summary>What can be done now with an appointment in <paramref name="status"/> that starts at <paramref name="startAt"/>.</summary>
         Public Shared Function Allowed(status As AppointmentStatus, startAt As DateTime, now As DateTime) As AppointmentActions
-            Dim a = AppointmentActions.None
-            Select Case status
-                Case AppointmentStatus.Pending
-                    a = AppointmentActions.Confirm Or AppointmentActions.Cancel Or AppointmentActions.Reschedule Or AppointmentActions.Edit
-                Case AppointmentStatus.Confirmed
-                    a = AppointmentActions.Cancel Or AppointmentActions.Reschedule Or AppointmentActions.Edit
-                    If startAt.Date <= now.Date Then a = a Or AppointmentActions.CheckIn
-                Case AppointmentStatus.CheckedIn
-                    a = AppointmentActions.Complete
-            End Select
+            If status <> AppointmentStatus.Pending Then Return AppointmentActions.None
+            Dim a = AppointmentActions.Cancel Or AppointmentActions.Reschedule Or AppointmentActions.Edit
+            If startAt.Date <= now.Date Then a = a Or AppointmentActions.Complete
             Return a
         End Function
 
@@ -202,7 +183,7 @@ Namespace Services
         Private Function Validate(input As AppointmentInput, existing As AppointmentDetail, needsTime As Boolean,
                                   ByRef pkg As Package, ByRef addons As List(Of Addon)) As Result
             If input Is Nothing Then Return Result.Fail("Nothing to save.")
-            If input.ClientId <= 0 Then Return Result.Fail("Choose a client, or add a new one.", "client")
+            If input.ClientId <= 0 Then Return Result.Fail("Choose a client. New clients are added in Clients first.", "client")
             Dim c = _clients.GetById(input.ClientId)
             If c Is Nothing Then Return Result.Fail("That client no longer exists. Choose another.", "client")
             If c.IsArchived AndAlso (existing Is Nothing OrElse existing.ClientId <> c.ClientId) Then
@@ -249,7 +230,7 @@ Namespace Services
         End Function
 
         ''' <summary>
-        ''' Saves changes to a Pending or Confirmed appointment without moving it. Changing the day or time is a
+        ''' Saves changes to a Pending appointment without moving it. Changing the day or time is a
         ''' reschedule. Prices and minutes are re-read from the price list only when the package or add-ons change.
         ''' </summary>
         Public Function Update(session As SessionUser, input As AppointmentInput) As Result(Of BookingOutcome)
@@ -293,7 +274,7 @@ Namespace Services
         End Function
 
         ''' <summary>
-        ''' Moves a Pending or Confirmed appointment: a new linked appointment with a new reference code is booked,
+        ''' Moves a Pending appointment: a new linked appointment with a new reference code is booked,
         ''' and the old one becomes Rescheduled, in one transaction. The old appointment's own time counts as free.
         ''' </summary>
         Public Function Reschedule(session As SessionUser, oldAppointmentId As Integer, input As AppointmentInput) As Result(Of BookingOutcome)
@@ -333,14 +314,7 @@ Namespace Services
         End Function
 
         ' ---------------------------------------------------------------- status changes
-        Public Function Confirm(session As SessionUser, appointmentId As Integer) As Result
-            Return Move(session, appointmentId, AppointmentStatus.Confirmed, Nothing, Nothing)
-        End Function
-
-        Public Function CheckIn(session As SessionUser, appointmentId As Integer) As Result
-            Return Move(session, appointmentId, AppointmentStatus.CheckedIn, Nothing, Nothing)
-        End Function
-
+        ''' <summary>Marks a Pending appointment Completed, from the session's day on.</summary>
         Public Function Complete(session As SessionUser, appointmentId As Integer) As Result
             Return Move(session, appointmentId, AppointmentStatus.Completed, Nothing, Nothing)
         End Function
@@ -361,27 +335,17 @@ Namespace Services
             If Not StatusWorkflow.CanMove(d.Status, toStatus) Then
                 Return Result.Fail($"{d.RefCode} is {StatusCodes.Display(d.Status)}, so it can't be marked {StatusCodes.Display(toStatus)}.")
             End If
-            If toStatus = AppointmentStatus.CheckedIn AndAlso d.StartAt.Date > _clock.Now.Date Then
-                Return Result.Fail($"{d.RefCode} is on {d.StartAt.ToString("MMM d", En)}. Check clients in on the day of their session.")
+            If toStatus = AppointmentStatus.Completed AndAlso d.StartAt.Date > _clock.Now.Date Then
+                Return Result.Fail($"{d.RefCode} is on {d.StartAt.ToString("MMM d, yyyy", En)}. Mark it completed on or after the day of the session.")
             End If
-            Dim action As String
-            Select Case toStatus
-                Case AppointmentStatus.Confirmed : action = AuditActions.AppointmentConfirmed
-                Case AppointmentStatus.CheckedIn : action = AuditActions.AppointmentCheckedIn
-                Case AppointmentStatus.Completed : action = AuditActions.AppointmentCompleted
-                Case Else : action = AuditActions.AppointmentCancelled
-            End Select
+            Dim action = If(toStatus = AppointmentStatus.Completed, AuditActions.AppointmentCompleted, AuditActions.AppointmentCancelled)
             Dim audit = CatalogService.Entry(session, action, "appointments", appointmentId,
                                              $"{d.RefCode} · {d.ClientName} · {Moment(d.StartAt)}" & If(cancelReason Is Nothing, "", " · " & cancelReason))
             If Not _repo.ChangeStatus(appointmentId, d.Status, toStatus, remark, cancelReason, session.UserId, audit) Then
                 Return Result.Fail($"{d.RefCode} was changed on another PC. Refresh to see its status.")
             End If
-            Select Case toStatus
-                Case AppointmentStatus.Confirmed : Return Result.Success($"{d.RefCode} confirmed.")
-                Case AppointmentStatus.CheckedIn : Return Result.Success($"{d.ClientName} checked in.")
-                Case AppointmentStatus.Completed : Return Result.Success($"{d.RefCode} completed.")
-                Case Else : Return Result.Success($"{d.RefCode} cancelled. Its time is free again.")
-            End Select
+            If toStatus = AppointmentStatus.Completed Then Return Result.Success($"{d.RefCode} completed.")
+            Return Result.Success($"{d.RefCode} cancelled. Its time is free again.")
         End Function
 
         ' ---------------------------------------------------------------- text
@@ -391,7 +355,7 @@ Namespace Services
         End Function
 
         Public Shared Function Moment(t As DateTime) As String
-            Return t.ToString("ddd, MMM d", En) & ", " & t.ToString("h:mm tt", En)
+            Return t.ToString("ddd, MMM d, yyyy", En) & ", " & t.ToString("h:mm tt", En)
         End Function
 
     End Class

@@ -43,6 +43,19 @@ Namespace Services
             If Not SlotSteps.Contains(p.SlotStepMin) Then Return Result.Fail("Choose 5, 10 or 15 minutes.", "slotStep")
             If Not BufferChoices.Contains(p.BufferMin) Then Return Result.Fail("Choose a buffer from the list.", "buffer")
             If Not IdleLockChoices.Contains(p.IdleLockMin) Then Return Result.Fail("Choose a time from the list.", "idleLock")
+            Return ValidateTerms(p.TermsText)
+        End Function
+
+        ''' <summary>The slip's terms and conditions (v1.7). Blank means the standard text. Field name: terms.</summary>
+        Public Shared Function ValidateTerms(text As String) As Result
+            Dim n = StudioTerms.Normalize(text)
+            If n Is Nothing Then Return Result.Success()
+            If n.Length > StudioTerms.MaxLength Then
+                Return Result.Fail($"Use at most {StudioTerms.MaxLength:N0} characters so the slip still fits one page (now {n.Length:N0}).", "terms")
+            End If
+            If StudioTerms.LineCount(n) > StudioTerms.MaxLines Then
+                Return Result.Fail($"Use at most {StudioTerms.MaxLines} lines so the slip still fits one page.", "terms")
+            End If
             Return Result.Success()
         End Function
 
@@ -54,9 +67,10 @@ Namespace Services
             Dim clean As New StudioProfile With {
                 .StudioName = p.StudioName.Trim(), .Address = Validators.Clean(p.Address), .ContactNo = Validators.Clean(p.ContactNo),
                 .Email = Validators.Clean(p.Email), .RefPrefix = p.RefPrefix, .SlotStepMin = p.SlotStepMin, .BufferMin = p.BufferMin,
-                .IdleLockMin = p.IdleLockMin}
+                .IdleLockMin = p.IdleLockMin, .TermsText = StudioTerms.Normalize(p.TermsText)}
+            Dim terms = If(clean.TermsText Is Nothing, "standard terms", $"own terms ({clean.TermsText.Length:N0} characters)")
             _repo.UpdateProfile(clean, CatalogService.Entry(session, AuditActions.StudioUpdated, "studio_profile", 1,
-                $"{clean.StudioName} · prefix {clean.RefPrefix} · slots {clean.SlotStepMin} min · buffer {clean.BufferMin} min"))
+                $"{clean.StudioName} · prefix {clean.RefPrefix} · slots {clean.SlotStepMin} min · buffer {clean.BufferMin} min · {terms}"))
             Return Result.Success("Studio profile saved.")
         End Function
 

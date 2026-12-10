@@ -19,6 +19,8 @@ Namespace Data
         Public Property ServerNow As DateTime
         ''' <summary>Columns added after v1.3 that this database lacks, as "table.column".</summary>
         Public Property MissingColumns As New List(Of String)
+        ''' <summary>v1.7: status columns that still allow the retired Confirmed / Checked-in codes, as "table.column".</summary>
+        Public Property OutdatedColumns As New List(Of String)
 
         ''' <summary>
         ''' True when the database is LenSync's and is only behind by the v1.4 additions (a table and a column), so it
@@ -27,7 +29,7 @@ Namespace Data
         Public ReadOnly Property OnlyNeedsUpgrade As Boolean
             Get
                 If Not DatabaseExists OrElse ForeignTables.Count > 0 Then Return False
-                If MissingTables.Count = 0 AndAlso MissingColumns.Count = 0 Then Return False
+                If MissingTables.Count = 0 AndAlso MissingColumns.Count = 0 AndAlso OutdatedColumns.Count = 0 Then Return False
                 Return MissingTables.All(Function(t) SqlScripts.UpgradeTables.Contains(t, StringComparer.OrdinalIgnoreCase))
             End Get
         End Property
@@ -72,8 +74,11 @@ Namespace Data
                 For Each c In SqlScripts.UpgradeColumns
                     If present.Contains(c.Table) AndAlso Not ColumnExists(conn, dbName, c.Table, c.Column) Then info.MissingColumns.Add(c.Table & "." & c.Column)
                 Next
+                For Each c In SqlScripts.UpgradeEnums
+                    If present.Contains(c.Table) AndAlso EnumIsOutdated(conn, dbName, c.Table, c.Column) Then info.OutdatedColumns.Add(c.Table & "." & c.Column)
+                Next
             End Using
-            If info.DatabaseExists AndAlso info.MissingTables.Count = 0 AndAlso info.ForeignTables.Count = 0 AndAlso info.MissingColumns.Count = 0 Then
+            If info.DatabaseExists AndAlso info.MissingTables.Count = 0 AndAlso info.ForeignTables.Count = 0 AndAlso info.MissingColumns.Count = 0 AndAlso info.OutdatedColumns.Count = 0 Then
                 Using conn = _db.Open()
                     info.HasActiveOwner = UserRepository.CountActiveOwners(conn, Nothing) > 0
                 End Using
@@ -107,12 +112,14 @@ Namespace Data
                         cmd.ExecuteNonQuery()
                     End Using
                 Next
+                ' Columns before the seed: seed.sql names the v1.7 package columns, which an older table lacks.
+                AddMissingColumns(conn, dbName)
                 For Each stmt In SqlScripts.TableStatements(SqlScripts.ReadResource(SqlScripts.SeedResource))
                     Using cmd = Db.Command(conn, stmt)
                         cmd.ExecuteNonQuery()
                     End Using
                 Next
-                AddMissingColumns(conn, dbName)
+                NarrowStatusEnums(conn, dbName)
             End Using
         End Sub
 
@@ -130,8 +137,39 @@ Namespace Data
                         cmd.ExecuteNonQuery()
                     End Using
                 Next
+                NarrowStatusEnums(conn, dbName)
             End Using
         End Sub
+
+        ''' <summary>
+        ''' v1.7: turns Confirmed and Checked-in rows into Pending, then narrows the three status ENUMs to the four
+        ''' statuses. The data step always runs first, so the ALTER never drops a value that is still in use.
+        ''' </summary>
+        Private Shared Sub NarrowStatusEnums(conn As MySqlConnection, dbName As String)
+            Dim outdated = SqlScripts.UpgradeEnums.Where(Function(c) EnumIsOutdated(conn, dbName, c.Table, c.Column)).ToList()
+            If outdated.Count = 0 Then Return
+            For Each stmt In SqlScripts.RetireStatusStatements
+                Using cmd = Db.Command(conn, stmt)
+                    cmd.ExecuteNonQuery()
+                End Using
+            Next
+            For Each c In outdated
+                ' Identifiers and definitions come from the constant list above, never from input.
+                Using cmd = Db.Command(conn, $"ALTER TABLE `{c.Table}` MODIFY COLUMN `{c.Column}` {c.Definition}")
+                    cmd.ExecuteNonQuery()
+                End Using
+            Next
+        End Sub
+
+        Private Shared Function EnumIsOutdated(conn As MySqlConnection, dbName As String, table As String, column As String) As Boolean
+            Using cmd = Db.Command(conn, "SELECT COLUMN_TYPE FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = @d AND TABLE_NAME = @t AND COLUMN_NAME = @c")
+                Db.Param(cmd, "@d", dbName)
+                Db.Param(cmd, "@t", table)
+                Db.Param(cmd, "@c", column)
+                Dim type = Convert.ToString(cmd.ExecuteScalar()).ToUpperInvariant()
+                Return SqlScripts.RetiredStatuses.Any(Function(code) type.Contains("'" & code & "'"))
+            End Using
+        End Function
 
         ' MySQL 8 has no ADD COLUMN IF NOT EXISTS, so check information_schema first (works on MariaDB too).
         Private Shared Sub AddMissingColumns(conn As MySqlConnection, dbName As String)
@@ -141,6 +179,15 @@ Namespace Data
                 Using cmd = Db.Command(conn, $"ALTER TABLE `{c.Table}` ADD COLUMN `{c.Column}` {c.Definition}")
                     cmd.ExecuteNonQuery()
                 End Using
+                ' One-time data steps tied to this new column (constant SQL, see SqlScripts.UpgradeFollowUps).
+                Dim followUps As String() = Nothing
+                If SqlScripts.UpgradeFollowUps.TryGetValue(c.Table & "." & c.Column, followUps) Then
+                    For Each stmt In followUps
+                        Using cmd = Db.Command(conn, stmt)
+                            cmd.ExecuteNonQuery()
+                        End Using
+                    Next
+                End If
             Next
         End Sub
 

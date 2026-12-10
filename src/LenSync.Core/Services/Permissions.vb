@@ -23,7 +23,7 @@ Namespace Services
         BackupRestore
         ''' <summary>Activity log report (Owner).</summary>
         ViewActivityLog
-        ''' <summary>Book, edit, confirm, check in, complete, cancel and reschedule appointments (Owner and Staff).</summary>
+        ''' <summary>Book, edit, complete, cancel and reschedule appointments (Owner and Staff).</summary>
         ManageAppointments
     End Enum
 

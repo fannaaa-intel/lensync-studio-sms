@@ -27,7 +27,7 @@ Namespace Shell
         Public ReadOnly Property Appointments As AppointmentService
         ''' <summary>Day states and free times for the availability calendar (same rule as the booking check).</summary>
         Public ReadOnly Property Availability As AvailabilityService
-        ''' <summary>Today board, bookings calendar, confirmation list and slip (Sprint 4).</summary>
+        ''' <summary>Today board, bookings calendar, reminder message and slip (Sprint 4).</summary>
         Public ReadOnly Property FrontDesk As FrontDeskService
         ''' <summary>Staff accounts (Owner only, Sprint 5).</summary>
         Public ReadOnly Property Staff As StaffService

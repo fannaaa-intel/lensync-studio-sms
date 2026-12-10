@@ -55,6 +55,15 @@ Namespace Reports
             End Using
         End Function
 
+        ''' <summary>How many pages the slip takes (always 1 within the terms limit; checked by the tests).</summary>
+        Public Shared Function PageCount(slip As AppointmentSlip) As Integer
+            Dim pages = RenderPages(slip)
+            For Each p In pages
+                p.Dispose()
+            Next
+            Return pages.Count
+        End Function
+
         ''' <summary>EMF pages for printing (one for a normal slip).</summary>
         Private Shared Function RenderPages(slip As AppointmentSlip) As List(Of Metafile)
             Dim streams As New List(Of MemoryStream)

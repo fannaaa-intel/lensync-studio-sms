@@ -16,7 +16,7 @@ Imports LenSync.Core.Services
 Namespace Views
 
     ' ======================================================================== Studio profile
-    ''' <summary>Studio name, contact, reference prefix, slot step, buffer, idle lock and logo.</summary>
+    ''' <summary>Studio name, contact, reference prefix, slot step, buffer, idle lock, the slip's terms (v1.7) and logo.</summary>
     Public NotInheritable Class StudioProfilePage
         Inherits SettingsPage
 
@@ -30,6 +30,10 @@ Namespace Views
         Private ReadOnly cboStep As New LsSelect With {.LabelText = "Time list step"}
         Private ReadOnly cboBuffer As New LsSelect With {.LabelText = "Buffer between sessions"}
         Private ReadOnly cboIdle As New LsSelect With {.LabelText = "Lock after idle"}
+        ''' <summary>v1.7: printed under TERMS AND CONDITIONS on every slip. Blank or unchanged = the standard text.</summary>
+        Private ReadOnly txtTerms As New LsInput With {.LabelText = "Terms and conditions (printed on the slip)", .Multiline = True,
+                                                       .BoxHeight96 = 156, .MaxLength = StudioTerms.MaxLength}
+        Private ReadOnly btnStandard As New LsButton With {.Text = "Use the standard text", .Kind = LsButtonKind.Ghost}
         Private ReadOnly btnSave As New LsButton With {.Text = "Save profile", .Kind = LsButtonKind.Primary, .Glyph = Glyphs.Check}
 
         Private ReadOnly crdLogo As New LsCard With {.HasShadow = False, .Heading = "Logo"}
@@ -54,7 +58,13 @@ Namespace Views
             txtPrefix.InnerBox.CharacterCasing = CharacterCasing.Upper
             AddHandler txtPrefix.ValueChanged, Sub(s, e) txtPrefix.HintText = "Codes look like " & If(txtPrefix.Text.Trim().Length = 0, "LS", txtPrefix.Text.Trim()) & "-" & Clock.Now.ToString("yyMM") & "-0042"
 
-            crdProfile.Controls.AddRange(New Control() {txtName, txtAddress, txtContact, txtEmail, txtPrefix, cboStep, cboBuffer, cboIdle, btnSave})
+            AddHandler txtTerms.ValueChanged, Sub(s, e) ShowTermsHint()
+            AddHandler btnStandard.Click, Sub(s, e)
+                                              txtTerms.Text = StudioTerms.Standard
+                                              txtTerms.Focus()
+                                          End Sub
+
+            crdProfile.Controls.AddRange(New Control() {txtName, txtAddress, txtContact, txtEmail, txtPrefix, cboStep, cboBuffer, cboIdle, txtTerms, btnStandard, btnSave})
             crdLogo.Controls.AddRange(New Control() {btnChoose, btnRemove})
             Controls.AddRange(New Control() {ntcReadOnly, crdProfile, crdLogo})
             AddHandler crdLogo.Paint, AddressOf PaintLogo
@@ -64,13 +74,14 @@ Namespace Views
 
             If Not CanEdit Then
                 ntcReadOnly.ShowMessage(LsNoticeKind.Info, "View only", "Only the Owner can change studio settings.")
-                For Each i In {txtName, txtAddress, txtContact, txtEmail, txtPrefix}
+                For Each i In {txtName, txtAddress, txtContact, txtEmail, txtPrefix, txtTerms}
                     i.ReadOnly = True
                 Next
                 For Each s In {cboStep, cboBuffer, cboIdle}
                     s.Enabled = False
                 Next
                 btnSave.Visible = False
+                btnStandard.Visible = False
                 btnChoose.Visible = False
                 btnRemove.Visible = False
             End If
@@ -95,7 +106,17 @@ Namespace Views
             If cboStep.SelectedIndex < 0 Then cboStep.SelectValue(5)
             If cboBuffer.SelectedIndex < 0 Then cboBuffer.SelectValue(5)
             If cboIdle.SelectedIndex < 0 Then cboIdle.SelectValue(15)
+            txtTerms.Text = StudioTerms.Effective(p.TermsText)
+            ShowTermsHint()
             SetLogo(logo)
+        End Sub
+
+        ''' <summary>Character count, and whether the box holds the standard text.</summary>
+        Private Sub ShowTermsHint()
+            Dim standard = StudioTerms.IsStandard(txtTerms.Text) OrElse txtTerms.Text.Trim().Length = 0
+            btnStandard.Enabled = Not standard
+            Dim count = $"{txtTerms.Text.Trim().Length:N0} of {StudioTerms.MaxLength:N0} characters, at most {StudioTerms.MaxLines} lines"
+            txtTerms.HintText = If(standard, "The standard text · ", "Your own text · ") & count
         End Sub
 
         Private Sub SetLogo(bytes As Byte())
@@ -141,11 +162,16 @@ Namespace Views
             txtPrefix.Bounds = New Rectangle(pad, cy, half, txtPrefix.Height)
             cboStep.Bounds = New Rectangle(pad + half + gap, cy, inner - half - gap, cboStep.Height) : cy += txtPrefix.Height + Theme.Dpi(2)
             cboBuffer.Bounds = New Rectangle(pad, cy, half, cboBuffer.Height)
-            cboIdle.Bounds = New Rectangle(pad + half + gap, cy, inner - half - gap, cboIdle.Height) : cy += cboBuffer.Height + Theme.Dpi(24)
+            cboIdle.Bounds = New Rectangle(pad + half + gap, cy, inner - half - gap, cboIdle.Height) : cy += cboBuffer.Height + Theme.Dpi(2)
+            txtTerms.Bounds = New Rectangle(pad, cy, inner, txtTerms.PreferredFieldHeight()) : cy += txtTerms.Height + Theme.Dpi(18)
             If btnSave.Visible Then
                 btnSave.Width = btnSave.PreferredWidth()
                 btnSave.Location = New Point(w - pad - btnSave.Width, cy)
+                btnStandard.Width = btnStandard.PreferredWidth()
+                btnStandard.Location = New Point(pad - Theme.Dpi(10), cy)
                 cy += btnSave.Height + pad
+            Else
+                cy += pad - Theme.Dpi(18)
             End If
             crdProfile.Bounds = New Rectangle(0, y, w, cy)
             Dim logoTop = If(side, y, y + cy + cardGap)
@@ -201,7 +227,8 @@ Namespace Views
             Dim p As New StudioProfile With {
                 .StudioName = txtName.Text, .Address = txtAddress.Text, .ContactNo = txtContact.Text, .Email = txtEmail.Text,
                 .RefPrefix = txtPrefix.Text.Trim().ToUpperInvariant(),
-                .SlotStepMin = CInt(If(cboStep.SelectedValue, 5)), .BufferMin = CInt(If(cboBuffer.SelectedValue, 5)), .IdleLockMin = CInt(If(cboIdle.SelectedValue, 15))}
+                .SlotStepMin = CInt(If(cboStep.SelectedValue, 5)), .BufferMin = CInt(If(cboBuffer.SelectedValue, 5)), .IdleLockMin = CInt(If(cboIdle.SelectedValue, 15)),
+                .TermsText = txtTerms.Text}
             Dim r As Result = Nothing
             If Not TryRun(Sub() r = Svc.StudioSettings.SaveProfile(User, p), "The studio profile wasn't saved.") Then Return
             If Not r.Ok Then
@@ -212,6 +239,7 @@ Namespace Views
                     Case "contactNo" : target = txtContact
                     Case "email" : target = txtEmail
                     Case "refPrefix" : target = txtPrefix
+                    Case "terms" : target = txtTerms
                 End Select
                 If target IsNot Nothing Then
                     target.SetError(r.Message)

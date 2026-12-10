@@ -296,7 +296,7 @@ Namespace Shell
                 Case LoginOutcome.LockedOut
                     ShowNotice(LsNoticeKind.Error, "Too many failed attempts.", result.Message)
                 Case LoginOutcome.Inactive
-                    ShowNotice(LsNoticeKind.Warning, "This account is turned off.", result.Message)
+                    ShowNotice(LsNoticeKind.Warning, "This account is deactivated.", result.Message)
                 Case Else
                     Dim left = result.AttemptsLeft.GetValueOrDefault(AuthService.MaxFailedAttempts)
                     If left <= 2 Then

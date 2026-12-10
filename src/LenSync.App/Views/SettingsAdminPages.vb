@@ -8,6 +8,7 @@ Imports System.IO
 Imports System.Threading.Tasks
 Imports LenSync.App.Drawers
 Imports LenSync.App.Kit
+Imports LenSync.App.Reports
 Imports LenSync.App.Shell
 Imports LenSync.Core.Common
 Imports LenSync.Core.Models
@@ -18,7 +19,7 @@ Namespace Views
     ' ======================================================================== Staff accounts
     ''' <summary>
     ''' Staff accounts (Owner only, PLAN.md §6.1): add with a temporary password, edit name and role, reset a
-    ''' forgotten password (which also unlocks), turn accounts off and on. Nothing is deleted.
+    ''' forgotten password (which also unlocks), deactivate and activate accounts. Nothing is deleted.
     ''' </summary>
     Public NotInheritable Class StaffPage
         Inherits SettingsPage
@@ -29,7 +30,7 @@ Namespace Views
         Private ReadOnly btnAdd As New LsButton With {.Text = "Add account", .Kind = LsButtonKind.Primary, .Glyph = Glyphs.Add}
         Private ReadOnly btnEdit As New LsButton With {.Text = "Edit", .Kind = LsButtonKind.Secondary, .Glyph = Glyphs.Edit}
         Private ReadOnly btnReset As New LsButton With {.Text = "Reset password…", .Kind = LsButtonKind.Secondary, .Glyph = Glyphs.Key}
-        Private ReadOnly btnToggle As New LsButton With {.Text = "Turn off", .Kind = LsButtonKind.Secondary}
+        Private ReadOnly btnToggle As New LsButton With {.Text = "Deactivate", .Kind = LsButtonKind.Secondary}
         Private _drawer As StaffDrawer
 
         Public Sub New(svc As AppServices, user As SessionUser)
@@ -78,7 +79,7 @@ Namespace Views
             btnEdit.Enabled = u IsNot Nothing
             btnReset.Enabled = u IsNot Nothing AndAlso Not isMe AndAlso u.IsActive
             btnToggle.Enabled = u IsNot Nothing AndAlso Not isMe
-            btnToggle.Text = If(u IsNot Nothing AndAlso Not u.IsActive, "Turn on", "Turn off")
+            btnToggle.Text = If(u IsNot Nothing AndAlso Not u.IsActive, "Activate", "Deactivate")
             btnToggle.Glyph = If(u IsNot Nothing AndAlso Not u.IsActive, Glyphs.Unlock, Glyphs.Lock)
             PerformLayout()
         End Sub
@@ -138,9 +139,9 @@ Namespace Views
         Private Sub ToggleSelected()
             Dim u = TryCast(dgvStaff.SelectedItem, AppUser)
             If u Is Nothing Then Return
-            If u.IsActive AndAlso Not LsDialog.Confirm(FindForm(), $"Turn off {u.FullName}'s account?",
-                                                      "They won't be able to sign in. Their bookings and history stay, and you can turn the account back on later.",
-                                                      "Turn off", "Keep it on") Then Return
+            If u.IsActive AndAlso Not LsDialog.Confirm(FindForm(), $"Deactivate {u.FullName}'s account?",
+                                                      "They won't be able to sign in. Their bookings and history stay, and you can activate the account again later.",
+                                                      "Deactivate", "Keep it active") Then Return
             Dim r As Result = Nothing
             If Not TryRun(Sub() r = Svc.Staff.SetActive(User, u.UserId, Not u.IsActive), "The account wasn't changed.") Then Return
             If Report(r) Then LoadData()
@@ -179,7 +180,7 @@ Namespace Views
                                                          .HintText = "16 letters from Google. Spaces don't matter."}
         Private ReadOnly btnSave As New LsButton With {.Text = "Save", .Kind = LsButtonKind.Primary, .Glyph = Glyphs.Save}
         Private ReadOnly btnTest As New LsButton With {.Text = "Send test email", .Kind = LsButtonKind.Secondary, .Glyph = Glyphs.Send}
-        Private ReadOnly btnOff As New LsButton With {.Text = "Turn off", .Kind = LsButtonKind.Ghost}
+        Private ReadOnly btnOff As New LsButton With {.Text = "Deactivate", .Kind = LsButtonKind.Ghost}
         Private _setup As EmailSetup
 
         Public Sub New(svc As AppServices, user As SessionUser)
@@ -303,9 +304,9 @@ Namespace Views
         End Sub
 
         Private Sub OffClicked()
-            If Not LsDialog.Confirm(FindForm(), "Turn off emailed reset codes on this PC?",
+            If Not LsDialog.Confirm(FindForm(), "Deactivate emailed reset codes on this PC?",
                                     "The saved app password is removed from this PC. Forgot password? will tell people to ask the Owner again.",
-                                    "Turn off", "Keep it on") Then Return
+                                    "Deactivate", "Keep it active") Then Return
             Dim r As Result = Nothing
             If Not TryRun(Sub() r = Svc.Email.Clear(User), "The email settings weren't changed.") Then Return
             If Report(r) Then LoadData()
@@ -316,8 +317,10 @@ Namespace Views
     ' ======================================================================== Backup and restore
     ''' <summary>
     ''' Backup and restore (Owner only, PLAN.md §6.7). Uses XAMPP's mysqldump / mysql, so it works on the PC that
-    ''' runs the database. Timestamped .sql files; restore checks the file, saves today's data first, then signs
-    ''' everyone out. A reminder shows after 7 days without a backup.
+    ''' runs the database; the tools are found by themselves (v1.7: no XAMPP folder setting, no Open folder button).
+    ''' Two actions only: Back up now (then "Show in folder") and Restore (the selected backup, or a file picked
+    ''' when none is selected). Restore checks the file, saves today's data first, then signs everyone out. A
+    ''' reminder shows after 7 days without a backup.
     ''' </summary>
     Public NotInheritable Class BackupPage
         Inherits SettingsPage
@@ -326,13 +329,9 @@ Namespace Views
         Private ReadOnly crdStatus As New LsCard With {.HasShadow = False, .Heading = "Backups"}
         Private ReadOnly ntcState As New LsNotice()
         Private ReadOnly btnBackup As New LsButton With {.Text = "Back up now", .Kind = LsButtonKind.Primary, .Glyph = Glyphs.Save}
-        Private ReadOnly btnFolder As New LsButton With {.Text = "Choose backup folder…", .Kind = LsButtonKind.Secondary}
-        Private ReadOnly btnTools As New LsButton With {.Text = "Choose XAMPP folder…", .Kind = LsButtonKind.Secondary}
-        Private ReadOnly btnOpen As New LsButton With {.Text = "Open folder", .Kind = LsButtonKind.Ghost}
         Private ReadOnly crdFiles As New LsCard With {.HasShadow = False, .Heading = "Restore"}
-        Private ReadOnly dgvFiles As New LsGrid With {.EmptyText = "No backups in this folder yet."}
-        Private ReadOnly btnRestore As New LsButton With {.Text = "Restore selected…", .Kind = LsButtonKind.Secondary, .Glyph = Glyphs.Refresh}
-        Private ReadOnly btnRestoreFile As New LsButton With {.Text = "Restore from another file…", .Kind = LsButtonKind.Ghost}
+        Private ReadOnly dgvFiles As New LsGrid With {.EmptyText = "No backups in this folder yet. Restore opens a file instead."}
+        Private ReadOnly btnRestore As New LsButton With {.Text = "Restore…", .Kind = LsButtonKind.Secondary, .Glyph = Glyphs.Refresh}
         Private _status As BackupStatus
         Private _busy As Boolean
         Private _noticeShown As Boolean   ' Visible reads False while the page is hidden
@@ -342,21 +341,23 @@ Namespace Views
             dgvFiles.AddColumn("file", "File", 56)
             dgvFiles.AddColumn("size", "Size", 14, alignRight:=True)
             dgvFiles.AddColumn("made", "Made", 30)
-            crdStatus.Controls.AddRange(New Control() {ntcState, btnBackup, btnFolder, btnTools, btnOpen})
-            crdFiles.Controls.AddRange(New Control() {dgvFiles, btnRestore, btnRestoreFile})
+            crdStatus.Controls.AddRange(New Control() {ntcState, btnBackup})
+            crdFiles.Controls.AddRange(New Control() {dgvFiles, btnRestore})
             Controls.AddRange(New Control() {crdStatus, crdFiles})
             AddHandler crdStatus.Paint, AddressOf PaintStatus
             AddHandler ntcState.SizeChanged, Sub(s, e) PerformLayout()
-            AddHandler dgvFiles.SelectionChanged, Sub(s, e) btnRestore.Enabled = dgvFiles.SelectedItem IsNot Nothing AndAlso Not _busy
+            AddHandler dgvFiles.SelectionChanged, Sub(s, e) UpdateRestoreText()
             AddHandler btnBackup.Click, Sub(s, e) BackupNow()
-            AddHandler btnFolder.Click, Sub(s, e) ChooseFolder(tools:=False)
-            AddHandler btnTools.Click, Sub(s, e) ChooseFolder(tools:=True)
-            AddHandler btnOpen.Click, Sub(s, e) OpenFolder()
             AddHandler btnRestore.Click, Sub(s, e)
                                              Dim f = TryCast(dgvFiles.SelectedItem, BackupFile)
-                                             If f IsNot Nothing Then RestoreFrom(f.FilePath)
+                                             If f IsNot Nothing Then RestoreFrom(f.FilePath) Else RestoreFromPickedFile()
                                          End Sub
-            AddHandler btnRestoreFile.Click, Sub(s, e) RestoreFromPickedFile()
+        End Sub
+
+        ''' <summary>One Restore button: the selected backup, or a file to pick when nothing is selected.</summary>
+        Private Sub UpdateRestoreText()
+            btnRestore.Text = If(dgvFiles.SelectedItem IsNot Nothing, "Restore selected…", "Restore from a file…")
+            PerformLayout()
         End Sub
 
         Public Overrides Sub LoadData()
@@ -371,7 +372,7 @@ Namespace Views
             _noticeShown = Not _status.ToolsFound OrElse _status.IsDue
             If Not _status.ToolsFound Then
                 ntcState.ShowMessage(LsNoticeKind.Error, "XAMPP's backup tools weren't found on this PC.",
-                                     $"Looked in {_status.ToolsFolder}. Back up from the PC that runs XAMPP, or choose its mysql\bin folder.")
+                                     "Back up and restore from the PC that runs XAMPP (with MySQL started in the XAMPP Control Panel).")
             ElseIf _status.IsDue Then
                 ntcState.ShowMessage(LsNoticeKind.Warning, If(_status.LastBackupAt.HasValue, $"No backup for {CInt(Math.Floor((Clock.Now - _status.LastBackupAt.Value).TotalDays))} days.", "No backup yet."),
                                      "Back up now, then copy the file somewhere safe.")
@@ -384,6 +385,7 @@ Namespace Views
                 dgvFiles.Rows(i).Tag = f
             Next
             SetBusy(_busy)
+            UpdateRestoreText()
             crdStatus.Invalidate()
             PerformLayout()
         End Sub
@@ -392,10 +394,7 @@ Namespace Views
             _busy = busy
             Dim ready = _status IsNot Nothing AndAlso _status.ToolsFound AndAlso Not busy
             btnBackup.Enabled = ready
-            btnRestore.Enabled = ready AndAlso dgvFiles.SelectedItem IsNot Nothing
-            btnRestoreFile.Enabled = ready
-            btnFolder.Enabled = Not busy
-            btnTools.Enabled = Not busy
+            btnRestore.Enabled = ready
         End Sub
 
         Private Function InfoTop() As Integer
@@ -410,21 +409,15 @@ Namespace Views
             Dim pad = Theme.Dpi(Theme.Pad)
             ntcState.Width = w - pad * 2
             ntcState.Location = New Point(pad, crdStatus.ContentTop)
-            Dim y = InfoTop() + Theme.Dpi(26) * 3 + Theme.Dpi(16)
-            Dim x = pad
-            For Each b In {btnBackup, btnFolder, btnTools, btnOpen}
-                b.Width = b.PreferredWidth()
-                b.Location = New Point(x, y)
-                x += b.Width + Theme.Dpi(8)
-            Next
+            Dim y = InfoTop() + Theme.Dpi(26) * 2 + Theme.Dpi(16)
+            btnBackup.Width = btnBackup.PreferredWidth()
+            btnBackup.Location = New Point(pad, y)
             crdStatus.Bounds = New Rectangle(0, 0, w, y + btnBackup.Height + pad)
             Dim y2 = crdFiles.ContentTop
             dgvFiles.Bounds = New Rectangle(pad, y2, w - pad * 2, Theme.Dpi(200))
             y2 += dgvFiles.Height + Theme.Dpi(16)
             btnRestore.Width = btnRestore.PreferredWidth()
             btnRestore.Location = New Point(pad, y2)
-            btnRestoreFile.Width = btnRestoreFile.PreferredWidth()
-            btnRestoreFile.Location = New Point(btnRestore.Right + Theme.Dpi(8), y2)
             crdFiles.Bounds = New Rectangle(0, crdStatus.Bottom + Theme.Dpi(16), w, y2 + btnRestore.Height + pad)
         End Sub
 
@@ -435,8 +428,7 @@ Namespace Views
             Dim last = If(_status Is Nothing OrElse Not _status.LastBackupAt.HasValue, "Never",
                           _status.LastBackupAt.Value.ToString("ddd, MMM d, yyyy · h:mm tt", _en))
             Dim rows = {("Last backup", last),
-                        ("Saved to", If(_status Is Nothing, "…", _status.BackupFolder)),
-                        ("XAMPP tools", If(_status Is Nothing, "…", _status.ToolsFolder & If(_status.ToolsFound, "", " (not found)")))}
+                        ("Saved to", If(_status Is Nothing, "…", _status.BackupFolder))}
             For Each kv In rows
                 Gfx.Text(g, kv.Item1, Theme.Small, Theme.Slate, New Rectangle(pad, y, Theme.Dpi(110), Theme.Dpi(22)))
                 Gfx.Text(g, kv.Item2, Theme.Label, Theme.Ink, New Rectangle(pad + Theme.Dpi(116), y, crdStatus.Width - pad * 2 - Theme.Dpi(116), Theme.Dpi(22)), TextFormatFlags.Left Or TextFormatFlags.VerticalCenter Or TextFormatFlags.PathEllipsis)
@@ -460,37 +452,13 @@ Namespace Views
             End Try
             If IsDisposed Then Return
             SetBusy(False)
+            LoadData()
             If r.Ok Then
-                LsDialog.Success(FindForm(), "Backup made.", $"Saved as {r.Value.FileName} ({BackupService.SizeText(r.Value.SizeBytes)}). Copy it to a USB drive or cloud folder now and then.")
+                SaveFeedback.ShowSaved(FindForm(), r.Value.FilePath, "Backup made.",
+                                       $"Size: {BackupService.SizeText(r.Value.SizeBytes)}. Copy it to a USB drive or cloud folder now and then.")
             Else
                 LsDialog.Error(FindForm(), "The backup didn't finish.", r.Message)
             End If
-            LoadData()
-        End Sub
-
-        Private Sub ChooseFolder(tools As Boolean)
-            Using dlg As New FolderBrowserDialog With {
-                .Description = If(tools, "Choose XAMPP's mysql\bin folder (it has mysqldump.exe and mysql.exe).", "Choose where LenSync saves backup files."),
-                .ShowNewFolderButton = Not tools}
-                If _status IsNot Nothing Then dlg.SelectedPath = If(tools, _status.ToolsFolder, _status.BackupFolder)
-                If dlg.ShowDialog(FindForm()) <> DialogResult.OK Then Return
-                Dim s = Svc.Backup.LoadSettings()
-                If tools Then s.ToolsFolder = dlg.SelectedPath Else s.BackupFolder = dlg.SelectedPath
-                Dim r As Result = Nothing
-                If Not TryRun(Sub() r = Svc.Backup.SaveSettings(User, s), "The folder wasn't saved.") Then Return
-                If Report(r) Then LoadData()
-            End Using
-        End Sub
-
-        Private Sub OpenFolder()
-            If _status Is Nothing Then Return
-            Try
-                Directory.CreateDirectory(_status.BackupFolder)
-                Process.Start(New ProcessStartInfo(_status.BackupFolder) With {.UseShellExecute = True})
-            Catch ex As Exception
-                AppLog.Error("The backup folder couldn't be opened.", ex)
-                LsDialog.Warning(FindForm(), "The folder couldn't be opened.", _status.BackupFolder)
-            End Try
         End Sub
 
         Private Sub RestoreFromPickedFile()

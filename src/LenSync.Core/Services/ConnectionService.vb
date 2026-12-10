@@ -108,12 +108,12 @@ Namespace Services
                 ElseIf info.OnlyNeedsUpgrade Then
                     p.State = ConnectionState.TablesMissing
                     p.Title = "Connected. The database needs a small update for this version."
-                    p.Detail = $"LenSync adds a column for staff email addresses and a table for password reset codes; nothing is deleted. Choose Create tables (user {s.User} must be allowed to change tables, like root on XAMPP)."
+                    p.Detail = $"LenSync adds the columns and tables this version needs and moves Confirmed and Checked-in appointments to Pending; nothing is deleted. Choose Create tables (user {s.User} must be allowed to change tables, like root on XAMPP)."
                 ElseIf info.MissingTables.Count = SqlScripts.RequiredTables.Length Then
                     p.State = ConnectionState.TablesMissing
                     p.Title = $"Connected. {s.Database} is empty."
                     p.Detail = "Choose Create tables to add LenSync's tables and starting price list."
-                ElseIf info.MissingTables.Count > 0 OrElse info.MissingColumns.Count > 0 Then
+                ElseIf info.MissingTables.Count > 0 OrElse info.MissingColumns.Count > 0 OrElse info.OutdatedColumns.Count > 0 Then
                     p.State = ConnectionState.TablesMissing
                     p.Title = $"Connected, but {info.MissingTables.Count} table(s) are missing."
                     p.Detail = "Missing: " & String.Join(", ", info.MissingTables) & ". Create tables adds only what's missing."

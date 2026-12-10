@@ -20,7 +20,6 @@ Namespace Views
     Public NotInheritable Class AppointmentsView
         Inherits ModuleView
 
-        Private Shared ReadOnly ActiveStatuses As AppointmentStatus() = {AppointmentStatus.Pending, AppointmentStatus.Confirmed, AppointmentStatus.CheckedIn}
 
         Private ReadOnly _en As CultureInfo = CultureInfo.GetCultureInfo("en-US")
         Private ReadOnly txtSearch As New LsInput With {.Glyph = Glyphs.Search, .Placeholder = "Code, client name or mobile", .MaxLength = 80}
@@ -54,9 +53,10 @@ Namespace Views
                 cboWhen.Items.Add(New LsSelectItem(p.Item2, p.Item1))
             Next
             cboWhen.SelectedIndex = 0
-            cboStatus.Items.Add(New LsSelectItem("Active (not finished)", ActiveStatuses))
+            ' v1.7: Pending is the only status that is not finished, so it doubles as the "active" filter.
+            cboStatus.Items.Add(New LsSelectItem("Pending (not finished)", New AppointmentStatus() {AppointmentStatus.Pending}))
             cboStatus.Items.Add(New LsSelectItem("Any status", New AppointmentStatus() {}))
-            For Each s In [Enum].GetValues(GetType(AppointmentStatus)).Cast(Of AppointmentStatus)()
+            For Each s In [Enum].GetValues(GetType(AppointmentStatus)).Cast(Of AppointmentStatus)().Where(Function(x) x <> AppointmentStatus.Pending)
                 cboStatus.Items.Add(New LsSelectItem(StatusCodes.Display(s), New AppointmentStatus() {s}))
             Next
             cboStatus.SelectedIndex = 0
@@ -66,7 +66,7 @@ Namespace Views
             dgvAppointments.Dock = DockStyle.Fill
             ' Minimum widths keep times and codes whole at 1280 × 720; client and package take the rest.
             ' The quoted amount is in the inspector ("not collected"), not in this scheduling list.
-            dgvAppointments.AddColumn("date", "Date", 12).MinimumWidth = Theme.Dpi(104)
+            dgvAppointments.AddColumn("date", "Date", 18).MinimumWidth = Theme.Dpi(196)   ' "Wed, September 30, 2026" in full (v1.7)
             dgvAppointments.AddColumn("time", "Time", 14).MinimumWidth = Theme.Dpi(138)
             dgvAppointments.AddColumn("ref", "Code", 12).MinimumWidth = Theme.Dpi(136)
             dgvAppointments.AddColumn("client", "Client", 24)
@@ -152,7 +152,7 @@ Namespace Views
                 dgvAppointments.Rows.Clear()
                 For Each a In items
                     Dim i = dgvAppointments.Rows.Add(
-                        a.StartAt.ToString("ddd, MMM d", _en),
+                        a.StartAt.ToString("ddd, MMMM d, yyyy", _en),
                         $"{a.StartAt.ToString("h:mm", _en)}–{a.EndAt.ToString("h:mm tt", _en)}",
                         a.RefCode,
                         a.ClientName,
@@ -162,7 +162,7 @@ Namespace Views
                 Next
                 Dim q = txtSearch.Text.Trim()
                 dgvAppointments.EmptyText = If(q.Length > 0, $"No appointments match ""{q}"" with these filters.",
-                                               If(period = AppointmentPeriod.Upcoming AndAlso statuses.Length = 3,
+                                               If(period = AppointmentPeriod.Upcoming AndAlso statuses.Length = 1 AndAlso statuses(0) = AppointmentStatus.Pending,
                                                   "No upcoming appointments. Book one with New appointment (Ctrl+N).",
                                                   "No appointments with these filters."))
                 lblCount.Text = If(items.Count = 1, "1 appointment", $"{items.Count:N0} appointments") &

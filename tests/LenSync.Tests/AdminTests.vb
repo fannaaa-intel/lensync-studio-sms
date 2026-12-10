@@ -150,7 +150,7 @@ Public Class ReportServiceTests
 
     <TestMethod>
     Public Sub DailySchedule_ListsTheDaysSessionsByTime_WithAddonsAndNotes()
-        Dim appts = {A(2, 14, 0, 30, AppointmentStatus.Pending), A(1, 9, 0, 15, AppointmentStatus.Confirmed, "Birthday Treat"),
+        Dim appts = {A(2, 14, 0, 30, AppointmentStatus.Pending), A(1, 9, 0, 15, AppointmentStatus.Completed, "Birthday Treat"),
                      A(3, 11, 0, 30, AppointmentStatus.Cancelled), A(4, 12, 0, 30, AppointmentStatus.Rescheduled)}
         appts(0).Notes = "Bring the dog"
         Dim lines = {New ReportAddonLine With {.AppointmentId = 2, .AddonName = "Additional pet", .Qty = 1}}
@@ -163,7 +163,7 @@ Public Class ReportServiceTests
         StringAssert.Contains(rows(1).PackageText, "Note: Bring the dog")
         StringAssert.Contains(rows(0).ClientText, "0917 555 0140")
         StringAssert.Contains(d.SummaryText, "2 sessions")
-        StringAssert.Contains(d.SummaryText, "1 not confirmed yet")
+        StringAssert.Contains(d.SummaryText, "1 pending")
         StringAssert.Contains(d.SummaryText, "1 cancelled (not listed)")
         StringAssert.Contains(d.SummaryText, "Open 9:00 AM – 7:00 PM")
         Assert.AreEqual("Daily Schedule 2026-12-05", d.FileStem)
@@ -176,7 +176,6 @@ Public Class ReportServiceTests
         Dim all = ReportService.BuildSummary(Day, Day.AddDays(6), Nothing, appts)
         Dim totals = all.DataSets("Totals").Cast(Of CountRow)().ToList()
         CollectionAssert.AreEqual({"Pending", "Completed", "Cancelled"}, totals.Select(Function(t) t.Label).ToArray())
-        Assert.AreEqual("50%", totals(1).ShareText)
         Assert.AreEqual(4, all.RowCount("Rows"))
         Dim done = ReportService.BuildSummary(Day, Day, {AppointmentStatus.Completed}, appts)
         Assert.AreEqual(2, done.RowCount("Rows"))
@@ -186,7 +185,7 @@ Public Class ReportServiceTests
     <TestMethod>
     Public Sub Demand_CountsPackagesAddonsDaysAndHours_LeavingOutCancelled()
         Dim sun = Day.AddDays(1)
-        Dim appts = {A(1, 9, 0, 30, AppointmentStatus.Completed), A(2, 9, 30, 30, AppointmentStatus.Confirmed),
+        Dim appts = {A(1, 9, 0, 30, AppointmentStatus.Completed), A(2, 9, 30, 30, AppointmentStatus.Pending),
                      A(3, 14, 0, 15, AppointmentStatus.Pending, "Birthday Treat", d:=sun), A(4, 15, 0, 30, AppointmentStatus.Cancelled)}
         Dim lines = {New ReportAddonLine With {.AppointmentId = 1, .AddonName = "Additional pax", .Qty = 2},
                      New ReportAddonLine With {.AppointmentId = 2, .AddonName = "Additional pax", .Qty = 1},
@@ -195,7 +194,6 @@ Public Class ReportServiceTests
         Dim pk = d.DataSets("Packages").Cast(Of CountRow)().ToList()
         Assert.AreEqual("Family / Barkada", pk(0).Label)
         Assert.AreEqual(2, pk(0).Count)
-        Assert.AreEqual("67%", pk(0).ShareText)
         Assert.AreEqual("1 h", pk(0).ExtraText)
         Dim ad = d.DataSets("Addons").Cast(Of CountRow)().ToList()
         Assert.AreEqual(1, ad.Count, "the cancelled booking's add-on isn't demand")
@@ -255,7 +253,7 @@ Public Class ReportServiceTests
     <TestMethod>
     Public Sub ActivityLog_UsesPlainWords()
         Dim rows = {New ReportActivity With {.CreatedAt = Day.AddHours(9), .UserName = Nothing, .Action = AuditActions.LoginFailed, .Entity = "users", .Details = "Unknown username 'x'."},
-                    New ReportActivity With {.CreatedAt = Day.AddHours(10), .UserName = "Front Desk", .Action = AuditActions.AppointmentCheckedIn, .Entity = "appointments", .EntityId = 7}}
+                    New ReportActivity With {.CreatedAt = Day.AddHours(10), .UserName = "Front Desk", .Action = "APPOINTMENT_CHECKED_IN", .Entity = "appointments", .EntityId = 7}}   ' a pre-v1.7 log row
         Dim d = ReportService.BuildActivity(Day, Day, rows, False)
         Dim r = d.DataSets("Rows").Cast(Of ActivityRow)().ToList()
         Assert.AreEqual("Sign-in failed", r(0).ActionText)

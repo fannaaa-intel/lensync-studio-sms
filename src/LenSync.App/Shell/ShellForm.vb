@@ -91,7 +91,7 @@ Namespace Shell
             AddHandler tmrIdle.Tick, Sub(s, e) CheckIdle()
             AddHandler _services.ScheduleChanged, AddressOf OnScheduleChanged
             LoadIdleMinutes()
-            navMain.SelectKey("today")
+            navMain.SelectKey("dashboard")
         End Sub
 
         ' ---------------------------------------------------------------- idle lock
@@ -186,16 +186,12 @@ Namespace Shell
 
         ' ---------------------------------------------------------------- views
         Private Sub BuildInfos()
-            _infos.Add(New ViewInfo With {.Key = "today", .Title = "Today", .Subtitle = "The day at a glance", .Glyph = Glyphs.CalendarDay, .Sprint = "Sprint 4 · Front desk",
-                .Points = {"Today's sessions on one timeline with a line for the current time.", "Sessions waiting for confirmation, with a ready-to-paste message.", "Counts for today, this week and cancellations."}})
-            _infos.Add(New ViewInfo With {.Key = "availability", .Title = "Availability", .Subtitle = "Answer ""are you free on…?"" in two clicks", .Glyph = Glyphs.Calendar, .Sprint = "Sprints 3–4 · Scheduling",
-                .Points = {"Step 1: pick a day. Each day says how many times are left for the chosen package.", "Step 2: pick a time. Only times that can really be booked are offered.", "Copy free times for Messenger, or jump to the next available day."}})
-            _infos.Add(New ViewInfo With {.Key = "calendar", .Title = "Calendar", .Subtitle = "Bookings by month and week", .Glyph = Glyphs.CalendarWeek, .Sprint = "Sprint 4 · Front desk",
-                .Points = {"Month view with the number of sessions on each day.", "Week view with every session in its time slot.", "Click an empty time to start a booking there."}})
-            _infos.Add(New ViewInfo With {.Key = "appointments", .Title = "Appointments", .Subtitle = "Every booking, searchable", .Glyph = Glyphs.List, .Sprint = "Sprint 3 · Scheduling core",
-                .Points = {"Book with the availability calendar; overlapping times are blocked.", "Confirm, check in, complete, cancel with a reason, or reschedule.", "Reference codes like LS-" & Clock.Now.ToString("yyMM") & "-0042 for the printed slip."}})
+            _infos.Add(New ViewInfo With {.Key = "dashboard", .Title = "Dashboard", .Subtitle = "Today's numbers, free times and upcoming bookings", .Glyph = Glyphs.Home, .Sprint = "v1.7 · Front desk",
+                .Points = {"Counts for today, pending, this week and cancellations.", "Pick a day on the calendar to see its free times and book one.", "Upcoming pending appointments, with details one click away."}})
             _infos.Add(New ViewInfo With {.Key = "clients", .Title = "Clients", .Subtitle = "Who the studio photographs", .Glyph = Glyphs.People, .Sprint = "Sprint 2 · Master data",
-                .Points = {"Name, mobile (09XXXXXXXXX), email and Messenger name.", "A warning when a mobile number is already on file.", "History, cancellations and last visit for each client."}})
+                .Points = {"Name, mobile (09XXXXXXXXX), email and Messenger name.", "A warning when a mobile number is already on file.", "Sessions, completed visits and cancellations for each client."}})
+            _infos.Add(New ViewInfo With {.Key = "appointments", .Title = "Appointments", .Subtitle = "Every booking, searchable", .Glyph = Glyphs.List, .Sprint = "Sprint 3 · Scheduling core",
+                .Points = {"Book with the availability calendar; overlapping times are blocked.", "Mark completed, cancel with a reason, or reschedule.", "Reference codes like LS-" & Clock.Now.ToString("yyMM") & "-0042 for the printed slip."}})
             _infos.Add(New ViewInfo With {.Key = "services", .Title = "Services", .Subtitle = "Packages and add-ons", .Glyph = Glyphs.Camera, .Sprint = "Sprint 2 · Master data",
                 .Points = {"Packages with price, minutes, pax, backdrops and prints.", "Add-ons that can add minutes to a session.", "The starting price list is already in the database."}})
             _infos.Add(New ViewInfo With {.Key = "reports", .Title = "Reports", .Subtitle = "Print or export", .Glyph = Glyphs.Report, .Sprint = "Sprint 5 · Reports & admin",
@@ -207,9 +203,7 @@ Namespace Shell
         ''' <summary>Real modules from Sprint 2 on; the rest stay placeholders until their sprint.</summary>
         Private Function CreateView(key As String, info As ViewInfo) As Control
             Select Case key
-                Case "today" : Return New TodayView(_services, _user)
-                Case "availability" : Return New AvailabilityView(_services, _user)
-                Case "calendar" : Return New CalendarView(_services, _user)
+                Case "dashboard" : Return New DashboardView(_services, _user)
                 Case "appointments" : Return New AppointmentsView(_services, _user)
                 Case "clients" : Return New ClientsView(_services, _user)
                 Case "services" : Return New ServicesView(_services, _user)
@@ -502,13 +496,14 @@ Namespace Shell
         Protected Overrides Function ProcessCmdKey(ByRef msg As Message, keyData As Keys) As Boolean
             If (keyData And Keys.Control) = Keys.Control Then
                 Dim k = keyData And Keys.KeyCode
-                If k >= Keys.D1 AndAlso k <= Keys.D8 Then
+                ' Ctrl+1…6: Dashboard, Clients, Appointments, Services, Reports, Settings (v1.7), in sidebar order.
+                If k >= Keys.D1 AndAlso k <= Keys.D9 AndAlso CInt(k) - CInt(Keys.D1) < _infos.Count Then
                     navMain.SelectVisibleIndex(CInt(k) - CInt(Keys.D1))
                     Return True
                 End If
                 If k = Keys.N Then
-                    ' New appointment: Today, Calendar and Availability book over themselves (Availability with the
-                    ' picked time); other modules switch to Appointments first.
+                    ' New appointment: Dashboard and Appointments book over themselves (the Dashboard with the
+                    ' picked day, time and package); other modules switch to Appointments first.
                     Dim mv = TryCast(_current, ModuleView)
                     If mv Is Nothing OrElse Not mv.TryNewAppointment() Then
                         navMain.SelectKey("appointments")

@@ -1,6 +1,6 @@
 # LenSync: Flowchart, Start-up, Setup and Login
 
-*Design Pack v1 · LenSync project · December 2026 · PLAN.md §6.1 · replaces the prototype flowchart (PLAN.md §1.1 I)*
+*Design Pack v1 · LenSync project · December 2026 · updated for v1.7 (December 10, 2026) · PLAN.md §6.1 · replaces the prototype flowchart (PLAN.md §1.1 I)*
 
 Changing a password is its own branch. It isn't forced after every module action, as the prototype's flowchart did.
 
@@ -27,8 +27,8 @@ flowchart TD
   PW -->|Yes| RST[Reset failed attempts<br/>record last login]
   RST --> MCP{Must change<br/>password?}
   MCP -->|Yes| CHG[Change password dialog] --> SHELL
-  MCP -->|No| SHELL[Shell opens on Today<br/>tabs follow the role]
-  SHELL --> IDLE{Idle for 15<br/>minutes?}
+  MCP -->|No| SHELL[Shell opens on the Dashboard<br/>sidebar modules follow the role]
+  SHELL --> IDLE{Idle for the set<br/>minutes, default 15?}
   IDLE -->|Yes| LOCKS[Lock screen<br/>re-enter password] --> SHELL
   IDLE -->|No| ACT[Work in any view]
   ACT --> OUT{Log out?}

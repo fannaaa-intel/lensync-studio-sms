@@ -150,11 +150,56 @@ Namespace Services
 
         ''' <summary>The folder that has both tools: the saved one, else XAMPP's default. Nothing when neither has them.</summary>
         Public Shared Function ResolveToolsFolder(saved As String) As String
-            For Each candidate In {saved, DefaultToolsFolder}
+            For Each candidate In ToolsCandidates(saved)
                 If String.IsNullOrWhiteSpace(candidate) Then Continue For
-                If File.Exists(Path.Combine(candidate, DumpExe)) AndAlso File.Exists(Path.Combine(candidate, ClientExe)) Then Return candidate
+                Try
+                    If File.Exists(Path.Combine(candidate, DumpExe)) AndAlso File.Exists(Path.Combine(candidate, ClientExe)) Then Return candidate
+                Catch ex As ArgumentException
+                    ' A malformed saved path: try the next place.
+                End Try
             Next
             Return Nothing
+        End Function
+
+        ''' <summary>
+        ''' v1.7: there is no XAMPP folder setting any more, so the tools are found by themselves: a folder saved by an
+        ''' older version, C:\xampp, \xampp on the other fixed drives, then the folder of the running MariaDB server.
+        ''' </summary>
+        Private Shared Iterator Function ToolsCandidates(saved As String) As IEnumerable(Of String)
+            Yield saved
+            Yield DefaultToolsFolder
+            Dim drives As DriveInfo() = {}
+            Try
+                drives = DriveInfo.GetDrives()
+            Catch ex As IOException
+            Catch ex As UnauthorizedAccessException
+            End Try
+            For Each d In drives
+                Dim ready = False
+                Try
+                    ready = d.DriveType = DriveType.Fixed AndAlso d.IsReady
+                Catch ex As IOException
+                End Try
+                If ready Then Yield Path.Combine(d.RootDirectory.FullName, "xampp", "mysql", "bin")
+            Next
+            For Each name In {"mysqld", "mariadbd"}
+                Dim procs As Process() = {}
+                Try
+                    procs = Process.GetProcessesByName(name)
+                Catch ex As InvalidOperationException
+                End Try
+                For Each p In procs
+                    Dim folder As String = Nothing
+                    Try
+                        folder = Path.GetDirectoryName(p.MainModule.FileName)
+                    Catch ex As Exception When TypeOf ex Is ComponentModel.Win32Exception OrElse TypeOf ex Is InvalidOperationException OrElse TypeOf ex Is NotSupportedException
+                        ' A service run by another account can't be read: skip it.
+                    Finally
+                        p.Dispose()
+                    End Try
+                    If folder IsNot Nothing Then Yield folder
+                Next
+            Next
         End Function
 
         ''' <summary>A file can be restored only if it is a mysqldump of LenSync's tables (never another app's database).</summary>

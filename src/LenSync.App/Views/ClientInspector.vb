@@ -10,8 +10,10 @@ Imports LenSync.Core.Models
 Namespace Views
 
     ''' <summary>
-    ''' Client profile in the shell's inspector (PLAN.md §6.2): contact details, counts, last visit, notes,
-    ''' Edit and (Owner only) Archive/Restore, then appointment history. Everything is drawn except the buttons.
+    ''' Client profile in the shell's inspector (PLAN.md §6.2): contact details, counts (v1.7: sessions = Pending +
+    ''' Completed, then completed and cancelled), upcoming, notes,
+    ''' Edit and (Owner only) Archive/Restore, then Visits (every Completed session) and the appointment history.
+    ''' Everything is drawn except the buttons; the lists scroll with the mouse wheel.
     ''' </summary>
     Public NotInheritable Class ClientInspector
         Inherits Panel
@@ -46,6 +48,7 @@ Namespace Views
         End Property
 
         Public Sub ShowProfile(p As ClientProfile)
+            If p Is Nothing OrElse _profile Is Nothing OrElse p.Client.ClientId <> _profile.Client.ClientId Then _scroll = 0
             _profile = p
             Dim archived = p IsNot Nothing AndAlso p.Client.IsArchived
             btnArchive.Text = If(archived, "Restore", "Archive…")
@@ -74,7 +77,7 @@ Namespace Views
             Dim y = Theme.Dpi(24) + Theme.Dpi(56) + Theme.Dpi(16)     ' header
             y += Theme.Dpi(24) * 3 + Theme.Dpi(12)                     ' contact rows
             y += Theme.Dpi(68) + Theme.Dpi(10)                         ' stat tiles
-            y += Theme.Dpi(22) + Theme.Dpi(12)                         ' last visit
+            y += Theme.Dpi(22) + Theme.Dpi(12)                         ' upcoming line
             If _profile IsNot Nothing AndAlso Not String.IsNullOrWhiteSpace(_profile.Client.Notes) Then
                 y += NotesHeight() + Theme.Dpi(16)
             End If
@@ -136,15 +139,15 @@ Namespace Views
             KeyValue(g, ChrW(&HE715), "Email", If(c.Email, "—"), y) : y += Theme.Dpi(24)
             KeyValue(g, ChrW(&HE8BD), "Messenger", If(c.SocialHandle, "—"), y) : y += Theme.Dpi(24) + Theme.Dpi(12)
 
-            ' Stat tiles.
+            ' Stat tiles (v1.7): real sessions (Pending + Completed), then completed and cancelled on their own.
             Dim gap = Theme.Dpi(8)
             Dim tw = (InnerWidth - gap * 2) \ 3
             Tile(g, New Rectangle(Pad, y, tw, Theme.Dpi(68)), _profile.Sessions, "Sessions")
-            Tile(g, New Rectangle(Pad + tw + gap, y, tw, Theme.Dpi(68)), _profile.Upcoming, "Upcoming")
+            Tile(g, New Rectangle(Pad + tw + gap, y, tw, Theme.Dpi(68)), _profile.Completed, "Completed")
             Tile(g, New Rectangle(Pad + (tw + gap) * 2, y, InnerWidth - (tw + gap) * 2, Theme.Dpi(68)), _profile.Cancelled, "Cancelled")
             y += Theme.Dpi(68) + Theme.Dpi(10)
-            Dim last = If(_profile.LastVisit.HasValue, _profile.LastVisit.Value.ToString(Theme.DateFormat, _en), "No visits yet")
-            Gfx.Text(g, "Last visit:  " & last, Theme.Small, Theme.Charcoal, New Rectangle(Pad, y, InnerWidth, Theme.Dpi(22)))
+            Dim upcoming = If(_profile.Upcoming = 0, "No upcoming session", If(_profile.Upcoming = 1, "1 upcoming session (pending)", $"{_profile.Upcoming} upcoming sessions (pending)"))
+            Gfx.Text(g, upcoming, Theme.Small, Theme.Charcoal, New Rectangle(Pad, y, InnerWidth, Theme.Dpi(22)))
             y += Theme.Dpi(22) + Theme.Dpi(12)
 
             ' Notes.
@@ -161,35 +164,86 @@ Namespace Views
                 End Using
             End If
 
-            ' History under the buttons.
-            y = _buttonsTop + Theme.Dpi(Theme.ButtonHeight) + Theme.Dpi(24)
-            Gfx.Text(g, "HISTORY", Theme.Caption, Theme.Slate, New Rectangle(Pad, y, InnerWidth, Theme.Dpi(18)))
-            y += Theme.Dpi(24)
-            If _profile.History.Count = 0 Then
-                Gfx.Paragraph(g, "No appointments yet. Book one from Appointments (Ctrl+N).", Theme.Small, Theme.Slate, New Rectangle(Pad, y, InnerWidth, Theme.Dpi(40)))
-                Return
-            End If
-            Dim rowH = Theme.Dpi(48)
-            Dim shown = 0
-            For Each hItem In _profile.History
-                If y + rowH > Height - Theme.Dpi(28) Then Exit For
-                Gfx.Text(g, hItem.StartAt.ToString("MMM d", _en), Theme.Label, Theme.Ink, New Rectangle(Pad, y + Theme.Dpi(4), Theme.Dpi(80), Theme.Dpi(20)))
-                Gfx.Text(g, hItem.StartAt.ToString(Theme.TimeFormat, _en), Theme.Hint, Theme.Slate, New Rectangle(Pad, y + Theme.Dpi(24), Theme.Dpi(80), Theme.Dpi(18)))
-                Dim mx = Pad + Theme.Dpi(88)
-                Dim mw = InnerWidth - Theme.Dpi(88) - Theme.Dpi(96)
-                Gfx.Text(g, hItem.PackageName, Theme.Small, Theme.Ink, New Rectangle(mx, y + Theme.Dpi(4), mw, Theme.Dpi(20)))
-                Gfx.Text(g, hItem.RefCode, Theme.Hint, Theme.Slate, New Rectangle(mx, y + Theme.Dpi(24), mw, Theme.Dpi(18)))
-                Gfx.Text(g, StatusCodes.Display(hItem.Status), Theme.Caption, Theme.Charcoal, New Rectangle(Width - Pad - Theme.Dpi(96), y, Theme.Dpi(96), Theme.Dpi(44)), TextFormatFlags.Right Or TextFormatFlags.VerticalCenter)
-                Using p As New Pen(Theme.Mist, 1)
-                    g.DrawLine(p, Pad, y + rowH - 2, Width - Pad, y + rowH - 2)
-                End Using
-                y += rowH
-                shown += 1
-            Next
-            If shown < _profile.History.Count Then
-                Gfx.Text(g, $"+{_profile.History.Count - shown} more", Theme.Hint, Theme.Slate, New Rectangle(Pad, y + Theme.Dpi(4), InnerWidth, Theme.Dpi(18)))
+            ' Visits, then History, under the buttons. This part scrolls with the mouse wheel.
+            Dim top = _buttonsTop + Theme.Dpi(Theme.ButtonHeight) + Theme.Dpi(20)
+            Dim area As New Rectangle(0, top, Width, Math.Max(0, Height - top))
+            Dim contentH = ListsHeight()
+            _maxScroll = Math.Max(0, contentH - area.Height)
+            _scroll = Math.Max(0, Math.Min(_scroll, _maxScroll))
+            Dim state = g.Save()
+            g.SetClip(area)
+            y = top - _scroll
+            y = PaintSection(g, "VISITS", $"{_profile.Visits.Count}", _profile.Visits, y, True,
+                             "No visits yet. Sessions marked Completed show here.")
+            y += Theme.Dpi(14)
+            PaintSection(g, "HISTORY", Nothing, _profile.History, y, False,
+                         "No appointments yet. Book one from Appointments (Ctrl+N).")
+            g.Restore(state)
+            If _maxScroll > 0 Then
+                ' A thin kit-style thumb shows there is more to scroll to.
+                Dim trackH = area.Height - Theme.Dpi(8)
+                Dim thumbH = Math.Max(Theme.Dpi(24), CInt(trackH * area.Height / CDbl(contentH)))
+                Dim thumbY = area.Y + Theme.Dpi(4) + CInt((trackH - thumbH) * _scroll / CDbl(_maxScroll))
+                Gfx.FillRounded(g, Theme.Silver, New RectangleF(Width - Theme.Dpi(8), thumbY, Theme.Dpi(4), thumbH), Theme.DpiF(2))
             End If
         End Sub
+
+        Private _scroll As Integer
+        Private _maxScroll As Integer
+
+        Private ReadOnly Property RowH As Integer
+            Get
+                Return Theme.Dpi(48)
+            End Get
+        End Property
+
+        Private Function ListsHeight() As Integer
+            Dim section = Function(n As Integer) Theme.Dpi(24) + If(n = 0, Theme.Dpi(40), RowH * n)
+            Return section(_profile.Visits.Count) + Theme.Dpi(14) + section(_profile.History.Count) + Theme.Dpi(12)
+        End Function
+
+        ''' <summary>A caption and its rows. Visits: date with year, time range, package. History: date, time, package, code, status.</summary>
+        Private Function PaintSection(g As Graphics, caption As String, count As String, items As List(Of ClientHistoryItem), y As Integer,
+                                      visits As Boolean, emptyText As String) As Integer
+            Gfx.Text(g, caption & If(count Is Nothing, "", "  ·  " & count), Theme.Caption, Theme.Slate, New Rectangle(Pad, y, InnerWidth, Theme.Dpi(18)))
+            y += Theme.Dpi(24)
+            If items.Count = 0 Then
+                Gfx.Paragraph(g, emptyText, Theme.Small, Theme.Slate, New Rectangle(Pad, y, InnerWidth, Theme.Dpi(40)))
+                Return y + Theme.Dpi(40)
+            End If
+            For Each hItem In items
+                If y + RowH >= 0 AndAlso y <= Height Then
+                    If visits Then
+                        Gfx.Glyph(g, Glyphs.Completed, 9.0F, Theme.Slate, New Rectangle(Pad, y + Theme.Dpi(4), Theme.Dpi(16), Theme.Dpi(20)))
+                        Dim vx = Pad + Theme.Dpi(24)
+                        Gfx.Text(g, hItem.StartAt.ToString("ddd, MMM d, yyyy", _en), Theme.Label, Theme.Ink, New Rectangle(vx, y + Theme.Dpi(4), InnerWidth - Theme.Dpi(24), Theme.Dpi(20)))
+                        Dim t = hItem.StartAt.ToString(Theme.TimeFormat, _en) & If(hItem.EndAt > hItem.StartAt, " – " & hItem.EndAt.ToString(Theme.TimeFormat, _en), "")
+                        Gfx.Text(g, t & "  ·  " & hItem.PackageName, Theme.Hint, Theme.Slate, New Rectangle(vx, y + Theme.Dpi(24), InnerWidth - Theme.Dpi(24), Theme.Dpi(18)))
+                    Else
+                        Gfx.Text(g, hItem.StartAt.ToString("MMM d, yyyy", _en), Theme.Label, Theme.Ink, New Rectangle(Pad, y + Theme.Dpi(4), Theme.Dpi(104), Theme.Dpi(20)))
+                        Gfx.Text(g, hItem.StartAt.ToString(Theme.TimeFormat, _en), Theme.Hint, Theme.Slate, New Rectangle(Pad, y + Theme.Dpi(24), Theme.Dpi(104), Theme.Dpi(18)))
+                        Dim mx = Pad + Theme.Dpi(108)
+                        Dim mw = InnerWidth - Theme.Dpi(108) - Theme.Dpi(96)
+                        Gfx.Text(g, hItem.PackageName, Theme.Small, Theme.Ink, New Rectangle(mx, y + Theme.Dpi(4), mw, Theme.Dpi(20)))
+                        Gfx.Text(g, hItem.RefCode, Theme.Hint, Theme.Slate, New Rectangle(mx, y + Theme.Dpi(24), mw, Theme.Dpi(18)))
+                        Gfx.Text(g, StatusCodes.Display(hItem.Status), Theme.Caption, Theme.Charcoal, New Rectangle(Width - Pad - Theme.Dpi(96), y, Theme.Dpi(96), Theme.Dpi(44)), TextFormatFlags.Right Or TextFormatFlags.VerticalCenter)
+                    End If
+                    Using p As New Pen(Theme.Mist, 1)
+                        g.DrawLine(p, Pad, y + RowH - 2, Width - Pad, y + RowH - 2)
+                    End Using
+                End If
+                y += RowH
+            Next
+            Return y
+        End Function
+
+        Protected Overrides Sub OnMouseWheel(e As MouseEventArgs)
+            MyBase.OnMouseWheel(e)
+            If _profile Is Nothing OrElse _maxScroll <= 0 Then Return
+            _scroll = Math.Max(0, Math.Min(_maxScroll, _scroll - Math.Sign(e.Delta) * RowH * 2))
+            Invalidate()
+        End Sub
+
 
         Private Sub KeyValue(g As Graphics, glyph As String, key As String, value As String, y As Integer)
             Gfx.Glyph(g, glyph, 9.0F, Theme.Slate, New Rectangle(Pad, y, Theme.Dpi(16), Theme.Dpi(22)))

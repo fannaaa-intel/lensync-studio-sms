@@ -1,6 +1,6 @@
 # LenSync: Data Flow Diagram, Level 0
 
-*Design Pack v1 · LenSync project · December 2026*
+*Design Pack v1 · LenSync project · December 2026 · updated for v1.7 (December 10, 2026)*
 
 Seven processes and seven data stores. Rectangles are external entities, rounded boxes are processes, and cylinders are data stores (D1–D7).
 
@@ -21,7 +21,7 @@ flowchart TB
   D1[("D1 Users")]
   D2[("D2 Clients")]
   D3[("D3 Packages and add-ons")]
-  D4[("D4 Studio settings<br/>profile, hours, closed dates,<br/>sets, photographers")]
+  D4[("D4 Studio settings<br/>profile and slip terms, hours,<br/>closed dates, daily limits")]
   D5[("D5 Appointments<br/>and appointment add-ons")]
   D6[("D6 Status log")]
   D7[("D7 Audit log")]
@@ -35,7 +35,7 @@ flowchart TB
   CLIENT -->|"name, mobile, social handle"| P2
   P2 <-->|"client records"| D2
 
-  OWNER -->|"prices, durations, hours, sets"| P3
+  OWNER -->|"prices, durations, inclusions,<br/>hours, daily limits, slip terms"| P3
   P3 <-->|"package and add-on data"| D3
   P3 <-->|"studio configuration"| D4
   P3 -->|"setting changes"| D7
@@ -43,15 +43,15 @@ flowchart TB
   STAFF -->|"booking request"| P4
   D2 -->|"client"| P4
   D3 -->|"duration, price"| P4
-  D4 -->|"hours, closed dates, sets"| P4
+  D4 -->|"hours, closed dates, daily limits"| P4
   P4 <-->|"active appointments"| D5
   P4 -->|"created as Pending"| D6
-  P4 -->|"slip, free times"| CLIENT
+  P4 -->|"slip with terms, free times"| CLIENT
 
-  STAFF -->|"confirm, check-in, complete,<br/>cancel, no-show, reschedule"| P5
+  STAFF -->|"mark completed, cancel,<br/>reschedule"| P5
   P5 <-->|"status"| D5
   P5 -->|"status change"| D6
-  P5 -->|"confirmation message"| CLIENT
+  P5 -->|"reminder message"| CLIENT
 
   STAFF -->|"report request"| P6
   OWNER -->|"report request"| P6

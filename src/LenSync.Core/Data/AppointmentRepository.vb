@@ -15,7 +15,8 @@ Namespace Data
     Public NotInheritable Class AppointmentRepository
         Implements IAppointmentRepository
 
-        Private Const ActiveStatuses As String = "('PENDING','CONFIRMED','CHECKED_IN')"
+        ' v1.7: only Pending holds time (Confirmed and Checked-in were folded into Pending).
+        Private Const ActiveStatuses As String = "('PENDING')"
         Private ReadOnly _db As Db
 
         Public Sub New(db As Db)
@@ -110,7 +111,7 @@ Namespace Data
                             End Using
                         End Using
 
-                        ' 2. The row being edited or rescheduled must still be Pending or Confirmed.
+                        ' 2. The row being edited or rescheduled must still be Pending.
                         Dim ownId = If(write.UpdateId, write.RescheduleFromId)
                         Dim ownStatus = AppointmentStatus.Pending
                         If ownId.HasValue Then
@@ -122,7 +123,7 @@ Namespace Data
                                     Throw New RollbackSignal()
                                 End If
                                 Dim s = StatusCodes.FromDb(st)
-                                If s <> AppointmentStatus.Pending AndAlso s <> AppointmentStatus.Confirmed Then
+                                If s <> AppointmentStatus.Pending Then
                                     failure = Result.Fail($"That appointment is now {StatusCodes.Display(s)}, so it can't be changed. Refresh the list.")
                                     Throw New RollbackSignal()
                                 End If

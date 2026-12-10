@@ -128,6 +128,19 @@ Public Class ReportLayoutTests
     End Sub
 
     <TestMethod>
+    Public Sub NoReport_ShowsAPercentage()
+        ' v1.7: the Share columns are gone from every layout and no summary line carries a percentage.
+        For Each kind In [Enum].GetValues(GetType(ReportKind)).Cast(Of ReportKind)()
+            Using s = GetType(ReportHost).Assembly.GetManifestResourceStream(ReportHost.ResourceName(kind)), r As New StreamReader(s)
+                Dim layout = r.ReadToEnd()
+                Assert.IsFalse(layout.Contains("ShareText") OrElse layout.Contains(">SHARE<"), kind.ToString() & " still has a Share column.")
+            End Using
+            Dim d = Sample(kind, empty:=False)
+            Assert.IsFalse(d.SummaryText.Contains("%"), kind.ToString() & ": " & d.SummaryText)
+        Next
+    End Sub
+
+    <TestMethod>
     Public Sub Layouts_FitTheirPages_WithoutWarnings()
         ' Set LENSYNC_REPORT_PREVIEW to a folder to save page 1 of each report as a PNG for a visual check.
         Dim folder = Environment.GetEnvironmentVariable("LENSYNC_REPORT_PREVIEW")
