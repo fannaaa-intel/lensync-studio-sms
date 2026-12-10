@@ -145,6 +145,7 @@
   <ItemGroup>
     <Compile Include="Reports\SlipReport.vb" />
     <Compile Include="Reports\ReportHost.vb" />
+    <Compile Include="Reports\SaveFeedback.vb" />
     <Compile Include="Views\ReportsView.vb">
       <SubType>UserControl</SubType>
     </Compile>

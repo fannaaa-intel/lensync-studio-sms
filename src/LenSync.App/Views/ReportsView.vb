@@ -402,17 +402,20 @@ Namespace Views
                 Try
                     Cursor.Current = Cursors.WaitCursor
                     File.WriteAllBytes(dlg.FileName, ReportHost.Export(_data, format))
-                    Svc.Audit.Record(User.UserId, AuditActions.ReportExported, "reports", Nothing, $"{_data.Title} · {_data.Subtitle} → {Path.GetFileName(dlg.FileName)}")
-                    Toast($"Saved {Path.GetFileName(dlg.FileName)}.")
-                Catch ex As IOException
-                    AppLog.Error("Exporting a report failed.", ex)
-                    LsDialog.Error(FindForm(), "The file wasn't saved.", "It may be open in another program (Excel or Word). Close it and try again.")
                 Catch ex As Exception
-                    AppLog.Error("Exporting a report failed.", ex)
-                    LsDialog.Error(FindForm(), "The file wasn't saved.", "The details are in the LenSync log.")
+                    Cursor.Current = Cursors.Default
+                    SaveFeedback.ShowFailed(FindForm(), "Exporting a report failed.", ex)
+                    Return
+                End Try
+                Try
+                    Svc.Audit.Record(User.UserId, AuditActions.ReportExported, "reports", Nothing, $"{_data.Title} · {_data.Subtitle} → {Path.GetFileName(dlg.FileName)}")
+                Catch ex As Exception
+                    ' The file is saved; a missed activity-log line must not tell the user it wasn't.
+                    AppLog.Error("The report export couldn't be written to the activity log.", ex)
                 Finally
                     Cursor.Current = Cursors.Default
                 End Try
+                SaveFeedback.ShowSaved(FindForm(), dlg.FileName)
             End Using
         End Sub
 

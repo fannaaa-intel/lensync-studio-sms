@@ -113,7 +113,8 @@ Namespace Kit
             _restTop = Top
             Top = _restTop + Theme.Dpi(RisePx)
             _animStart = DateTime.Now
-            If _kind = LsDialogKind.Success Then _autoCloseAt = DateTime.Now.AddMilliseconds(Theme.SuccessAutoCloseMs)
+            ' A plain "Done" closes itself; a success that offers a choice waits for the user.
+            If _kind = LsDialogKind.Success AndAlso _btnNo Is Nothing Then _autoCloseAt = DateTime.Now.AddMilliseconds(Theme.SuccessAutoCloseMs)
             If _btnNo IsNot Nothing Then _btnNo.Focus() Else _btnYes.Focus()
             _anim.Start()
         End Sub
@@ -131,11 +132,11 @@ Namespace Kit
             End If
             If DateTime.Now >= _autoCloseAt Then
                 Finish(DialogResult.OK)
-            ElseIf ms > Theme.OpenMs + Theme.ShakeMs AndAlso _kind <> LsDialogKind.Success Then
+            ElseIf ms > Theme.OpenMs + Theme.ShakeMs AndAlso _autoCloseAt = DateTime.MaxValue Then
                 _anim.Stop()
                 Opacity = 1
             End If
-            If _kind = LsDialogKind.Success Then Invalidate(New Rectangle(0, ClientSize.Height - Theme.Dpi(4), ClientSize.Width, Theme.Dpi(4)))
+            If _autoCloseAt <> DateTime.MaxValue Then Invalidate(New Rectangle(0, ClientSize.Height - Theme.Dpi(4), ClientSize.Width, Theme.Dpi(4)))
         End Sub
 
         Protected Overrides Sub OnKeyDown(e As KeyEventArgs)
@@ -223,6 +224,11 @@ Namespace Kit
         Public Shared Sub Success(owner As IWin32Window, title As String, Optional message As String = Nothing)
             Run(owner, LsDialogKind.Success, title, message, "OK", Nothing)
         End Sub
+
+        ''' <summary>A success that stays open until the user picks; True when they pick <paramref name="yesText"/>.</summary>
+        Public Shared Function SuccessChoice(owner As IWin32Window, title As String, message As String, yesText As String, noText As String) As Boolean
+            Return Run(owner, LsDialogKind.Success, title, message, yesText, noText) = DialogResult.OK
+        End Function
 
         Public Shared Sub Warning(owner As IWin32Window, title As String, Optional message As String = Nothing)
             Run(owner, LsDialogKind.Warning, title, message, "OK", Nothing)

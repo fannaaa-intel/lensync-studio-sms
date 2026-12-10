@@ -22,6 +22,7 @@ Namespace Reports
         Private ReadOnly btnPdf As New LsButton With {.Text = "Save as PDF", .Kind = LsButtonKind.Secondary, .Glyph = Glyphs.Save}
         Private ReadOnly btnPrint As New LsButton With {.Text = "Print", .Kind = LsButtonKind.Primary, .Glyph = Glyphs.Print}
         Private _doneMessage As String
+        Private _savedPath As String
 
         Private Sub New(slip As AppointmentSlip, page As Bitmap, ownerArea As Rectangle)
             _slip = slip
@@ -79,7 +80,11 @@ Namespace Reports
                     End If
                     If owner IsNot Nothing AndAlso Not owner.IsDisposed Then owner.Activate()
                 End Try
-                If dlg._doneMessage IsNot Nothing AndAlso owner IsNot Nothing Then LsToast.Pop(owner, dlg._doneMessage, LsToastKind.Success)
+                If dlg._savedPath IsNot Nothing Then
+                    SaveFeedback.ShowSaved(owner, dlg._savedPath)
+                ElseIf dlg._doneMessage IsNot Nothing AndAlso owner IsNot Nothing Then
+                    LsToast.Pop(owner, dlg._doneMessage, LsToastKind.Success)
+                End If
             End Using
         End Sub
 
@@ -92,11 +97,11 @@ Namespace Reports
                 Try
                     Cursor.Current = Cursors.WaitCursor
                     File.WriteAllBytes(dlg.FileName, SlipReport.RenderPdf(_slip))
-                    _doneMessage = $"Saved as {Path.GetFileName(dlg.FileName)}."
+                    _savedPath = dlg.FileName
                     Close()
                 Catch ex As Exception
-                    AppLog.Error("Saving the slip as PDF failed.", ex)
-                    LsDialog.Error(Me, "The PDF wasn't saved.", "Check that the folder exists and the file isn't open in another program, then try again.")
+                    Cursor.Current = Cursors.Default
+                    SaveFeedback.ShowFailed(Me, "Saving the slip as PDF failed.", ex)
                 Finally
                     Cursor.Current = Cursors.Default
                 End Try
