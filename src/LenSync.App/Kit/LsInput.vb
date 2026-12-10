@@ -16,12 +16,6 @@ Namespace Kit
     Public Class LsInput
         Inherits UserControl
 
-        Private Const EM_SETCUEBANNER As Integer = &H1501
-
-        <DllImport("user32.dll", CharSet:=CharSet.Unicode)>
-        Private Shared Function SendMessage(hWnd As IntPtr, msg As Integer, wParam As IntPtr, lParam As String) As IntPtr
-        End Function
-
         Private ReadOnly _box As New TextBox()
         Private _label As String = String.Empty
         Private _required As Boolean
@@ -302,7 +296,7 @@ Namespace Kit
         End Sub
 
         Private Sub ApplyCue()
-            If _box.IsHandleCreated Then SendMessage(_box.Handle, EM_SETCUEBANNER, New IntPtr(1), _placeholder)
+            If _box.IsHandleCreated Then NativeMethods.SendMessage(_box.Handle, NativeMethods.EM_SETCUEBANNER, New IntPtr(1), _placeholder)
         End Sub
 
         Private Sub BoxKeyDown(sender As Object, e As KeyEventArgs)

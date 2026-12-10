@@ -130,6 +130,16 @@ Namespace Services
                 day.ClosedReason = reason
                 Return day
             End If
+            day.SessionLimit = ScheduleRules.SessionLimit(snap, d)
+            If day.SessionLimit.HasValue Then
+                day.SessionsBooked = ScheduleRules.SessionsOn(snap, d, excludeId)
+                If day.SessionsBooked >= day.SessionLimit.Value Then
+                    ' Same test ScheduleRules.Check makes, so a limited day offers no time at all.
+                    day.State = DayState.Full
+                    day.LimitReached = True
+                    Return day
+                End If
+            End If
             Dim candidates = ScheduleRules.CandidateStarts(snap, d, durationMin, now)
             day.PossibleCount = candidates.Count
             If candidates.Count = 0 Then

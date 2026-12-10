@@ -114,6 +114,12 @@ Namespace Data
             Return If(r.IsDBNull(i), 0, Convert.ToInt32(r.GetValue(i)))
         End Function
 
+        Public Shared Function GetNullableInt(r As MySqlDataReader, column As String) As Integer?
+            Dim i = r.GetOrdinal(column)
+            If r.IsDBNull(i) Then Return Nothing
+            Return Convert.ToInt32(r.GetValue(i))
+        End Function
+
         Public Shared Function GetBool(r As MySqlDataReader, column As String) As Boolean
             Dim i = r.GetOrdinal(column)
             Return Not r.IsDBNull(i) AndAlso Convert.ToBoolean(r.GetValue(i))

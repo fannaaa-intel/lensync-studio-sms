@@ -11,9 +11,11 @@ Namespace Shell
     ''' Opens maximized (PLAN.md §5 window rule): dark <see cref="BrandPanel"/> on the left, white area on the
     ''' right with one centered content column. Subclasses stack controls into <see cref="Column"/> with
     ''' <see cref="Place"/> / <see cref="PlaceRow"/> and call <see cref="FinishColumn"/>.
+    ''' v1.6: no Windows frame; the window buttons sit at the white area's top-right corner, and the brand panel
+    ''' (or the white area's top strip) moves the window.
     ''' </summary>
     Public Class EntryForm
-        Inherits Form
+        Inherits BorderlessWindow
 
         Protected ReadOnly Brand As New BrandPanel()
         Protected ReadOnly Area As New Panel()
@@ -43,6 +45,9 @@ Namespace Shell
             Controls.Add(Area)
             Controls.Add(Brand)
             AddHandler Area.Resize, Sub(s, e) CenterColumn()
+            AddCaptionButtons(Me, onDark:=False)
+            AddHandler Brand.MouseDown, Sub(s, e) BorderlessWindow.CaptionMouseDown(Brand, e)
+            AddHandler Area.MouseDown, Sub(s, e) If e.Y < Theme.Dpi(Theme.CaptionButtonHeight) Then BorderlessWindow.CaptionMouseDown(Area, e)
         End Sub
 
         ''' <summary>Width of the content column (96-dpi pixels). Set before placing controls.</summary>

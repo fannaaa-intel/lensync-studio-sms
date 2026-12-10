@@ -48,7 +48,7 @@ Namespace Kit
             Height = PreferredHeight()
         End Sub
 
-        ''' <summary>Smaller cells and short labels ("12 left") for the appointment drawer.</summary>
+        ''' <summary>Smaller cells and short labels ("12 open") for the appointment drawer.</summary>
         Public Property Compact As Boolean
             Get
                 Return _compact
@@ -296,8 +296,11 @@ Namespace Kit
                     Select Case info.State
                         Case DayState.Closed : text = $"{head} · Closed: {info.ClosedReason}"
                         Case DayState.Past : text = $"{head} · Past"
-                        Case DayState.Full : text = $"{head} · Fully booked for {info.DurationMin} min"
-                        Case Else : text = $"{head} · {info.StateName} · {info.Label} for {info.DurationMin} min"
+                        Case DayState.Full
+                            text = If(info.LimitReached, $"{head} · Daily limit reached ({info.SessionsBooked} of {info.SessionLimit.GetValueOrDefault()} sessions)", $"{head} · Fully booked for {info.DurationMin} min")
+                        Case Else
+                            text = $"{head} · {info.StateName} · {info.Label} for {info.DurationMin} min"
+                            If info.SessionLimit.HasValue Then text &= $" · {info.SessionsBooked} of {info.SessionLimit.Value} sessions booked"
                     End Select
                 End If
             End If
@@ -444,10 +447,10 @@ Namespace Kit
             Dim box = Rectangle.Round(r)
             Dim dateFont = If(d = today OrElse selected, Theme.BodyBold, Theme.Body)
             Dim label = LabelFor(info, state)
-            ' Narrow cells (1280 px wide windows) say "15 left" instead of cutting "15 times left".
+            ' Narrow cells (1280 px wide windows) say "15 open" instead of cutting "15 open times".
             If Not _compact AndAlso info IsNot Nothing AndAlso (info.State = DayState.Open OrElse info.State = DayState.FillingUp) AndAlso
                Gfx.MeasureLine(label, Theme.Small).Width > box.Width - Theme.Dpi(18) Then
-                label = $"{info.Chips.Count} left"
+                label = info.ShortLabel
             End If
             If _compact Then
                 Dim top As New Rectangle(box.X, box.Y + Theme.Dpi(5), box.Width, Theme.Dpi(22))
@@ -480,7 +483,7 @@ Namespace Kit
                 Case DayState.Closed : Return "Closed"
                 Case DayState.Full : Return "Full"
                 Case Else
-                    If _compact Then Return $"{info.Chips.Count} left"
+                    If _compact Then Return info.ShortLabel
                     Return info.Label
             End Select
         End Function

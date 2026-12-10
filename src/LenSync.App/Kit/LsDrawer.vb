@@ -109,8 +109,10 @@ Namespace Kit
         Public Sub OpenIn(host As Control)
             If _host IsNot Nothing Then Return
             _host = host
-            Height = host.ClientSize.Height
-            Top = 0
+            ' Below the window buttons when the drawer opens under them (v1.6 custom title bar).
+            Dim reserve = BorderlessWindow.CaptionReserve(host)
+            Height = host.ClientSize.Height - reserve
+            Top = reserve
             Left = host.ClientSize.Width
             Anchor = AnchorStyles.Top Or AnchorStyles.Bottom Or AnchorStyles.Right
             host.Controls.Add(Me)

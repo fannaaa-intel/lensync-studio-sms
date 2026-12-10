@@ -17,6 +17,7 @@ Namespace Services
     '''   • it is on the slot grid (minutes since midnight divisible by the slot step, no seconds);
     '''   • it isn't in the past ("now" rounded down to the slot step, so a walk-in at 10:03 can still take 10:00);
     '''   • the day isn't a closed weekday or a closed date;
+    '''   • the day hasn't reached its session limit (v1.6: a date limit, else the every-day limit);
     '''   • it starts at or after opening and ends at or before closing (the buffer applies between sessions only);
     '''   • no active appointment satisfies  existing.start &lt; new.end + buffer AND existing.end + buffer &gt; new.start.
     ''' </summary>
@@ -56,6 +57,22 @@ Namespace Services
             Return Nothing
         End Function
 
+        ''' <summary>
+        ''' The most sessions <paramref name="d"/> takes (v1.6): its own date limit when it has one, else the studio's
+        ''' every-day limit, else Nothing (no limit).
+        ''' </summary>
+        Public Shared Function SessionLimit(snapshot As ScheduleSnapshot, d As DateTime) As Integer?
+            Dim own = snapshot.DayLimits.FirstOrDefault(Function(x) x.Date.Date = d.Date)
+            If own IsNot Nothing Then Return own.MaxSessions
+            If snapshot.MaxSessionsPerDay.HasValue AndAlso snapshot.MaxSessionsPerDay.Value > 0 Then Return snapshot.MaxSessionsPerDay
+            Return Nothing
+        End Function
+
+        ''' <summary>Active sessions that start on <paramref name="d"/>, leaving out the one being edited or rescheduled.</summary>
+        Public Shared Function SessionsOn(snapshot As ScheduleSnapshot, d As DateTime, Optional excludeId As Integer? = Nothing) As Integer
+            Return snapshot.Busy.Where(Function(b) b.StartAt.Date = d.Date AndAlso Not (excludeId.HasValue AndAlso b.AppointmentId = excludeId.Value)).Count()
+        End Function
+
         ''' <summary>"Now" rounded down to the slot step: the earliest start time that isn't in the past.</summary>
         Public Shared Function EarliestStart(now As DateTime, slotStepMin As Integer) As DateTime
             Dim stepMin = Math.Max(1, slotStepMin)
@@ -92,6 +109,10 @@ Namespace Services
             Dim reason = ClosedReason(snapshot, startAt)
             If reason IsNot Nothing Then
                 Return Fail(SlotProblem.Closed, $"The studio is closed on {startAt.ToString("ddd, MMM d", En)} ({reason}).")
+            End If
+            Dim limit = SessionLimit(snapshot, startAt)
+            If limit.HasValue AndAlso SessionsOn(snapshot, startAt, excludeId) >= limit.Value Then
+                Return Fail(SlotProblem.DayLimit, $"{startAt.ToString("ddd, MMM d", En)} already has {limit.Value} {If(limit.Value = 1, "session", "sessions")}, the most the studio takes that day. Pick another day, or raise the limit in Settings → Daily limits.")
             End If
             Dim h = HoursFor(snapshot, startAt)
             Dim opens = startAt.Date.Add(h.OpensAt)

@@ -195,11 +195,37 @@ Namespace Views
             End Get
         End Property
 
+        ''' <summary>Height of the navy title band at 96 dpi (the shell's details panel continues it).</summary>
+        Public Const HeaderHeight96 As Integer = 88
+
         Protected ReadOnly Property HeaderHeight As Integer
             Get
-                Return Theme.Dpi(88)
+                Return Theme.Dpi(HeaderHeight96)
             End Get
         End Property
+
+        Private _captionInset As Integer
+
+        ''' <summary>
+        ''' Width the window buttons take at the band's top-right corner (set by the shell while they sit on this view);
+        ''' the header actions keep clear of it.
+        ''' </summary>
+        Public Property CaptionInset As Integer
+            Get
+                Return _captionInset
+            End Get
+            Set(value As Integer)
+                If _captionInset = value Then Return
+                _captionInset = value
+                PerformLayout()
+            End Set
+        End Property
+
+        ''' <summary>Empty space on the title band moves the window; a double-click maximizes or restores it.</summary>
+        Protected Overrides Sub OnMouseDown(e As MouseEventArgs)
+            MyBase.OnMouseDown(e)
+            If e.Y < HeaderHeight Then BorderlessWindow.CaptionMouseDown(Me, e)
+        End Sub
 
         ''' <summary>Adds a button to the header's right side (rightmost first). The header is a navy band, so
         ''' secondary and ghost buttons switch to the on-navy style; primary stays gold.</summary>
@@ -254,7 +280,7 @@ Namespace Views
             MyBase.OnLayout(e)
             Dim top = HeaderHeight + Theme.Dpi(16)   ' breathing room under the gold rule
             Body.Bounds = New Rectangle(Gutter, top, Math.Max(0, Width - Gutter * 2), Math.Max(0, Height - top - Theme.Dpi(20)))
-            Dim x = Width - Gutter
+            Dim x = Width - Math.Max(Gutter, CaptionInset)
             For Each c In _actions
                 If Not c.Visible Then Continue For
                 Dim b = TryCast(c, LsButton)

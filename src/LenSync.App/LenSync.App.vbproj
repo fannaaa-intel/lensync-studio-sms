@@ -65,6 +65,13 @@
     <Compile Include="My Project\AssemblyInfo.vb" />
     <Compile Include="Program.vb" />
     <Compile Include="Kit\Gfx.vb" />
+    <Compile Include="Kit\NativeMethods.vb" />
+    <Compile Include="Kit\BorderlessWindow.vb">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="Kit\LsWindowButtons.vb">
+      <SubType>Component</SubType>
+    </Compile>
     <Compile Include="Kit\Glyphs.vb" />
     <Compile Include="Kit\LsButton.vb" />
     <Compile Include="Kit\LsCard.vb" />
@@ -125,6 +132,7 @@
       <SubType>UserControl</SubType>
     </Compile>
     <Compile Include="Views\SettingsPages.vb" />
+    <Compile Include="Views\SettingsLimitsPage.vb" />
     <Compile Include="Drawers\FormDrawer.vb" />
     <Compile Include="Drawers\ClientDrawer.vb" />
     <Compile Include="Drawers\PackageDrawer.vb" />

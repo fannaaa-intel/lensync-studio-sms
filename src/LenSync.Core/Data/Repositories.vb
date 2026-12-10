@@ -117,6 +117,12 @@ Namespace Data
         Function ClosedDateExists(d As DateTime) As Boolean
         Sub AddClosedDate(cd As ClosedDate, audit As AuditEntry)
         Sub RemoveClosedDate(d As DateTime, audit As AuditEntry)
+        ''' <summary>Sets studio_profile.max_sessions_per_day (Nothing = no limit) without touching the rest of the profile.</summary>
+        Sub SaveMaxSessionsPerDay(max As Integer?, audit As AuditEntry)
+        Function ListDayLimits(fromDate As DateTime?) As List(Of DayLimit)
+        ''' <summary>Adds a date's limit, or replaces the one it already has.</summary>
+        Sub SaveDayLimit(limit As DayLimit, audit As AuditEntry)
+        Sub RemoveDayLimit(d As DateTime, audit As AuditEntry)
         ''' <summary>Records a finished backup (studio_profile.last_backup_at) with its audit row.</summary>
         Sub MarkBackup(at As DateTime, audit As AuditEntry)
     End Interface

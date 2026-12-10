@@ -11,7 +11,7 @@ Imports LenSync.Core.Services
 Namespace Views
 
     ''' <summary>
-    ''' Settings (PLAN.md §6.7): Studio profile · Hours &amp; closed dates · Staff (Owner) ·
+    ''' Settings (PLAN.md §6.7): Studio profile · Hours &amp; closed dates · Daily limits (v1.6) · Staff (Owner) ·
     ''' Backup (Owner) · My account. Staff can see the studio pages but change only their own password.
     ''' </summary>
     Public NotInheritable Class SettingsView
@@ -29,6 +29,7 @@ Namespace Views
 
             tabSections.AddTab("profile", "Studio profile")
             tabSections.AddTab("hours", "Hours & closed dates")
+            tabSections.AddTab("limits", "Daily limits")
             ' Staff accounts and backups are Owner-only (PLAN.md §4); the services refuse them to Staff as well.
             If Permissions.Allows(user, Permission.ManageStaff) Then tabSections.AddTab("staff", "Staff")
             If Permissions.Allows(user, Permission.BackupRestore) Then tabSections.AddTab("backup", "Backup")
@@ -44,6 +45,7 @@ Namespace Views
             Select Case key
                 Case "profile" : Return New StudioProfilePage(Svc, User)
                 Case "hours" : Return New HoursPage(Svc, User)
+                Case "limits" : Return New DailyLimitsPage(Svc, User)
                 Case "staff" : Return New StaffPage(Svc, User)
                 Case "backup" : Return New BackupPage(Svc, User)
                 Case "email" : Return New EmailPage(Svc, User)
@@ -93,10 +95,6 @@ Namespace Views
     Public MustInherit Class SettingsPage
         Inherits Panel
 
-        Private Const WM_SETREDRAW As Integer = &HB
-        <Runtime.InteropServices.DllImport("user32.dll")>
-        Private Shared Function SendMessage(hWnd As IntPtr, msg As Integer, wParam As IntPtr, lParam As IntPtr) As IntPtr
-        End Function
 
         Protected ReadOnly Svc As AppServices
         Protected ReadOnly User As SessionUser
@@ -184,7 +182,7 @@ Namespace Views
             Dim dy = _scrollY - y
             _scrollY = y
             Dim redraw = IsHandleCreated
-            If redraw Then SendMessage(Handle, WM_SETREDRAW, IntPtr.Zero, IntPtr.Zero)
+            If redraw Then NativeMethods.SendMessage(Handle, NativeMethods.WM_SETREDRAW, IntPtr.Zero, IntPtr.Zero)
             _arranging = True
             Try
                 ShiftChildren(0, dy)
@@ -193,7 +191,7 @@ Namespace Views
             Finally
                 _arranging = False
                 If redraw Then
-                    SendMessage(Handle, WM_SETREDRAW, New IntPtr(1), IntPtr.Zero)
+                    NativeMethods.SendMessage(Handle, NativeMethods.WM_SETREDRAW, New IntPtr(1), IntPtr.Zero)
                     Refresh()
                 End If
             End Try

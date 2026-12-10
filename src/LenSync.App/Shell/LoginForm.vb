@@ -29,7 +29,7 @@ Namespace Shell
     ''' account for five minutes.
     ''' </summary>
     Public NotInheritable Class LoginForm
-        Inherits Form
+        Inherits BorderlessWindow
 
         Private Const FormWidth96 As Integer = 380
         Private Const Subtitle As String = "Log in to your LenSync account to continue."
@@ -87,6 +87,10 @@ Namespace Shell
             AddHandler pnlPane.Paint, AddressOf PaintFooter
             AddHandler pnlPane.Resize, Sub(s, e) pnlPane.Invalidate()
             AddHandler ntcMessage.SizeChanged, Sub(s, e) PerformLayout()
+            ' v1.6 custom title bar: window buttons at the white pane's top-right; the brand side and the pane's top strip move the window.
+            AddCaptionButtons(pnlPane, onDark:=False)
+            AddHandler _brand.MouseDown, Sub(s, e) BorderlessWindow.CaptionMouseDown(_brand, e)
+            AddHandler pnlPane.MouseDown, Sub(s, e) If e.Y < Theme.Dpi(Theme.CaptionButtonHeight) Then BorderlessWindow.CaptionMouseDown(pnlPane, e)
 
             AddHandler btnLogIn.Click, AddressOf LogInClicked
             AddHandler lnkForgot.Click, Sub(s, e) ForgotClicked()
@@ -165,7 +169,8 @@ Namespace Shell
             Dim top = Math.Max(Theme.Dpi(60), (usable - resting) \ 2)
             Dim left = Math.Max(Theme.Dpi(28), (pnlPane.Width - fw) \ 2)
             If Not tmrShake.Enabled Then pnlForm.Bounds = New Rectangle(left, top, fw, y) Else pnlForm.Size = New Size(fw, y)
-            lnkConnection.Location = New Point(pnlPane.Width - lnkConnection.Width - Theme.Dpi(28), Theme.Dpi(24))
+            ' Under the window buttons (v1.6), not beside them.
+            lnkConnection.Location = New Point(pnlPane.Width - lnkConnection.Width - Theme.Dpi(28), Theme.Dpi(Theme.CaptionButtonHeight + 20))
             pnlForm.Invalidate()
         End Sub
 

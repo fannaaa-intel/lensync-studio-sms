@@ -48,6 +48,9 @@ Namespace Models
         Public Const HoursUpdated As String = "HOURS_UPDATED"
         Public Const ClosedDateAdded As String = "CLOSED_DATE_ADDED"
         Public Const ClosedDateRemoved As String = "CLOSED_DATE_REMOVED"
+        Public Const DailyLimitChanged As String = "DAILY_LIMIT_CHANGED"
+        Public Const DayLimitSet As String = "DAY_LIMIT_SET"
+        Public Const DayLimitRemoved As String = "DAY_LIMIT_REMOVED"
 
         ' Sprint 3: appointments
         Public Const AppointmentCreated As String = "APPOINTMENT_CREATED"

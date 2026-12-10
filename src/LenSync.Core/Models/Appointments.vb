@@ -29,6 +29,10 @@ Namespace Models
         Public Property Hours As New List(Of BusinessHour)
         Public Property ClosedDates As New List(Of ClosedDate)
         Public Property Busy As New List(Of BusyBlock)
+        ''' <summary>The studio's every-day session limit (v1.6), or Nothing for no limit.</summary>
+        Public Property MaxSessionsPerDay As Integer?
+        ''' <summary>Limits for single dates in the range; each overrides <see cref="MaxSessionsPerDay"/> on its date.</summary>
+        Public Property DayLimits As New List(Of DayLimit)
     End Class
 
     ''' <summary>Why a start time can't be booked. <see cref="None"/> means it can.</summary>
@@ -46,6 +50,8 @@ Namespace Models
         Conflict
         ''' <summary>Length isn't a positive number of minutes.</summary>
         InvalidLength
+        ''' <summary>The day already has as many sessions as its daily limit allows (v1.6).</summary>
+        DayLimit
     End Enum
 
     ''' <summary>Result of checking one start time against the shared rule.</summary>
@@ -108,6 +114,12 @@ Namespace Models
         Public Property ClosedReason As String
         Public Property OpensAt As TimeSpan?
         Public Property ClosesAt As TimeSpan?
+        ''' <summary>The day's session limit (date limit, else the every-day limit), or Nothing for no limit.</summary>
+        Public Property SessionLimit As Integer?
+        ''' <summary>Active sessions starting on this day (only counted when there is a limit).</summary>
+        Public Property SessionsBooked As Integer
+        ''' <summary>True when the day is Full because it reached its session limit, not because time ran out.</summary>
+        Public Property LimitReached As Boolean
 
         Public ReadOnly Property FreeCount As Integer
             Get
@@ -115,15 +127,26 @@ Namespace Models
             End Get
         End Property
 
-        ''' <summary>Plain words for the day cell: "12 times left", "Full", "Closed".</summary>
+        ''' <summary>
+        ''' Plain words for the day cell: "12 open times", "Full", "Closed". The number counts start times still free for
+        ''' the chosen package, not clients (v1.6 wording, so it isn't read as a head count).
+        ''' </summary>
         Public ReadOnly Property Label As String
             Get
                 Select Case State
                     Case DayState.Closed : Return "Closed"
                     Case DayState.Past : Return String.Empty
-                    Case DayState.Full : Return "Full"
-                    Case Else : Return If(Chips.Count = 1, "1 time left", $"{Chips.Count} times left")
+                    Case DayState.Full : Return If(LimitReached, "Full (limit)", "Full")
+                    Case Else : Return If(Chips.Count = 1, "1 open time", $"{Chips.Count} open times")
                 End Select
+            End Get
+        End Property
+
+        ''' <summary>Short label for narrow cells: "12 open".</summary>
+        Public ReadOnly Property ShortLabel As String
+            Get
+                If State = DayState.Open OrElse State = DayState.FillingUp Then Return $"{Chips.Count} open"
+                Return Label
             End Get
         End Property
 

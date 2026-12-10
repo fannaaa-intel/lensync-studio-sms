@@ -130,6 +130,7 @@ Friend NotInheritable Class FakeStudioSettingsRepository
     Public Hours As List(Of BusinessHour) = BusinessHour.Defaults()
     Public Logo As Byte()
     Public ReadOnly Closed As New List(Of ClosedDate)
+    Public ReadOnly DayLimits As New List(Of DayLimit)
     Public ReadOnly Audits As New List(Of AuditEntry)
 
     Public Function GetProfile() As StudioProfile Implements IStudioRepository.GetProfile
@@ -179,6 +180,26 @@ Friend NotInheritable Class FakeStudioSettingsRepository
 
     Public Sub RemoveClosedDate(d As DateTime, audit As AuditEntry) Implements IStudioSettingsRepository.RemoveClosedDate
         Closed.RemoveAll(Function(c) c.Date = d.Date)
+        Audits.Add(audit)
+    End Sub
+
+    Public Sub SaveMaxSessionsPerDay(max As Integer?, audit As AuditEntry) Implements IStudioSettingsRepository.SaveMaxSessionsPerDay
+        Profile.MaxSessionsPerDay = max
+        Audits.Add(audit)
+    End Sub
+
+    Public Function ListDayLimits(fromDate As DateTime?) As List(Of DayLimit) Implements IStudioSettingsRepository.ListDayLimits
+        Return DayLimits.Where(Function(l) Not fromDate.HasValue OrElse l.Date >= fromDate.Value).OrderBy(Function(l) l.Date).ToList()
+    End Function
+
+    Public Sub SaveDayLimit(limit As DayLimit, audit As AuditEntry) Implements IStudioSettingsRepository.SaveDayLimit
+        DayLimits.RemoveAll(Function(l) l.Date = limit.Date.Date)
+        DayLimits.Add(limit)
+        Audits.Add(audit)
+    End Sub
+
+    Public Sub RemoveDayLimit(d As DateTime, audit As AuditEntry) Implements IStudioSettingsRepository.RemoveDayLimit
+        DayLimits.RemoveAll(Function(l) l.Date = d.Date)
         Audits.Add(audit)
     End Sub
 

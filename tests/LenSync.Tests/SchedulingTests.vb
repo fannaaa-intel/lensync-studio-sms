@@ -250,7 +250,7 @@ Public Class AvailabilityTests
         Dim d15 = m15.DayOf(Bench.Tue)
         Assert.AreEqual(DayState.FillingUp, d15.State)
         Assert.AreEqual(9, d15.FreeCount, "One 15-minute start fits in each of the nine gaps.")
-        Assert.AreEqual("9 times left", d15.Label)
+        Assert.AreEqual("9 open times", d15.Label)
         ' Each offered time is 5 minutes after a booking ends.
         Assert.AreEqual(Bench.At(Bench.Tue, 9, 35), d15.FreeStarts(0))
         For Each s In d15.FreeStarts

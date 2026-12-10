@@ -26,11 +26,12 @@ Namespace Data
         Public Function LoadSchedule(fromDate As DateTime, toDate As DateTime) As ScheduleSnapshot Implements IAppointmentRepository.LoadSchedule
             Using conn = _db.Open()
                 Dim snap As New ScheduleSnapshot()
-                Using cmd = Db.Command(conn, "SELECT slot_step_min, buffer_min FROM studio_profile WHERE profile_id = 1")
+                Using cmd = Db.Command(conn, "SELECT slot_step_min, buffer_min, max_sessions_per_day FROM studio_profile WHERE profile_id = 1")
                     Using r = cmd.ExecuteReader()
                         If r.Read() Then
                             snap.SlotStepMin = Db.GetInt(r, "slot_step_min")
                             snap.BufferMin = Db.GetInt(r, "buffer_min")
+                            snap.MaxSessionsPerDay = Db.GetNullableInt(r, "max_sessions_per_day")
                         End If
                     End Using
                 End Using
@@ -55,6 +56,15 @@ Namespace Data
                 Using r = cmd.ExecuteReader()
                     While r.Read()
                         snap.ClosedDates.Add(New ClosedDate With {.Date = r.GetDateTime(0), .Reason = Db.GetString(r, "reason")})
+                    End While
+                End Using
+            End Using
+            Using cmd = Db.Command(conn, "SELECT limit_date, max_sessions, note FROM day_limits WHERE limit_date >= @f AND limit_date < @t ORDER BY limit_date", tx)
+                Db.Param(cmd, "@f", fromDate.Date)
+                Db.Param(cmd, "@t", toDate.Date)
+                Using r = cmd.ExecuteReader()
+                    While r.Read()
+                        snap.DayLimits.Add(New DayLimit With {.Date = r.GetDateTime(0), .MaxSessions = Db.GetInt(r, "max_sessions"), .Note = Db.GetString(r, "note")})
                     End While
                 End Using
             End Using
@@ -90,12 +100,13 @@ Namespace Data
                         '    everything committed by whoever held the lock before us.
                         Dim snap As New ScheduleSnapshot()
                         Dim prefix = "LS"
-                        Using cmd = Db.Command(conn, "SELECT ref_prefix, slot_step_min, buffer_min FROM studio_profile WHERE profile_id = 1 FOR UPDATE", tx)
+                        Using cmd = Db.Command(conn, "SELECT ref_prefix, slot_step_min, buffer_min, max_sessions_per_day FROM studio_profile WHERE profile_id = 1 FOR UPDATE", tx)
                             Using r = cmd.ExecuteReader()
                                 If Not r.Read() Then Throw New InvalidOperationException("The studio profile is missing. Run the setup wizard.")
                                 prefix = Db.GetString(r, "ref_prefix")
                                 snap.SlotStepMin = Db.GetInt(r, "slot_step_min")
                                 snap.BufferMin = Db.GetInt(r, "buffer_min")
+                                snap.MaxSessionsPerDay = Db.GetNullableInt(r, "max_sessions_per_day")
                             End Using
                         End Using
 

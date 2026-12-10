@@ -325,10 +325,6 @@ Namespace Kit
             Return New HatchBrush(HatchStyle.WideUpwardDiagonal, fore, back)
         End Function
 
-        <Runtime.InteropServices.DllImport("dwmapi.dll")>
-        Private Shared Function DwmSetWindowAttribute(hwnd As IntPtr, attr As Integer, ByRef value As Integer, size As Integer) As Integer
-        End Function
-
         ''' <summary>
         ''' Rounds the corners of a borderless pop-up (dialog, toast). Windows 11 rounds it natively through DWM
         ''' (returns True, and DWM also draws the hairline edge); elsewhere the window gets a rounded Region
@@ -338,8 +334,8 @@ Namespace Kit
             ' OSVersion lies without a manifest, so the build number comes from the registry.
             If IsWindows11() Then
                 Try
-                    Dim pref = 2 ' DWMWCP_ROUND
-                    If DwmSetWindowAttribute(f.Handle, 33, pref, 4) = 0 Then Return True
+                    Dim pref = NativeMethods.DWMWCP_ROUND
+                    If NativeMethods.DwmSetWindowAttribute(f.Handle, NativeMethods.DWMWA_WINDOW_CORNER_PREFERENCE, pref, 4) = 0 Then Return True
                 Catch ex As DllNotFoundException
                 Catch ex As EntryPointNotFoundException
                 End Try
@@ -360,7 +356,7 @@ Namespace Kit
             Viewfinder(g, New RectangleF(m, m, size.Width - m * 2, size.Height - m * 2), If(heavy, Theme.Ink, Theme.Silver), Theme.DpiF(16), Theme.DpiF(If(heavy, 3.0F, 1.5F)))
         End Sub
 
-        Private Shared Function IsWindows11() As Boolean
+        Friend Shared Function IsWindows11() As Boolean
             Try
                 Dim build = TryCast(Microsoft.Win32.Registry.GetValue("HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Windows NT\CurrentVersion", "CurrentBuildNumber", Nothing), String)
                 Dim n As Integer

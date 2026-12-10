@@ -12,6 +12,11 @@ Namespace Kit
         Private Sub New()
         End Sub
 
+        ' Window buttons (custom title bar, v1.6). Close uses the existing Close glyph (E8BB).
+        Public Const ChromeMinimize As String = ChrW(&HE921)
+        Public Const ChromeMaximize As String = ChrW(&HE922)
+        Public Const ChromeRestore As String = ChrW(&HE923)
+
         Public Const Home As String = ChrW(&HE80F)
         Public Const Calendar As String = ChrW(&HE787)
         Public Const CalendarDay As String = ChrW(&HE8BF)

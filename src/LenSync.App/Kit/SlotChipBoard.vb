@@ -251,7 +251,11 @@ Namespace Kit
                     Return
                 Case DayState.Full
                     Gfx.Text(g, head, Theme.BodyBold, Theme.Ink, New Rectangle(0, 0, w, Theme.Dpi(28)))
-                    PaintEmpty(g, Glyphs.Info, $"Fully booked for {_day.DurationMin} min.", "No start time on this day leaves room for the whole session and the buffer.")
+                    If _day.LimitReached Then
+                        PaintEmpty(g, Glyphs.Info, $"Daily limit reached: {_day.SessionsBooked} of {_day.SessionLimit.GetValueOrDefault()} sessions booked.", "The Owner sets how many sessions a day the studio takes in Settings, Daily limits.")
+                    Else
+                        PaintEmpty(g, Glyphs.Info, $"Fully booked for {_day.DurationMin} min.", "No start time on this day leaves room for the whole session and the buffer.")
+                    End If
                     Return
             End Select
             Dim count = _day.Chips.Count

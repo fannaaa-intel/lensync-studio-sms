@@ -11,6 +11,8 @@
 -- (SchemaRepository.Upgrade), or run by hand:  ALTER TABLE users ADD COLUMN email VARCHAR(120) NULL AFTER full_name;
 -- v1.5: no photographers (the studio has none): no photographers table, no appointments.photographer_id.
 -- An older database keeps them, unused, until migrations/002_v1.5_remove_photographers.sql is run.
+-- v1.6: daily session limits: studio_profile.max_sessions_per_day and day_limits. An older database gets them
+-- automatically (SchemaRepository.Upgrade), or run migrations/003_v1.6_daily_limits.sql.
 -- Collation utf8mb4_unicode_ci everywhere (exists on both engines; VERIFY S1).
 -- =====================================================================================
 
@@ -30,6 +32,7 @@ CREATE TABLE IF NOT EXISTS studio_profile (
   slot_step_min   TINYINT UNSIGNED  NOT NULL DEFAULT 5,
   buffer_min      TINYINT UNSIGNED  NOT NULL DEFAULT 5,
   idle_lock_min   SMALLINT UNSIGNED NOT NULL DEFAULT 15,
+  max_sessions_per_day TINYINT UNSIGNED NULL COMMENT 'v1.6: most sessions a day, NULL = no limit',
   last_backup_at  DATETIME          NULL,
   updated_at      DATETIME          NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (profile_id),
@@ -51,6 +54,15 @@ CREATE TABLE IF NOT EXISTS closed_dates (
   closed_date DATE         NOT NULL,
   reason      VARCHAR(120) NULL,
   PRIMARY KEY (closed_date)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- v1.6: the most sessions the studio takes on one date; overrides studio_profile.max_sessions_per_day.
+CREATE TABLE IF NOT EXISTS day_limits (
+  limit_date    DATE             NOT NULL,
+  max_sessions  TINYINT UNSIGNED NOT NULL,
+  note          VARCHAR(120)     NULL,
+  PRIMARY KEY (limit_date),
+  CONSTRAINT ck_day_limits_max CHECK (max_sessions BETWEEN 1 AND 50)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS users (

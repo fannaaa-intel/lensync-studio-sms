@@ -19,7 +19,7 @@ Namespace Data
 
         Public Function GetProfile() As StudioProfile Implements IStudioRepository.GetProfile
             Const sql As String =
-                "SELECT studio_name, address, contact_no, email, ref_prefix, slot_step_min, buffer_min, idle_lock_min, last_backup_at " &
+                "SELECT studio_name, address, contact_no, email, ref_prefix, slot_step_min, buffer_min, idle_lock_min, last_backup_at, max_sessions_per_day " &
                 "FROM studio_profile WHERE profile_id = 1"
             Using conn = _db.Open()
                 Using cmd = Db.Command(conn, sql)
@@ -34,7 +34,8 @@ Namespace Data
                             .SlotStepMin = Db.GetInt(r, "slot_step_min"),
                             .BufferMin = Db.GetInt(r, "buffer_min"),
                             .IdleLockMin = Db.GetInt(r, "idle_lock_min"),
-                            .LastBackupAt = Db.GetDateTime(r, "last_backup_at")
+                            .LastBackupAt = Db.GetDateTime(r, "last_backup_at"),
+                            .MaxSessionsPerDay = Db.GetNullableInt(r, "max_sessions_per_day")
                         }
                     End Using
                 End Using
@@ -161,6 +162,57 @@ Namespace Data
             _db.WriteWithAudit(
                 Sub(conn As MySqlConnection, tx As MySqlTransaction)
                     Using cmd = Db.Command(conn, "DELETE FROM closed_dates WHERE closed_date = @d", tx)
+                        Db.Param(cmd, "@d", d.Date)
+                        cmd.ExecuteNonQuery()
+                    End Using
+                End Sub, audit)
+        End Sub
+
+        ' ---------------------------------------------------------------- daily limits (v1.6)
+        Public Sub SaveMaxSessionsPerDay(max As Integer?, audit As AuditEntry) Implements IStudioSettingsRepository.SaveMaxSessionsPerDay
+            _db.WriteWithAudit(
+                Sub(conn As MySqlConnection, tx As MySqlTransaction)
+                    Using cmd = Db.Command(conn, "UPDATE studio_profile SET max_sessions_per_day = @m WHERE profile_id = 1", tx)
+                        Db.Param(cmd, "@m", If(max.HasValue, CObj(max.Value), Nothing))
+                        cmd.ExecuteNonQuery()
+                    End Using
+                End Sub, audit)
+        End Sub
+
+        Public Function ListDayLimits(fromDate As DateTime?) As List(Of DayLimit) Implements IStudioSettingsRepository.ListDayLimits
+            Dim list As New List(Of DayLimit)
+            Using conn = _db.Open()
+                Using cmd = Db.Command(conn, "SELECT limit_date, max_sessions, note FROM day_limits WHERE (@f IS NULL OR limit_date >= @f) ORDER BY limit_date")
+                    Db.Param(cmd, "@f", If(fromDate.HasValue, CObj(fromDate.Value.Date), Nothing))
+                    Using r = cmd.ExecuteReader()
+                        While r.Read()
+                            list.Add(New DayLimit With {.Date = r.GetDateTime(0), .MaxSessions = Db.GetInt(r, "max_sessions"), .Note = Db.GetString(r, "note")})
+                        End While
+                    End Using
+                End Using
+            End Using
+            Return list
+        End Function
+
+        ''' <summary>Adds the date's limit, or replaces the one it already has.</summary>
+        Public Sub SaveDayLimit(limit As DayLimit, audit As AuditEntry) Implements IStudioSettingsRepository.SaveDayLimit
+            _db.WriteWithAudit(
+                Sub(conn As MySqlConnection, tx As MySqlTransaction)
+                    Using cmd = Db.Command(conn, "INSERT INTO day_limits (limit_date, max_sessions, note) VALUES (@d, @m, @n) " &
+                                                "ON DUPLICATE KEY UPDATE max_sessions = VALUES(max_sessions), note = VALUES(note)", tx)
+                        Db.Param(cmd, "@d", limit.Date.Date)
+                        Db.Param(cmd, "@m", limit.MaxSessions)
+                        Db.Param(cmd, "@n", limit.Note)
+                        cmd.ExecuteNonQuery()
+                    End Using
+                End Sub, audit)
+        End Sub
+
+        ''' <summary>Date limits are calendar settings, not records, so removing one really deletes the row.</summary>
+        Public Sub RemoveDayLimit(d As DateTime, audit As AuditEntry) Implements IStudioSettingsRepository.RemoveDayLimit
+            _db.WriteWithAudit(
+                Sub(conn As MySqlConnection, tx As MySqlTransaction)
+                    Using cmd = Db.Command(conn, "DELETE FROM day_limits WHERE limit_date = @d", tx)
                         Db.Param(cmd, "@d", d.Date)
                         cmd.ExecuteNonQuery()
                     End Using

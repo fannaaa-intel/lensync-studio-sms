@@ -25,7 +25,7 @@ Namespace Data
         Public Shared ReadOnly RequiredTables As String() = {
             "studio_profile", "business_hours", "closed_dates", "users", "clients", "packages", "addons",
             "appointments", "appointment_addons", "appointment_status_log", "audit_log", "ref_counters",
-            "password_resets"}
+            "password_resets", "day_limits"}
 
         ''' <summary>
         ''' Tables older LenSync versions created that this one no longer uses (v1.5 dropped photographers). One may still
@@ -34,11 +34,12 @@ Namespace Data
         Public Shared ReadOnly LegacyTables As String() = {"photographers"}
 
         ''' <summary>Tables added after v1.3. A database missing only these is upgraded in place, not re-installed.</summary>
-        Public Shared ReadOnly UpgradeTables As String() = {"password_resets"}
+        Public Shared ReadOnly UpgradeTables As String() = {"password_resets", "day_limits"}
 
         ''' <summary>Columns added after v1.3, as (table, column, definition placed after the named column).</summary>
         Public Shared ReadOnly UpgradeColumns As (Table As String, Column As String, Definition As String)() = {
-            ("users", "email", "VARCHAR(120) NULL AFTER full_name")}
+            ("users", "email", "VARCHAR(120) NULL AFTER full_name"),
+            ("studio_profile", "max_sessions_per_day", "TINYINT UNSIGNED NULL AFTER idle_lock_min")}
 
         Public Shared Function ReadResource(name As String) As String
             Dim asm = GetType(SqlScripts).Assembly

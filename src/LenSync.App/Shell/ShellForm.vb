@@ -18,9 +18,11 @@ Namespace Shell
     ''' The single main window (PLAN.md §5): navy sidebar on the left with the module menu (v1.5), view host in the
     ''' middle, an inspector panel on the right and a status bar. Opens maximized. Views swap inside; drawers slide over the host.
     ''' Locks itself after the studio's idle time (PLAN.md §6.1) and reminds the Owner to back up (§6.7).
+    ''' v1.6: no Windows frame; the window buttons sit at the far right of the current title band (the module's, or
+    ''' the details panel's when it is open) and closing asks before LenSync exits.
     ''' </summary>
     Public NotInheritable Class ShellForm
-        Inherits Form
+        Inherits BorderlessWindow
         Implements IMessageFilter
 
         Private Const WM_KEYDOWN As Integer = &H100, WM_SYSKEYDOWN As Integer = &H104, WM_MOUSEMOVE As Integer = &H200
@@ -43,6 +45,7 @@ Namespace Shell
         Private ReadOnly pnlInspector As New Panel()
         Private ReadOnly pnlHost As New Panel()
         Private ReadOnly drwAccount As New LsDrawer()
+        Private ReadOnly cbWindow As LsWindowButtons
         Private ReadOnly tmrClock As New Timer With {.Interval = 15000}
         Private ReadOnly _views As New Dictionary(Of String, Control)
         Private ReadOnly _infos As New List(Of ViewInfo)
@@ -54,6 +57,8 @@ Namespace Shell
             _services = services
             _user = user
             chpUser = New UserChip(user)
+            cbWindow = New LsWindowButtons(Me)
+            CaptionButtons = cbWindow
 
             Text = "LenSync — " & studioName
             Icon = Gfx.AppIcon()
@@ -234,6 +239,25 @@ Namespace Shell
             ShowInspector()
         End Sub
 
+        ''' <summary>
+        ''' Puts the window buttons at the top-right corner of whatever is there: the details panel when it is open,
+        ''' else the current module's title band (which keeps its header actions clear of them).
+        ''' </summary>
+        Private Sub PlaceCaptionButtons(detailsShown As Boolean)
+            ' (Control.Visible reads False while the form itself is still hidden, so the caller says.)
+            Dim host As Control = If(detailsShown, pnlInspector, If(_current, CType(pnlHost, Control)))
+            For Each v In _views.Values.OfType(Of ModuleView)()
+                v.CaptionInset = If(v Is host, cbWindow.Width + Theme.Dpi(12), 0)
+            Next
+            If cbWindow.Parent IsNot host Then
+                cbWindow.Parent?.Controls.Remove(cbWindow)
+                host.Controls.Add(cbWindow)
+            End If
+            cbWindow.Location = New Point(host.ClientSize.Width - cbWindow.Width, 0)
+            cbWindow.Anchor = AnchorStyles.Top Or AnchorStyles.Right
+            cbWindow.BringToFront()
+        End Sub
+
         ''' <summary>Docks the current module's details into the right panel; with none, the panel is hidden.</summary>
         Private Sub ShowInspector()
             Dim mv = TryCast(_current, ModuleView)
@@ -249,6 +273,7 @@ Namespace Shell
             pnlInspector.Visible = wanted IsNot Nothing
             pnlInspector.ResumeLayout()
             pnlInspector.Invalidate()
+            PlaceCaptionButtons(wanted IsNot Nothing)
         End Sub
 
         ' ---------------------------------------------------------------- sidebar
@@ -276,6 +301,8 @@ Namespace Shell
             pnlSide.Controls.Add(navMain)
             pnlSide.Controls.Add(chpUser)
             AddHandler pnlSide.Resize, Sub(s, e) LayoutSide()
+            ' The logo row moves the window like a title bar (v1.6).
+            AddHandler pnlSide.MouseDown, Sub(s, e) If e.Y < Theme.Dpi(BrandHeight96) Then BorderlessWindow.CaptionMouseDown(pnlSide, e)
             SetSidebarCollapsed(False)
         End Sub
 
@@ -373,6 +400,25 @@ Namespace Shell
             pnlInspector.Dock = DockStyle.Right
             pnlInspector.Width = Theme.Dpi(Theme.InspectorWidth)
             pnlInspector.BackColor = Theme.White
+            ' v1.6: the module's title band runs on across the details panel, so the window buttons always sit on navy.
+            pnlInspector.Padding = New Padding(0, Theme.Dpi(ModuleView.HeaderHeight96), 0, 0)
+            EnableDoubleBuffer(pnlInspector)
+            AddHandler pnlInspector.Paint, AddressOf PaintInspectorBand
+            AddHandler pnlInspector.MouseDown, Sub(s, e) If e.Y < pnlInspector.Padding.Top Then BorderlessWindow.CaptionMouseDown(pnlInspector, e)
+        End Sub
+
+        Private Sub PaintInspectorBand(sender As Object, e As PaintEventArgs)
+            Dim g = e.Graphics
+            Gfx.HighQuality(g)
+            Dim w = pnlInspector.Width, h = pnlInspector.Padding.Top
+            Dim rule = Theme.Dpi(Theme.AccentRule)
+            Gfx.FillInk(g, New RectangleF(0, 0, w, h - rule))
+            Using b As New SolidBrush(Theme.Gold)
+                g.FillRectangle(b, 0, h - rule, w, rule)
+            End Using
+            Using p As New Pen(Theme.GlassLineOnInk, 1)
+                g.DrawLine(p, 0, 0, 0, h - rule)
+            End Using
         End Sub
 
         ' ---------------------------------------------------------------- account drawer
@@ -520,6 +566,23 @@ Namespace Shell
                     Yield d
                 Next
             Next
+        End Function
+
+        ' ---------------------------------------------------------------- closing (v1.6)
+        ''' <summary>The shell is LenSync's main window: closing it asks first.</summary>
+        Protected Overrides ReadOnly Property ConfirmsExit As Boolean
+            Get
+                Return True
+            End Get
+        End Property
+
+        ''' <summary>
+        ''' Sign out, the lock screen's sign-out and a refused password change set ExitReason before they close, so they
+        ''' never ask. A confirmed exit keeps ExitReason = Quit: OnFormClosed records the logout and Program's flow
+        ''' returns, which ends the process (no hidden window is left behind).
+        ''' </summary>
+        Protected Overrides Function IsSigningOut() As Boolean
+            Return ExitReason = ShellExit.SignedOut
         End Function
 
         Protected Overrides Sub OnFormClosed(e As FormClosedEventArgs)

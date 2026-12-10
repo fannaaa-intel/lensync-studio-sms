@@ -192,6 +192,53 @@ Public Class DbIntegrationTests
         Assert.AreEqual(1L, Convert.ToInt64(Scalar("SELECT COUNT(*) FROM audit_log WHERE action = 'CLOSED_DATE_REMOVED'")))
     End Sub
 
+    <TestMethod>
+    Public Sub DailyLimits_OnRealServer_UpgradeInPlace_AndTheSaveRefusesAFullDay()
+        Dim staff As SessionUser = Nothing, owner As SessionUser = Nothing, tue As DateTime
+        Dim db = SeedStudio(staff, owner, tue)   ' two active sessions on tue (9:00, 11:00), one cancelled
+
+        ' A v1.5 database: no day_limits table, no studio_profile.max_sessions_per_day. Probing upgrades it in place.
+        Scalar("DROP TABLE day_limits")
+        Scalar("ALTER TABLE studio_profile DROP COLUMN max_sessions_per_day")
+        Dim probe = New ConnectionService(New ConfigStore(IO.Path.GetTempPath())).Probe(_settings)
+        Assert.IsTrue(probe.CanContinue, probe.Title)
+        Assert.AreEqual(1L, Convert.ToInt64(Scalar("SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'day_limits'")))
+
+        Dim clock As New FixedClock(db.ServerNow())
+        Dim studio As New StudioService(New StudioRepository(db), clock)
+        Dim appts As New AppointmentService(New AppointmentRepository(db), New CatalogRepository(db), New ClientRepository(db), clock)
+        Dim avail As New AvailabilityService(New AppointmentRepository(db), clock)
+        Dim family = appts.ListPackages().Single(Function(p) p.Name = "Family / Barkada")
+        Dim clientId = Convert.ToInt32(Scalar("SELECT MIN(client_id) FROM clients"))
+        Dim at = Function(hh As Integer) New AppointmentInput With {.ClientId = clientId, .PackageId = family.PackageId, .PaxCount = 4, .StartAt = tue.AddHours(hh)}
+
+        Assert.IsTrue(studio.SaveMaxSessionsPerDay(owner, 2).Ok)
+        Assert.AreEqual(2, studio.GetProfile().MaxSessionsPerDay)
+        Dim prof = studio.GetProfile()
+        Assert.IsTrue(studio.SaveProfile(owner, prof).Ok)
+        Assert.AreEqual(2, studio.GetProfile().MaxSessionsPerDay, "Saving the profile form keeps the limit.")
+        Assert.IsTrue(avail.GetMonth(tue, 30).DayOf(tue).LimitReached, "The cancelled session doesn't count; the two active ones do.")
+        Dim refused = appts.Create(staff, at(13))
+        Assert.IsFalse(refused.Ok)
+        Assert.AreEqual("time", refused.Field)
+
+        Assert.IsTrue(studio.SetDayLimit(owner, tue, 3, "Busy Tuesday").Ok)
+        Assert.AreEqual("Busy Tuesday", studio.ListDayLimits(False).Single().Note)
+        Assert.IsTrue(appts.Create(staff, at(13)).Ok, "The date limit raises that day to 3.")
+        Assert.IsFalse(appts.Create(staff, at(16)).Ok)
+        Assert.IsTrue(studio.RemoveDayLimit(owner, tue).Ok)
+        Assert.IsTrue(studio.SaveMaxSessionsPerDay(owner, Nothing).Ok)
+        Assert.IsTrue(appts.Create(staff, at(16)).Ok, "No limit: only the hours decide.")
+        Assert.AreEqual(1L, Convert.ToInt64(Scalar("SELECT COUNT(*) FROM audit_log WHERE action = 'DAY_LIMIT_REMOVED'")))
+        Dim threw = False
+        Try
+            Scalar($"INSERT INTO day_limits (limit_date, max_sessions) VALUES ('{tue:yyyy-MM-dd}', 0)")
+        Catch ex As MySqlConnector.MySqlException
+            threw = True
+        End Try
+        Assert.IsTrue(threw, "The CHECK constraint refuses a limit of 0.")
+    End Sub
+
     ''' <summary>A set-up studio with one client and three Family bookings on a coming Tuesday (one cancelled).</summary>
     Private Function SeedStudio(ByRef staff As SessionUser, ByRef owner As SessionUser, ByRef tue As DateTime) As Db
         Assert.IsTrue(New ConnectionService(New ConfigStore(IO.Path.GetTempPath())).Install(_settings).Ok)

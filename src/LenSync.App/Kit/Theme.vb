@@ -66,6 +66,23 @@ Namespace Kit
         ''' <summary>Light gold wash behind navy text (today / chosen highlights on white).</summary>
         Public Shared ReadOnly GoldWash As Color = ColorTranslator.FromHtml("#FBF4E2")
 
+        ' ---------------------------------------------------------------- window buttons (v1.6 custom title bar)
+        ''' <summary>Minimize / maximize hover and press on navy (a soft white tint) and on white (light gray).</summary>
+        Public Shared ReadOnly CaptionHoverOnInk As Color = Color.FromArgb(30, 255, 255, 255)
+        Public Shared ReadOnly CaptionPressedOnInk As Color = Color.FromArgb(52, 255, 255, 255)
+        Public Shared ReadOnly CaptionHoverOnWhite As Color = Mist
+        Public Shared ReadOnly CaptionPressedOnWhite As Color = MistPressed
+        ''' <summary>
+        ''' Close hover and press: the Windows close red with a white glyph. The one hue outside the palette, allowed on
+        ''' the close button only (PLAN.md §14, v1.6), because every Windows user reads it as "close the app".
+        ''' </summary>
+        Public Shared ReadOnly CaptionCloseHover As Color = ColorTranslator.FromHtml("#E81123")
+        Public Shared ReadOnly CaptionClosePressed As Color = ColorTranslator.FromHtml("#B50E1C")
+        ''' <summary>Window button size (96-dpi px, Windows' own caption buttons are 46 × 32) and the resize band.</summary>
+        Public Const CaptionButtonWidth As Integer = 46
+        Public Const CaptionButtonHeight As Integer = 32
+        Public Const ResizeBorder As Integer = 6
+
         ' ---------------------------------------------------------------- typography (Segoe UI only)
         Public Const FontFamilyName As String = "Segoe UI"
         Public Const FontFamilySemibold As String = "Segoe UI Semibold"
