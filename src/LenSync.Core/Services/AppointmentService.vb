@@ -130,8 +130,11 @@ Namespace Services
             Return _repo.Search(BuildFilter(text, period, statuses, _clock.Now))
         End Function
 
+        ''' <summary>An appointment with its add-ons, history and what its package includes (v1.9).</summary>
         Public Function GetDetail(appointmentId As Integer) As AppointmentDetail
-            Return _repo.GetDetail(appointmentId)
+            Dim d = _repo.GetDetail(appointmentId)
+            If d IsNot Nothing Then d.Inclusions = PackageInclusions.Lines(_catalog.GetPackage(d.PackageId))
+            Return d
         End Function
 
         Public Function AllowedActions(d As AppointmentDetail) As AppointmentActions

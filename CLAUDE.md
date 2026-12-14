@@ -28,9 +28,9 @@ Read `PLAN.md` first. It is the source of truth for scope, screens, schema and s
 - Meaning never depends on color: use text, Segoe MDL2 glyphs, weight, outline vs fill, and hatching.
 - **Modern finish (v1.4):** navy gradients (`Gfx.FillInk`), soft glows, glass chips on navy, rounded corners (radii 10/14/18), soft-filled inputs with a gold focus halo, light motion (timings in `Theme`). Borderless pop-ups round their corners with `Gfx.RoundWindow` and draw their edge with `Gfx.PopupFrame`. Cache heavy backgrounds (`Gfx.Backdrop`) in a bitmap.
 - **Logo:** the studio's aperture logo (`Assets\logo.png`, embedded as `LenSync.App.logo.png`; app icon `Assets\lensync.ico`). Draw it with `Gfx.LogoBadge` on navy (white disc) or `Gfx.LogoPlain` on white. Its orange arc is allowed in the logo only; no other hues anywhere else.
-- Fonts: Segoe UI / Segoe UI Semibold only. Viewfinder corner brackets mark the active item.
+- Fonts: Segoe UI / Segoe UI Semibold only. **No viewfinder corner brackets anywhere** (v1.8, client): the active or picked item gets a fill or a plain rounded outline.
 - All colors, fonts and sizes live in `Kit/Theme.vb`; glyph code points in `Kit/Glyphs.vb`. Scale code-set pixel sizes with `Theme.Dpi()`.
-- Left sidebar nav (`LsSideNav`, collapsible), full-width bodies (no always-on right panel: details slide in on pick via `UseDetailPanel`/`OpenDetail`, Close/Esc hides them), list + slide-in drawer CRUD, own owner-drawn kit (no Guna/Bunifu/MaterialSkin).
+- Left sidebar nav (`LsSideNav`, collapsible), full-width bodies (no always-on right panel: details slide in on pick via `UseDetailPanel`/`OpenDetail`, Close/Esc hides them), list + slide-in drawer CRUD (v1.8: every drawer covers the full window height over a dimmed window, `LsDrawer` + `LsScrim`), own owner-drawn kit (no Guna/Bunifu/MaterialSkin).
 
 ## Uniqueness
 - Write everything fresh. **Don't read, copy, or reference files outside this folder**, with one exception: the studio's LenSync billing repos (`..\LenSync`, and `..\LenSyncAccounting` whose `Forms\Auth\frmLogin.vb` the sign-in mirrors since v1.4) may be read **for their theme and sign-in screen's look only** (same company, so the look must match; the sign-in screen mirrors it so both apps share one front door, PLAN.md §14). Never copy its code or assets: rebuild with this app's kit.

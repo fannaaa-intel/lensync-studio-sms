@@ -5,7 +5,8 @@ Option Infer On
 Namespace Kit
 
     ''' <summary>
-    ''' Slide-in panel from the right edge of a host control: header (title, subtitle, close), scrolling body,
+    ''' Slide-in panel over the whole height of the window, from its right edge, like a web side sheet (v1.8): the rest
+    ''' of the window dims (<see cref="LsScrim"/>) and waits until it closes. Header (title, subtitle, close), scrolling body,
     ''' footer for actions. The CRUD pattern of PLAN.md §8.2 (list + drawer); Esc closes it.
     ''' </summary>
     Public Class LsDrawer
@@ -19,6 +20,8 @@ Namespace Kit
         Private _title As String = String.Empty
         Private _subtitle As String = String.Empty
         Private _host As Control
+        Private _scrim As LsScrim
+        Private _focusBefore As Control
         Private _opening As Boolean
         Private _animStart As DateTime
 
@@ -35,6 +38,7 @@ Namespace Kit
             _header.BackColor = Theme.Ink          ' navy title band with a gold rule, like the module pages
             GetType(Control).GetProperty("DoubleBuffered", Reflection.BindingFlags.Instance Or Reflection.BindingFlags.NonPublic).SetValue(_header, True, Nothing)
             AddHandler _header.Paint, AddressOf PaintHeader
+            AddHandler _header.MouseDown, Sub(s, e) BorderlessWindow.CaptionMouseDown(_header, e)
 
             _btnClose.Kind = LsButtonKind.OnDark
             _btnClose.Glyph = Glyphs.Close
@@ -105,18 +109,29 @@ Namespace Kit
             End Get
         End Property
 
-        ''' <summary>Slides the drawer in over the right side of <paramref name="host"/>.</summary>
+        ''' <summary>True when a click on the dimmed area closes the drawer. Forms say no, so a stray click never loses typing.</summary>
+        Protected Overridable ReadOnly Property ClosesOnOutsideClick As Boolean
+            Get
+                Return True
+            End Get
+        End Property
+
+        ''' <summary>Slides the drawer in over the window that holds <paramref name="host"/>, top to bottom.</summary>
         Public Sub OpenIn(host As Control)
             If _host IsNot Nothing Then Return
-            _host = host
-            ' Below the window buttons when the drawer opens under them (v1.6 custom title bar).
-            Dim reserve = BorderlessWindow.CaptionReserve(host)
-            Height = host.ClientSize.Height - reserve
-            Top = reserve
-            Left = host.ClientSize.Width
+            Dim window = host.FindForm()
+            _host = If(window, host)
+            _focusBefore = FocusedLeaf(window)
+            _scrim = New LsScrim With {.Bounds = _host.ClientRectangle, .Anchor = AnchorStyles.Top Or AnchorStyles.Bottom Or AnchorStyles.Left Or AnchorStyles.Right}
+            AddHandler _scrim.MouseDown, Sub(s, e) If ClosesOnOutsideClick Then CloseDrawer()
+            _host.Controls.Add(_scrim)
+            _scrim.BringToFront()
+            Anchor = AnchorStyles.None
+            Bounds = New Rectangle(_host.ClientSize.Width, 0, Width, _host.ClientSize.Height)
             Anchor = AnchorStyles.Top Or AnchorStyles.Bottom Or AnchorStyles.Right
-            host.Controls.Add(Me)
+            _host.Controls.Add(Me)
             BringToFront()
+            _btnClose.Select()   ' keys go to the drawer, not to what is behind it
             _btnClose.Location = New Point(_header.Width - _btnClose.Width - Theme.Dpi(16), Theme.Dpi(18))
             _opening = True
             _animStart = DateTime.Now
@@ -140,12 +155,19 @@ Namespace Kit
             Dim shown = _host.ClientSize.Width - Width
             Dim hidden = _host.ClientSize.Width
             Left = If(_opening, CInt(hidden + (shown - hidden) * t), CInt(shown + (hidden - shown) * t))
+            If _scrim IsNot Nothing Then _scrim.Strength = If(_opening, t, 1 - t)
             If t >= 1 Then
                 _anim.Stop()
                 If Not _opening Then
                     Dim h = _host
                     _host = Nothing
+                    Dim back = _focusBefore
+                    _focusBefore = Nothing
+                    Dim hadFocus = ContainsFocus
                     h.Controls.Remove(Me)
+                    _scrim?.Dispose()
+                    _scrim = Nothing
+                    If hadFocus AndAlso back IsNot Nothing AndAlso Not back.IsDisposed AndAlso back.CanFocus Then back.Focus()
                     RaiseEvent DrawerClosed(Me, EventArgs.Empty)
                 End If
             End If
@@ -157,6 +179,23 @@ Namespace Kit
                 Return True
             End If
             Return MyBase.ProcessCmdKey(msg, keyData)
+        End Function
+
+        ''' <summary>The control that has the focus, inside nested containers (an input's text box).</summary>
+        Private Shared Function FocusedLeaf(window As Form) As Control
+            Dim c As Control = window?.ActiveControl
+            While TypeOf c Is ContainerControl AndAlso DirectCast(c, ContainerControl).ActiveControl IsNot Nothing
+                c = DirectCast(c, ContainerControl).ActiveControl
+            End While
+            Return c
+        End Function
+
+        ''' <summary>Tab and Shift+Tab stay inside the open drawer.</summary>
+        Protected Overrides Function ProcessDialogKey(keyData As Keys) As Boolean
+            If (keyData And Keys.KeyCode) = Keys.Tab AndAlso (keyData And (Keys.Control Or Keys.Alt)) = Keys.None AndAlso IsOpen Then
+                If SelectNextControl(FocusedLeaf(FindForm()), (keyData And Keys.Shift) = Keys.None, True, True, True) Then Return True
+            End If
+            Return MyBase.ProcessDialogKey(keyData)
         End Function
 
         Private Sub PaintHeader(sender As Object, e As PaintEventArgs)
@@ -182,8 +221,54 @@ Namespace Kit
         End Sub
 
         Protected Overrides Sub Dispose(disposing As Boolean)
-            If disposing Then _anim.Dispose()
+            If disposing Then
+                _anim.Dispose()
+                _scrim?.Dispose()
+            End If
             MyBase.Dispose(disposing)
+        End Sub
+
+    End Class
+
+    ''' <summary>
+    ''' The see-through navy layer between an open <see cref="LsDrawer"/> and the window: it dims the window and takes
+    ''' its clicks. A layered child window, so what is behind stays live and follows a resize.
+    ''' </summary>
+    Public NotInheritable Class LsScrim
+        Inherits Control
+
+        Private Const MaxAlpha As Integer = 120
+        Private _strength As Double
+
+        Public Sub New()
+            SetStyle(ControlStyles.Selectable, False)
+            TabStop = False
+            BackColor = Theme.InkDeep
+        End Sub
+
+        ''' <summary>0 = invisible, 1 = fully dimmed.</summary>
+        Public WriteOnly Property Strength As Double
+            Set(value As Double)
+                _strength = Math.Max(0, Math.Min(1, value))
+                ApplyAlpha()
+            End Set
+        End Property
+
+        Protected Overrides ReadOnly Property CreateParams As CreateParams
+            Get
+                Dim cp = MyBase.CreateParams
+                cp.ExStyle = cp.ExStyle Or NativeMethods.WS_EX_LAYERED
+                Return cp
+            End Get
+        End Property
+
+        Protected Overrides Sub OnHandleCreated(e As EventArgs)
+            MyBase.OnHandleCreated(e)
+            ApplyAlpha()
+        End Sub
+
+        Private Sub ApplyAlpha()
+            If IsHandleCreated Then NativeMethods.SetLayeredWindowAttributes(Handle, 0, CByte(MaxAlpha * _strength), NativeMethods.LWA_ALPHA)
         End Sub
 
     End Class

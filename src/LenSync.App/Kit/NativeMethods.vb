@@ -25,6 +25,10 @@ Namespace Kit
         Public Const WS_SYSMENU As Integer = &H80000
         ''' <summary>Class style: a soft shadow under the window.</summary>
         Public Const CS_DROPSHADOW As Integer = &H20000
+        ''' <summary>Extended style: the window can be see-through (also child windows, Windows 8 and later).</summary>
+        Public Const WS_EX_LAYERED As Integer = &H80000
+        ''' <summary>SetLayeredWindowAttributes: use the alpha value.</summary>
+        Public Const LWA_ALPHA As Integer = 2
 
         ' ---------------------------------------------------------------- messages
         Public Const WM_SETREDRAW As Integer = &HB
@@ -105,6 +109,11 @@ Namespace Kit
         ''' <summary>String overload (EM_SETCUEBANNER).</summary>
         <DllImport("user32.dll", CharSet:=CharSet.Unicode)>
         Public Shared Function SendMessage(hWnd As IntPtr, msg As Integer, wParam As IntPtr, lParam As String) As IntPtr
+        End Function
+
+        ''' <summary>How see-through a WS_EX_LAYERED window is (alpha 0 to 255).</summary>
+        <DllImport("user32.dll")>
+        Public Shared Function SetLayeredWindowAttributes(hwnd As IntPtr, colorKey As Integer, alpha As Byte, flags As Integer) As <MarshalAs(UnmanagedType.Bool)> Boolean
         End Function
 
         ''' <summary>The monitor that holds most of the window.</summary>

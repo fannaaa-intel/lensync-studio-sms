@@ -29,9 +29,7 @@ Namespace Models
         Public Property Hours As New List(Of BusinessHour)
         Public Property ClosedDates As New List(Of ClosedDate)
         Public Property Busy As New List(Of BusyBlock)
-        ''' <summary>The studio's every-day session limit (v1.6), or Nothing for no limit.</summary>
-        Public Property MaxSessionsPerDay As Integer?
-        ''' <summary>Limits for single dates in the range; each overrides <see cref="MaxSessionsPerDay"/> on its date.</summary>
+        ''' <summary>Slots the Owner set for single dates in the range. Other dates have no limit (v1.9).</summary>
         Public Property DayLimits As New List(Of DayLimit)
     End Class
 
@@ -50,7 +48,7 @@ Namespace Models
         Conflict
         ''' <summary>Length isn't a positive number of minutes.</summary>
         InvalidLength
-        ''' <summary>The day already has as many sessions as its daily limit allows (v1.6).</summary>
+        ''' <summary>The day already has as many sessions as the slots set for it (v1.6).</summary>
         DayLimit
     End Enum
 
@@ -114,7 +112,7 @@ Namespace Models
         Public Property ClosedReason As String
         Public Property OpensAt As TimeSpan?
         Public Property ClosesAt As TimeSpan?
-        ''' <summary>The day's session limit (date limit, else the every-day limit), or Nothing for no limit.</summary>
+        ''' <summary>The slots the Owner set for this date, or Nothing when none were set (v1.9).</summary>
         Public Property SessionLimit As Integer?
         ''' <summary>Active sessions starting on this day (only counted when there is a limit).</summary>
         Public Property SessionsBooked As Integer
@@ -127,26 +125,28 @@ Namespace Models
             End Get
         End Property
 
+        ''' <summary>Slots still free on a date the Owner set slots for; Nothing on every other date.</summary>
+        Public ReadOnly Property SlotsLeft As Integer?
+            Get
+                If Not SessionLimit.HasValue Then Return Nothing
+                Return Math.Max(0, SessionLimit.Value - SessionsBooked)
+            End Get
+        End Property
+
         ''' <summary>
-        ''' Plain words for the day cell: "12 open times", "Full", "Closed". The number counts start times still free for
-        ''' the chosen package, not clients (v1.6 wording, so it isn't read as a head count).
+        ''' Plain words for the day cell: "Closed", "Full", or "5 slots" on a date the Owner set slots for (v1.9, client).
+        ''' The number goes down with each booking. Open dates without set slots say nothing.
         ''' </summary>
         Public ReadOnly Property Label As String
             Get
                 Select Case State
                     Case DayState.Closed : Return "Closed"
                     Case DayState.Past : Return String.Empty
-                    Case DayState.Full : Return If(LimitReached, "Full (limit)", "Full")
-                    Case Else : Return If(Chips.Count = 1, "1 open time", $"{Chips.Count} open times")
+                    Case DayState.Full : Return "Full"
+                    Case Else
+                        If Not SlotsLeft.HasValue Then Return String.Empty
+                        Return If(SlotsLeft.Value = 1, "1 slot", $"{SlotsLeft.Value} slots")
                 End Select
-            End Get
-        End Property
-
-        ''' <summary>Short label for narrow cells: "12 open".</summary>
-        Public ReadOnly Property ShortLabel As String
-            Get
-                If State = DayState.Open OrElse State = DayState.FillingUp Then Return $"{Chips.Count} open"
-                Return Label
             End Get
         End Property
 
@@ -301,6 +301,8 @@ Namespace Models
         Public Property MobileNo As String = String.Empty
         Public Property PackageId As Integer
         Public Property PackageName As String = String.Empty
+        ''' <summary>What the package includes, from the current price list (v1.9). Filled by <c>AppointmentService.GetDetail</c>.</summary>
+        Public Property Inclusions As New List(Of InclusionLine)
         Public Property PaxCount As Integer
         Public Property StartAt As DateTime
         Public Property EndAt As DateTime

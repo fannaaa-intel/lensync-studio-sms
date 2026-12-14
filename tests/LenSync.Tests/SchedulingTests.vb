@@ -128,7 +128,9 @@ Public Class ScheduleRuleTests
         Dim snap = rig.Repo.LoadSchedule(mon, mon.AddDays(7))
         Dim c = ScheduleRules.Check(snap, Bench.At(mon, 10, 0), 15, Bench.BaseNow)
         Assert.AreEqual(SlotProblem.Closed, c.Problem)
-        StringAssert.Contains(c.Message, "Closed on Mondays")
+        StringAssert.EndsWith(c.Message, $"{mon:yyyy}.", "The weekday isn't repeated: no ""(Closed on Mondays)"".")
+        Assert.AreEqual("Closed on Mondays", ScheduleRules.ClosedText(ScheduleRules.ClosedReason(snap, mon)))
+        Assert.AreEqual("Closed: Town fiesta", ScheduleRules.ClosedText("Town fiesta"))
         c = ScheduleRules.Check(snap, Bench.At(Bench.Tue.AddDays(2), 10, 0), 15, Bench.BaseNow)
         Assert.AreEqual(SlotProblem.Closed, c.Problem)
         StringAssert.Contains(c.Message, "Town fiesta")
@@ -250,7 +252,7 @@ Public Class AvailabilityTests
         Dim d15 = m15.DayOf(Bench.Tue)
         Assert.AreEqual(DayState.FillingUp, d15.State)
         Assert.AreEqual(9, d15.FreeCount, "One 15-minute start fits in each of the nine gaps.")
-        Assert.AreEqual("9 open times", d15.Label)
+        Assert.AreEqual(String.Empty, d15.Label, "No slots set for the date: no number on the calendar (v1.9).")
         ' Each offered time is 5 minutes after a booking ends.
         Assert.AreEqual(Bench.At(Bench.Tue, 9, 35), d15.FreeStarts(0))
         For Each s In d15.FreeStarts
@@ -403,6 +405,7 @@ Public Class AvailabilityTests
         Dim en = Globalization.CultureInfo.GetCultureInfo("en-US")
         Assert.AreEqual($"Available on {Bench.Tue.ToString("ddd, MMM d, yyyy", en)} for Family / Barkada (30 min): 5:05, 5:15, 5:30 PM", text)
         Assert.IsFalse(text.Contains("Rhea"))
+        Assert.AreEqual($"Available on {Bench.Tue.ToString("ddd, MMM d, yyyy", en)}: 5:05, 5:15, 5:30 PM", AvailabilityService.CopyText(day, String.Empty), "The Dashboard names no package.")
         rig.Repo.Seed(Bench.At(Bench.Tue.AddDays(1), 9, 0), 540)
         StringAssert.StartsWith(AvailabilityService.CopyText(rig.Availability.GetDay(Bench.Tue.AddDays(1), 30), "Family / Barkada"), "Sorry,")
         Dim morning = rig.Availability.GetDay(Bench.Tue.AddDays(2), 30)

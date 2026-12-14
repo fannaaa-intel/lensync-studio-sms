@@ -48,7 +48,7 @@ Namespace Shell
         ' Step 4
         Private ReadOnly lblDoneTitle As LsText = LsText.Heading("All set")
         Private ReadOnly lblDoneIntro As LsText = LsText.Para(String.Empty)
-        Private ReadOnly crdSummary As New LsCard With {.Viewfinder = True, .HasShadow = False}
+        Private ReadOnly crdSummary As New LsCard With {.HasShadow = False}
         Private ReadOnly lblSummary As LsText = LsText.Para(String.Empty, Theme.Body, Theme.Charcoal)
 
         ' Footer

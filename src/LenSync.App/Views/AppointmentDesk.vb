@@ -45,10 +45,9 @@ Namespace Views
         End Property
 
         ' ---------------------------------------------------------------- drawers
-        ''' <summary>Opens the booking drawer; a day/time, package and add-ons chosen elsewhere are pre-filled.</summary>
-        Public Sub NewAppointment(Optional prefillStart As DateTime? = Nothing, Optional packageId As Integer? = Nothing,
-                                  Optional addons As IEnumerable(Of AddonChoice) = Nothing)
-            Dim d As New AppointmentDrawer(_svc, _user, AppointmentDrawerMode.Book, Nothing, prefillStart, packageId, addons)
+        ''' <summary>Opens the booking drawer; a day and time chosen on the Dashboard are pre-filled.</summary>
+        Public Sub NewAppointment(Optional prefillStart As DateTime? = Nothing)
+            Dim d As New AppointmentDrawer(_svc, _user, AppointmentDrawerMode.Book, Nothing, prefillStart)
             ShowDrawer(d)
             AddHandler d.Saved, Sub(outcome, message) AfterChange(outcome.AppointmentId, message)
             d.OpenOver(_host)

@@ -73,10 +73,10 @@ Screen size: check at least once with the window at 1280 × 720 (restore the win
 ## Phase 4: Dashboard
 
 **10. Dashboard layout**
-- [ ] After sign-in the **Dashboard** opens: four KPI cards; the month calendar on the left; **Package** and **Extra time** on the right; under them **Appointments · upcoming pending** (date with year / time, client / package, status).
+- [ ] After sign-in the **Dashboard** opens: four KPI cards; the month calendar on the left; on the right **Appointments · upcoming pending** (date with year / time, client / package, status).
 - [ ] Click an appointment in the list: its details slide in (Mark completed, Edit, Reschedule, Cancel, slip, Copy message). Close or Esc hides them.
 - [ ] Pick a day: the list is replaced by that day's free times, the picked-time card, **Copy free times**, **Book this time**, and **← Back to appointments**.
-- [ ] Change the Package: the month's "N open times" change (a longer package has fewer).
+- [ ] Settings → Daily slots: set 5 slots for a date. Only that date shows "5 slots"; each booking lowers it, and at 0 it shows "Full" (v1.9).
 
 **11. Booked times disappear and the screen reloads**
 - [ ] On the Dashboard pick a day and a time → **Book this time** → choose a client → save. Back on the Dashboard that time is **gone** from the free times and the booking is in the upcoming list.
@@ -96,17 +96,17 @@ Screen size: check at least once with the window at 1280 × 720 (restore the win
 **14. Package photo**
 - [ ] In the package drawer press **Choose photo…** and pick a large JPG (e.g. a 4000 px phone photo): the preview shows it cropped like the poster, upright; the size info says it was shrunk (≤ 1200 px, ≤ 1 MB). Save.
 - [ ] Edit again and save without touching the photo: the photo stays.
-- [ ] **Remove photo** → save: the card says "Add a photo" again.
+- [ ] **Remove photo** → save: the card says "No photo yet" again.
 
 **15. Poster cards**
-- [ ] Services → Packages shows poster cards (navy, gold title band, photo frame, WHAT'S INCLUDED with icons, price pill, studio logo/name at the bottom). Lines for things not included are left out.
-- [ ] Hover a card: gold viewfinder corners. Click: Owner gets the edit drawer; signed in as Staff you get the details only.
+- [ ] Services → Packages shows white cards (category, name, price, check list, Edit and Save image, with the photo large on the left). Lines for things not included are left out.
+- [ ] Hover a card: its shadow deepens. Click: Owner gets the edit drawer; signed in as Staff you get the details only.
 - [ ] **Table view** shows the old table (with an Enhanced column); **Card view** goes back.
 - [ ] Tick **Show deactivated**: deactivated packages are greyed with a "Deactivated" tag and no Save button.
-- [ ] At 1280 × 720 a whole card fits the height.
+- [ ] Open any side panel (package, client, booking, staff, My account): it covers the window from top to bottom and the rest is dimmed.
 
-**16. Save as image / Export all**
-- [ ] **Save as image** on a card → saves `Package n - Name.png` (default folder Pictures\LenSync Posters) → the saved-file box with **Show in folder**. Open the PNG: 1080 × 1080, same picture as the card.
+**16. Save image / Export all**
+- [ ] **Save image** on a card → saves `Package n - Name.png` (default folder Pictures\LenSync Posters) → the saved-file box with **Show in folder**. Open the PNG: 1080 × 1080 poster with the same package details as the card.
 - [ ] **Export all posters** → choose a folder → one PNG per active package.
 - [ ] Signed in as Staff, both still work.
 

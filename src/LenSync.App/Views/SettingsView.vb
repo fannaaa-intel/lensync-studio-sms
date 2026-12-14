@@ -11,7 +11,7 @@ Imports LenSync.Core.Services
 Namespace Views
 
     ''' <summary>
-    ''' Settings (PLAN.md §6.7): Studio profile · Hours &amp; closed dates · Daily limits (v1.6) · Staff (Owner) ·
+    ''' Settings (PLAN.md §6.7): Studio profile · Hours &amp; closed dates · Daily slots (v1.6) · Staff (Owner) ·
     ''' Backup (Owner) · My account. Staff can see the studio pages but change only their own password.
     ''' </summary>
     Public NotInheritable Class SettingsView
@@ -29,7 +29,7 @@ Namespace Views
 
             tabSections.AddTab("profile", "Studio profile")
             tabSections.AddTab("hours", "Hours & closed dates")
-            tabSections.AddTab("limits", "Daily limits")
+            tabSections.AddTab("limits", "Daily slots")
             ' Staff accounts and backups are Owner-only (PLAN.md §4); the services refuse them to Staff as well.
             If Permissions.Allows(user, Permission.ManageStaff) Then tabSections.AddTab("staff", "Staff")
             If Permissions.Allows(user, Permission.BackupRestore) Then tabSections.AddTab("backup", "Backup")

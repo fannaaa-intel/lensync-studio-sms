@@ -25,7 +25,7 @@ Namespace Views
         Inherits UserControl
 
         Private ReadOnly _info As ViewInfo
-        Private ReadOnly crdEmpty As New LsCard With {.Viewfinder = True}
+        Private ReadOnly crdEmpty As New LsCard()
 
         Public Sub New(info As ViewInfo)
             _info = info

@@ -1,15 +1,15 @@
-Option Strict On
+﻿Option Strict On
 Option Explicit On
 Option Infer On
 
 Imports System.Drawing.Drawing2D
-Imports System.Drawing.Imaging
 Imports LenSync.App.Kit
+Imports LenSync.Core.Common
 Imports LenSync.Core.Models
 
 Namespace Views
 
-    ''' <summary>Studio details every poster shows at the bottom. The logo is owned by whoever set it.</summary>
+    ''' <summary>Studio details every saved poster shows at the bottom. The logo is owned by whoever set it.</summary>
     Public NotInheritable Class PosterStudio
         Public Property Name As String = String.Empty
         Public Property Line As String = String.Empty
@@ -17,23 +17,25 @@ Namespace Views
     End Class
 
     ''' <summary>
-    ''' Services → Packages as marketing cards (v1.7): a grid of <see cref="PackageCard"/>s that wraps with the window
-    ''' (330–520 px a card: a whole card fits the height, and the poster text stays readable) and scrolls with the kit's thin scrollbar and the
-    ''' mouse wheel. Each card is the package poster itself (<see cref="PackagePoster"/>), with "Save as image" below.
+    ''' Services → Packages as plain white cards (v1.8, was the poster itself in v1.7): a grid of
+    ''' <see cref="PackageCard"/>s that wraps with the window, fills its width and scrolls with the kit's thin
+    ''' scrollbar and the mouse wheel. All cards share one height, so names, prices and buttons line up.
     ''' </summary>
     Public NotInheritable Class PackageCardBoard
         Inherits Panel
 
-        Private Const MinCard96 As Integer = 330
-        Private Const MaxCard96 As Integer = 520
+        Private Const MinCard96 As Integer = 500
+        Private Const MaxCard96 As Integer = 640
         Private ReadOnly pnlContent As New Panel With {.BackColor = Theme.Snow}
         Private ReadOnly sbCards As New LsScrollBar()
         Private ReadOnly _cards As New List(Of PackageCard)
         Private _emptyText As String = "No packages yet."
+        Private _lines As Integer
+        Private Const MinLines As Integer = 5   ' keeps the photo large even when every list is short
 
         ''' <summary>A card was clicked (Owner: edit; Staff: details).</summary>
         Public Event CardClicked(p As Package)
-        ''' <summary>"Save as image" on a card.</summary>
+        ''' <summary>"Save image" on a card.</summary>
         Public Event SaveRequested(card As PackageCard)
 
         Public Sub New()
@@ -62,21 +64,22 @@ Namespace Views
         End Property
 
         ''' <summary>Replaces the cards. <paramref name="photos"/> are borrowed (the caller disposes them).</summary>
-        Public Sub SetCards(packages As IEnumerable(Of Package), numbers As IDictionary(Of Integer, Integer), photos As IDictionary(Of Integer, Image),
-                            studio As PosterStudio, canEdit As Boolean)
+        Public Sub SetCards(packages As IEnumerable(Of Package), numbers As IDictionary(Of Integer, Integer), photos As IDictionary(Of Integer, Image), canEdit As Boolean)
+            Dim list = packages.ToList()
             Dim keepScroll = sbCards.Value
+            _lines = If(list.Count = 0, 0, Math.Max(MinLines, list.Max(Function(p) PackageInclusions.Lines(p).Count)))
             pnlContent.SuspendLayout()
             For Each c In _cards
                 pnlContent.Controls.Remove(c)
                 c.Dispose()
             Next
             _cards.Clear()
-            For Each p In packages
+            For Each p In list
                 Dim photo As Image = Nothing
                 If photos IsNot Nothing Then photos.TryGetValue(p.PackageId, photo)
                 Dim n = 0
                 If numbers IsNot Nothing Then numbers.TryGetValue(p.PackageId, n)
-                Dim card As New PackageCard(p, n, photo, studio, canEdit)
+                Dim card As New PackageCard(p, n, photo, canEdit)
                 AddHandler card.Clicked, Sub(s, e) RaiseEvent CardClicked(DirectCast(s, PackageCard).Package)
                 AddHandler card.SaveRequested, Sub(s, e) RaiseEvent SaveRequested(DirectCast(s, PackageCard))
                 AddHandler card.MouseWheel, AddressOf Wheel
@@ -97,27 +100,18 @@ Namespace Views
         Private Sub LayoutCards()
             Dim viewW = ClientSize.Width, viewH = ClientSize.Height
             If viewW <= 0 OrElse viewH <= 0 Then Return
-            Dim gap = Theme.Dpi(20)
-            ' A whole card (poster and its Save as image) should fit the height, so no card is ever cut at 1280 × 720;
-            ' within that, the cards are as large as the width allows (more columns on wider windows).
-            Dim target = Math.Max(Theme.Dpi(MinCard96), Math.Min(Theme.Dpi(MaxCard96), viewH - PackageCard.FooterHeight - Theme.Dpi(4)))
+            Dim gap = Theme.Dpi(12)   ' plus the room each card keeps for its shadow
             ' First assume no scrollbar; if the cards overflow, give it a lane and lay out again.
             For pass = 0 To 1
                 Dim w = viewW - If(pass = 1, sbCards.Width + Theme.Dpi(8), 0)
-                ' Round the column count up (fewer empty margins), then back off while cards would be too small to read.
-                Dim cols = Math.Max(1, CInt(Math.Ceiling((w + gap) / CDbl(target + gap))))
-                While cols > 1 AndAlso (w - gap * (cols - 1)) \ cols < Theme.Dpi(MinCard96)
-                    cols -= 1
-                End While
-                Dim cardW = Math.Min(target, (w - gap * (cols - 1)) \ cols)
-                Dim used = cardW * cols + gap * (cols - 1)
-                Dim x0 = Math.Max(0, (w - used) \ 2)
-                Dim cardH = cardW + PackageCard.FooterHeight
+                Dim cols = Math.Max(1, (w + gap) \ (Theme.Dpi(MinCard96) + gap))
+                Dim cardW = Math.Min(Theme.Dpi(MaxCard96), (w - gap * (cols - 1)) \ cols)
+                Dim cardH = PackageCard.HeightFor(_lines)
                 Dim rows = CInt(Math.Ceiling(_cards.Count / CDbl(cols)))
                 Dim contentH = If(rows = 0, 0, rows * cardH + (rows - 1) * gap) + Theme.Dpi(4)
                 If pass = 0 AndAlso contentH > viewH Then Continue For
                 For i = 0 To _cards.Count - 1
-                    _cards(i).Bounds = New Rectangle(x0 + (i Mod cols) * (cardW + gap), (i \ cols) * (cardH + gap), cardW, cardH)
+                    _cards(i).Bounds = New Rectangle((i Mod cols) * (cardW + gap), (i \ cols) * (cardH + gap), cardW, cardH)
                 Next
                 pnlContent.Bounds = New Rectangle(0, -sbCards.Value, w, Math.Max(viewH, contentH))
                 sbCards.Maximum = contentH
@@ -152,52 +146,83 @@ Namespace Views
     End Class
 
     ''' <summary>
-    ''' One package as its poster, plus a footer with the state and "Save as image". The poster is rendered once per
-    ''' size into a bitmap (a resize waits a moment before re-rendering, so dragging the window stays smooth).
-    ''' Deactivated packages are shown greyed out with a "Deactivated" tag, so the state never depends on color alone.
-    ''' Hover draws gold viewfinder corners; a click edits (Owner) or opens the details (Staff).
+    ''' One package on a white card: the photo large on the left (upright, the same crop as the photo picker and about
+    ''' that of the poster), and on the right the category, name, price, what's included as a short check list, then
+    ''' Edit (Owner) or Details (Staff) and "Save image".
+    ''' Deactivated packages are greyed with a "Deactivated" tag, so the state never depends on color alone.
     ''' </summary>
     Public NotInheritable Class PackageCard
         Inherits Control
 
+        Private Const Inset96 As Integer = 4      ' room for the shadow
+        Private Const Pad96 As Integer = 22
+        Private Const PhotoPad96 As Integer = 14
+        Private Const PhotoRatio As Double = 0.76   ' width to height, like PackageDrawer's photo picker
+        Private Const LineHeight96 As Integer = 26
+        Private Const HeadHeight96 As Integer = 124   ' category, name, price
+        Private Const FootHeight96 As Integer = 80    ' the buttons and the space around them
+
         Private ReadOnly _package As Package
         Private ReadOnly _number As Integer
         Private ReadOnly _photo As Image
-        Private ReadOnly _studio As PosterStudio
         Private ReadOnly _canEdit As Boolean
-        Private ReadOnly btnSave As New LsButton With {.Text = "Save as image", .Kind = LsButtonKind.Secondary, .Glyph = Glyphs.Save}
-        Private ReadOnly tmrRender As New Timer With {.Interval = 140}
-        Private _poster As Bitmap
+        Private ReadOnly _lines As List(Of InclusionLine)
+        Private ReadOnly btnOpen As New LsButton With {.Kind = LsButtonKind.Secondary}
+        Private ReadOnly btnSave As New LsButton With {.Text = "Save image", .Kind = LsButtonKind.Ghost}
+        Private _scaled As Bitmap
         Private _hover As Boolean
 
         Public Event Clicked As EventHandler
         Public Event SaveRequested As EventHandler
 
-        Public Shared ReadOnly Property FooterHeight As Integer
+        ''' <summary>The shared card height for the longest check list.</summary>
+        Public Shared Function HeightFor(lines As Integer) As Integer
+            Return Theme.Dpi(Inset96) * 2 + Theme.Dpi(HeadHeight96) + Theme.Dpi(LineHeight96) * lines + Theme.Dpi(FootHeight96)
+        End Function
+
+        Private ReadOnly Property PhotoRect As Rectangle
             Get
-                Return Theme.Dpi(60)
+                Dim m = Theme.Dpi(Inset96 + PhotoPad96)
+                Dim h = Math.Max(0, Height - m * 2)
+                Return New Rectangle(m, m, CInt(h * PhotoRatio), h)
             End Get
         End Property
 
-        Public Sub New(p As Package, number As Integer, photo As Image, studio As PosterStudio, canEdit As Boolean)
-            SetStyle(ControlStyles.AllPaintingInWmPaint Or ControlStyles.OptimizedDoubleBuffer Or ControlStyles.ResizeRedraw Or ControlStyles.UserPaint Or ControlStyles.Selectable, True)
+        ''' <summary>Left edge and width of the text and buttons beside the photo.</summary>
+        Private ReadOnly Property TextLeft As Integer
+            Get
+                Return PhotoRect.Right + Theme.Dpi(Pad96)
+            End Get
+        End Property
+
+        Private ReadOnly Property TextWidth As Integer
+            Get
+                Return Math.Max(0, Width - Theme.Dpi(Inset96 + Pad96) - TextLeft)
+            End Get
+        End Property
+        Public Sub New(p As Package, number As Integer, photo As Image, canEdit As Boolean)
+            SetStyle(ControlStyles.AllPaintingInWmPaint Or ControlStyles.OptimizedDoubleBuffer Or ControlStyles.ResizeRedraw Or ControlStyles.UserPaint, True)
+            SetStyle(ControlStyles.Selectable, False)   ' the Edit / Details button is the keyboard's way in
             _package = p
             _number = number
             _photo = photo
-            _studio = studio
             _canEdit = canEdit
-            BackColor = Theme.Snow
+            _lines = PackageInclusions.Lines(p)
+            BackColor = Theme.White
             Cursor = Cursors.Hand
-            TabStop = True
-            Controls.Add(btnSave)
-            AddHandler btnSave.Click, Sub(s, e) RaiseEvent SaveRequested(Me, EventArgs.Empty)
+            TabStop = False
+            btnOpen.Text = If(canEdit, "Edit", "Details")
             btnSave.Visible = p.IsActive   ' a deactivated package is not advertised
-            AddHandler tmrRender.Tick, Sub(s, e)
-                                           tmrRender.Stop()
-                                           RenderPoster()
-                                           Invalidate()
-                                       End Sub
+            Controls.Add(btnOpen)
+            Controls.Add(btnSave)
+            AddHandler btnOpen.Click, Sub(s, e) RaiseEvent Clicked(Me, EventArgs.Empty)
+            AddHandler btnSave.Click, Sub(s, e) RaiseEvent SaveRequested(Me, EventArgs.Empty)
+            For Each b In {btnOpen, btnSave}
+                AddHandler b.MouseLeave, Sub(s, e) UpdateHover()
+            Next
             AccessibleName = $"{p.Name}, {PackageInclusions.PriceText(p.BasePrice)}" & If(p.IsActive, "", ", deactivated")
+            btnOpen.AccessibleName = $"{btnOpen.Text} {p.Name}"
+            btnSave.AccessibleName = $"Save {p.Name} as image"
         End Sub
 
         Public ReadOnly Property Package As Package
@@ -206,168 +231,136 @@ Namespace Views
             End Get
         End Property
 
+        ''' <summary>"PACKAGE #n" on the saved poster; 0 when deactivated.</summary>
         Public ReadOnly Property Number As Integer
             Get
                 Return _number
             End Get
         End Property
 
-        ''' <summary>The same poster as the card, for "Save as image" (1080 × 1080 by default).</summary>
-        Public Function PosterData(forScreen As Boolean) As PosterData
-            Return New PosterData With {
-                .Package = _package, .Number = _number, .Photo = _photo, .ForScreen = forScreen,
-                .StudioName = If(_studio Is Nothing, "", _studio.Name), .StudioLine = If(_studio Is Nothing, "", _studio.Line),
-                .StudioLogo = If(_studio Is Nothing, Nothing, _studio.Logo)}
-        End Function
-
-        Private ReadOnly Property PosterRect As Rectangle
-            Get
-                Return New Rectangle(0, 0, Width, Math.Max(0, Height - FooterHeight))
-            End Get
-        End Property
-
-        Private Sub RenderPoster()
-            Dim side = Math.Min(Width, Height - FooterHeight)
-            If side <= 8 Then Return
-            If _poster IsNot Nothing AndAlso _poster.Width = side Then Return
-            _poster?.Dispose()
-            _poster = PackagePoster.RenderBitmap(PosterData(forScreen:=True), side)
+        Protected Overrides Sub OnLayout(e As LayoutEventArgs)
+            MyBase.OnLayout(e)
+            Dim x = TextLeft, inner = TextWidth, h = Theme.Dpi(Theme.ButtonHeight)
+            Dim y = Height - Theme.Dpi(Inset96 + PhotoPad96) - h   ' level with the photo's bottom edge
+            Dim saveW = If(_package.IsActive, btnSave.PreferredWidth(), 0)
+            btnSave.Bounds = New Rectangle(x + inner - saveW, y, saveW, h)
+            btnOpen.Bounds = New Rectangle(x, y, Math.Max(0, inner - If(saveW > 0, saveW + Theme.Dpi(8), 0)), h)
         End Sub
 
-        Protected Overrides Sub OnSizeChanged(e As EventArgs)
-            MyBase.OnSizeChanged(e)
-            If _poster Is Nothing Then
-                RenderPoster()
-            Else
-                tmrRender.Stop()
-                tmrRender.Start()
-            End If
-            Dim h = Theme.Dpi(Theme.ButtonHeight)
-            btnSave.Width = btnSave.PreferredWidth()
-            btnSave.Location = New Point(Width - btnSave.Width - Theme.Dpi(12), Height - FooterHeight + (FooterHeight - h) \ 2)
-            btnSave.Height = h
+        Private Sub UpdateHover()
+            ' Moving onto a button still counts as being over the card.
+            Dim over = ClientRectangle.Contains(PointToClient(MousePosition))
+            If over = _hover Then Return
+            _hover = over
+            Invalidate()
         End Sub
 
         Protected Overrides Sub OnMouseEnter(e As EventArgs)
-            _hover = True
-            Invalidate()
             MyBase.OnMouseEnter(e)
+            UpdateHover()
         End Sub
 
         Protected Overrides Sub OnMouseLeave(e As EventArgs)
-            ' Leaving for the Save button still counts as being over the card.
-            _hover = ClientRectangle.Contains(PointToClient(MousePosition))
-            Invalidate()
             MyBase.OnMouseLeave(e)
+            UpdateHover()
         End Sub
 
         Protected Overrides Sub OnMouseClick(e As MouseEventArgs)
             MyBase.OnMouseClick(e)
-            If e.Button = MouseButtons.Left AndAlso e.Y < Height - FooterHeight Then RaiseEvent Clicked(Me, EventArgs.Empty)
-        End Sub
-
-        Protected Overrides Sub OnKeyDown(e As KeyEventArgs)
-            MyBase.OnKeyDown(e)
-            If e.KeyCode = Keys.Enter OrElse e.KeyCode = Keys.Space Then RaiseEvent Clicked(Me, EventArgs.Empty)
-        End Sub
-
-        Protected Overrides Sub OnGotFocus(e As EventArgs)
-            MyBase.OnGotFocus(e)
-            Invalidate()
-        End Sub
-
-        Protected Overrides Sub OnLostFocus(e As EventArgs)
-            MyBase.OnLostFocus(e)
-            Invalidate()
+            If e.Button = MouseButtons.Left Then RaiseEvent Clicked(Me, EventArgs.Empty)
         End Sub
 
         Protected Overrides Sub OnPaint(e As PaintEventArgs)
             Dim g = e.Graphics
             Gfx.HighQuality(g)
-            g.InterpolationMode = InterpolationMode.HighQualityBicubic
             g.Clear(Theme.Snow)
+            Dim ins = Theme.Dpi(Inset96)
             Dim radius = Theme.DpiF(Theme.Radius)
-            Dim card As New RectangleF(0.5F, 0.5F, Width - 1.0F, Height - 1.0F)
+            Dim card As New RectangleF(ins, ins, Width - ins * 2, Height - ins * 2)
+            Gfx.Shadow(g, card, radius, If(_hover, 5, 2))
             Gfx.FillRounded(g, Theme.White, card, radius)
 
-            ' The poster, with rounded top corners.
-            Dim pr = PosterRect
-            If _poster IsNot Nothing Then
-                Using clip = TopRounded(pr, radius)
-                    Dim st = g.Save()
-                    g.SetClip(clip, CombineMode.Intersect)
-                    If _package.IsActive Then
-                        g.DrawImage(_poster, pr)
-                    Else
-                        ' Greyed out: grayscale at reduced strength over white.
-                        Using ia As New ImageAttributes()
-                            ia.SetColorMatrix(Grayscale(0.42F))
-                            g.DrawImage(_poster, pr, 0, 0, _poster.Width, _poster.Height, GraphicsUnit.Pixel, ia)
-                        End Using
-                    End If
-                    g.Restore(st)
-                End Using
-            End If
-            If Not _package.IsActive Then PaintTag(g, pr)
+            Dim y = ins
+            PaintPhoto(g, PhotoRect)
+            Gfx.DrawRounded(g, If(_hover, Theme.Silver, Theme.Mist), card, radius, Theme.DpiF(1))
 
-            ' Footer: what clicking does (or the state), then Save as image on the right.
-            Dim fy = Height - FooterHeight
+            Dim active = _package.IsActive
+            Dim x = TextLeft, w = TextWidth
+            Dim strong = If(active, Theme.Ink, Theme.Slate)
+            Dim tagW = If(active, 0, PaintTag(g, x + w, y + Theme.Dpi(16)))
+            Gfx.Text(g, _package.Category, Theme.Small, Theme.Slate, New Rectangle(x, y + Theme.Dpi(18), w - tagW, Theme.Dpi(20)))
+            Gfx.Text(g, _package.Name, Theme.TitleSmall, strong, New Rectangle(x, y + Theme.Dpi(38), w, Theme.Dpi(28)))
+            Gfx.Text(g, Validators.FormatMoney(_package.BasePrice), Theme.Title, strong, New Rectangle(x, y + Theme.Dpi(68), w, Theme.Dpi(36)))
+
+            y += Theme.Dpi(HeadHeight96)
             Using p As New Pen(Theme.Mist, 1)
-                g.DrawLine(p, 0, fy, Width, fy)
+                g.DrawLine(p, x, y - Theme.Dpi(10), x + w, y - Theme.Dpi(10))
             End Using
-            Dim note = If(Not _package.IsActive, "Deactivated · not bookable",
-                          If(_canEdit, "Click the poster to edit", $"{_package.DurationMin} min · {PackageInclusions.PriceText(_package.BasePrice)}"))
-            Gfx.Glyph(g, If(_package.IsActive, If(_canEdit, Glyphs.Edit, Glyphs.Clock), Glyphs.Cancel), 9.0F, Theme.Slate,
-                      New Rectangle(Theme.Dpi(14), fy, Theme.Dpi(18), FooterHeight))
-            Gfx.Text(g, note, Theme.Small, Theme.Charcoal, New Rectangle(Theme.Dpi(38), fy, Math.Max(0, btnSave.Left - Theme.Dpi(46)), FooterHeight))
-
-            Gfx.DrawRounded(g, If(_hover OrElse Focused, Theme.GoldDeep, Theme.Mist), card, radius, If(_hover OrElse Focused, Theme.DpiF(1.5F), 1.0F))
-            If _hover OrElse Focused Then
-                Dim m = Theme.DpiF(7)
-                Gfx.Viewfinder(g, New RectangleF(m, m, Width - m * 2, pr.Height - m * 2), Theme.Gold, Theme.DpiF(16), Theme.DpiF(3))
-            End If
+            Dim lineH = Theme.Dpi(LineHeight96)
+            For Each line In _lines
+                Gfx.Glyph(g, Glyphs.Check, 8.5F, strong, New Rectangle(x, y, Theme.Dpi(14), lineH))
+                Gfx.Text(g, line.Text, Theme.Small, If(active, Theme.Charcoal, Theme.Slate), New Rectangle(x + Theme.Dpi(24), y, w - Theme.Dpi(24), lineH))
+                y += lineH
+            Next
         End Sub
 
-        ''' <summary>"Deactivated" in words on a white pill with a struck glyph, top-right of the poster.</summary>
-        Private Shared Sub PaintTag(g As Graphics, pr As Rectangle)
-            Dim text = "Deactivated"
-            Dim w = Gfx.MeasureLine(text, Theme.Label).Width + Theme.Dpi(40)
-            Dim h = Theme.Dpi(28)
-            Dim r As New RectangleF(pr.Right - w - Theme.Dpi(16), pr.Y + Theme.Dpi(16), w, h)
-            Gfx.FillRounded(g, Theme.White, r, h / 2.0F)
-            Gfx.DrawRounded(g, Theme.Ink, r, h / 2.0F, Theme.DpiF(1.5F))
-            Gfx.Glyph(g, Glyphs.Cancel, 8.0F, Theme.Ink, New Rectangle(CInt(r.X) + Theme.Dpi(10), CInt(r.Y), Theme.Dpi(14), h))
-            Gfx.Text(g, text, Theme.Label, Theme.Ink, New Rectangle(CInt(r.X) + Theme.Dpi(28), CInt(r.Y), CInt(r.Width) - Theme.Dpi(32), h))
+        ''' <summary>The photo (cropped to fill), or a frame that says there is none yet.</summary>
+        Private Sub PaintPhoto(g As Graphics, r As Rectangle)
+            If r.Width <= 0 OrElse r.Height <= 0 Then Return
+            Using clip = Gfx.RoundedRect(r, Theme.DpiF(Theme.RadiusSmall))
+                If _photo Is Nothing Then
+                    Using b As New SolidBrush(Theme.SnowHover)
+                        g.FillPath(b, clip)
+                    End Using
+                    Dim cy = r.Y + r.Height \ 2
+                    Dim middle = TextFormatFlags.HorizontalCenter Or TextFormatFlags.VerticalCenter
+                    Gfx.Glyph(g, Glyphs.Picture, 28.0F, Theme.Silver, New Rectangle(r.X, cy - Theme.Dpi(52), r.Width, Theme.Dpi(48)))
+                    Gfx.Text(g, "No photo yet", Theme.BodyBold, Theme.Slate, New Rectangle(r.X, cy + Theme.Dpi(4), r.Width, Theme.Dpi(24)), middle)
+                    If _canEdit Then Gfx.Text(g, "Click to add one", Theme.Small, Theme.Slate, New Rectangle(r.X, cy + Theme.Dpi(28), r.Width, Theme.Dpi(20)), middle)
+                    Return
+                End If
+                If _scaled Is Nothing OrElse _scaled.Size <> r.Size Then
+                    _scaled?.Dispose()
+                    _scaled = Cropped(_photo, r.Size)
+                End If
+                Using b As New TextureBrush(_scaled)
+                    b.TranslateTransform(r.X, r.Y)
+                    g.FillPath(b, clip)
+                End Using
+                If Not _package.IsActive Then
+                    Using b As New SolidBrush(Color.FromArgb(150, Theme.White))
+                        g.FillPath(b, clip)
+                    End Using
+                End If
+            End Using
         End Sub
 
-        Private Shared Function Grayscale(strength As Single) As ColorMatrix
-            ' Luma weights, then blended toward white: deactivated cards read as "faded", not as a different color.
-            Dim k = strength
-            Dim wR = 0.299F * k, wG = 0.587F * k, wB = 0.114F * k
-            Dim lift = 1 - k
-            Return New ColorMatrix(New Single()() {
-                New Single() {wR, wR, wR, 0, 0},
-                New Single() {wG, wG, wG, 0, 0},
-                New Single() {wB, wB, wB, 0, 0},
-                New Single() {0, 0, 0, 1, 0},
-                New Single() {lift, lift, lift, 0, 1}})
+        ''' <summary>Scaled once per size, so scrolling never resamples the full photo.</summary>
+        Private Shared Function Cropped(img As Image, size As Size) As Bitmap
+            Dim bmp As New Bitmap(size.Width, size.Height)
+            Dim scale = Math.Max(size.Width / CDbl(img.Width), size.Height / CDbl(img.Height))
+            Dim sw = CSng(size.Width / scale), sh = CSng(size.Height / scale)
+            Using g = Graphics.FromImage(bmp)
+                g.InterpolationMode = InterpolationMode.HighQualityBicubic
+                g.PixelOffsetMode = PixelOffsetMode.HighQuality
+                g.DrawImage(img, New RectangleF(0, 0, size.Width, size.Height), New RectangleF((img.Width - sw) / 2, (img.Height - sh) / 2, sw, sh), GraphicsUnit.Pixel)
+            End Using
+            Return bmp
         End Function
 
-        Private Shared Function TopRounded(r As Rectangle, radius As Single) As GraphicsPath
-            Dim path As New GraphicsPath()
-            Dim d = radius * 2
-            path.AddArc(r.X, r.Y, d, d, 180, 90)
-            path.AddArc(r.Right - d, r.Y, d, d, 270, 90)
-            path.AddLine(r.Right, r.Bottom, r.X, r.Bottom)
-            path.CloseFigure()
-            Return path
+        ''' <summary>"Deactivated" in words on an outlined pill ending at <paramref name="right"/>; returns the width it takes.</summary>
+        Private Shared Function PaintTag(g As Graphics, right As Integer, top As Integer) As Integer
+            Const Text As String = "Deactivated"
+            Dim w = Gfx.MeasureLine(Text, Theme.Caption).Width + Theme.Dpi(20)
+            Dim r As New Rectangle(right - w, top, w, Theme.Dpi(24))
+            Gfx.FillRounded(g, Theme.White, r, r.Height / 2.0F)
+            Gfx.DrawRounded(g, Theme.Slate, r, r.Height / 2.0F, Theme.DpiF(1))
+            Gfx.Text(g, Text, Theme.Caption, Theme.Slate, r, TextFormatFlags.HorizontalCenter Or TextFormatFlags.VerticalCenter)
+            Return w + Theme.Dpi(8)
         End Function
 
         Protected Overrides Sub Dispose(disposing As Boolean)
-            If disposing Then
-                tmrRender.Dispose()
-                _poster?.Dispose()
-            End If
+            If disposing Then _scaled?.Dispose()
             MyBase.Dispose(disposing)
         End Sub
 

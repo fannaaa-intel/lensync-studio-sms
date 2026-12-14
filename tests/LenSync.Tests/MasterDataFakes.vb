@@ -206,11 +206,6 @@ Friend NotInheritable Class FakeStudioSettingsRepository
         Audits.Add(audit)
     End Sub
 
-    Public Sub SaveMaxSessionsPerDay(max As Integer?, audit As AuditEntry) Implements IStudioSettingsRepository.SaveMaxSessionsPerDay
-        Profile.MaxSessionsPerDay = max
-        Audits.Add(audit)
-    End Sub
-
     Public Function ListDayLimits(fromDate As DateTime?) As List(Of DayLimit) Implements IStudioSettingsRepository.ListDayLimits
         Return DayLimits.Where(Function(l) Not fromDate.HasValue OrElse l.Date >= fromDate.Value).OrderBy(Function(l) l.Date).ToList()
     End Function

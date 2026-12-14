@@ -212,11 +212,10 @@ Public Class DbIntegrationTests
         Dim clientId = Convert.ToInt32(Scalar("SELECT MIN(client_id) FROM clients"))
         Dim at = Function(hh As Integer) New AppointmentInput With {.ClientId = clientId, .PackageId = family.PackageId, .PaxCount = 4, .StartAt = tue.AddHours(hh)}
 
-        Assert.IsTrue(studio.SaveMaxSessionsPerDay(owner, 2).Ok)
-        Assert.AreEqual(2, studio.GetProfile().MaxSessionsPerDay)
-        Dim prof = studio.GetProfile()
-        Assert.IsTrue(studio.SaveProfile(owner, prof).Ok)
-        Assert.AreEqual(2, studio.GetProfile().MaxSessionsPerDay, "Saving the profile form keeps the limit.")
+        ' v1.9: an every-day limit left by v1.6 to v1.8 is ignored; only a date's own slots count.
+        Scalar("UPDATE studio_profile SET max_sessions_per_day = 1 WHERE profile_id = 1")
+        Assert.IsFalse(avail.GetMonth(tue, 30).DayOf(tue).SessionLimit.HasValue)
+        Assert.IsTrue(studio.SetDayLimit(owner, tue, 2, Nothing).Ok)
         Assert.IsTrue(avail.GetMonth(tue, 30).DayOf(tue).LimitReached, "The cancelled session doesn't count; the two active ones do.")
         Dim refused = appts.Create(staff, at(13))
         Assert.IsFalse(refused.Ok)
@@ -227,7 +226,6 @@ Public Class DbIntegrationTests
         Assert.IsTrue(appts.Create(staff, at(13)).Ok, "The date limit raises that day to 3.")
         Assert.IsFalse(appts.Create(staff, at(16)).Ok)
         Assert.IsTrue(studio.RemoveDayLimit(owner, tue).Ok)
-        Assert.IsTrue(studio.SaveMaxSessionsPerDay(owner, Nothing).Ok)
         Assert.IsTrue(appts.Create(staff, at(16)).Ok, "No limit: only the hours decide.")
         Assert.AreEqual(1L, Convert.ToInt64(Scalar("SELECT COUNT(*) FROM audit_log WHERE action = 'DAY_LIMIT_REMOVED'")))
         Dim threw = False

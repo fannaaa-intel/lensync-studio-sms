@@ -143,8 +143,6 @@ Namespace Reports
             Using p As New Pen(Theme.Silver, 1)
                 g.DrawRectangle(p, 0, 0, w - 1, h - 1)
             End Using
-            Dim m = Theme.DpiF(10)
-            Gfx.Viewfinder(g, New RectangleF(m, m, w - m * 2, h - m * 2), Theme.Ink, Theme.DpiF(18), Theme.DpiF(1.75F))
             Dim x = Theme.Dpi(28)
             Gfx.Text(g, "Appointment slip", Theme.TitleSmall, Theme.Ink, New Rectangle(x, Theme.Dpi(24), w - x * 2, Theme.Dpi(28)))
             Gfx.Text(g, $"A5 · {_slip.RefCode} · {_slip.ClientName}", Theme.Small, Theme.Slate, New Rectangle(x, Theme.Dpi(52), w - x * 2, Theme.Dpi(20)))

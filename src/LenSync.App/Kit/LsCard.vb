@@ -5,13 +5,11 @@ Option Infer On
 Namespace Kit
 
     ''' <summary>
-    ''' White rounded card with a hairline border and soft shadow. <see cref="Viewfinder"/> adds the brand's
-    ''' corner brackets (used for the focused card or an empty-state panel).
+    ''' White rounded card with a hairline border and soft shadow.
     ''' </summary>
     Public Class LsCard
         Inherits Panel
 
-        Private _viewfinder As Boolean
         Private _shadow As Boolean = True
 
         Public Sub New()
@@ -19,16 +17,6 @@ Namespace Kit
             BackColor = Theme.White
             Padding = New Padding(Theme.Dpi(Theme.Pad))
         End Sub
-
-        Public Property Viewfinder As Boolean
-            Get
-                Return _viewfinder
-            End Get
-            Set(value As Boolean)
-                _viewfinder = value
-                Invalidate()
-            End Set
-        End Property
 
         Public Property HasShadow As Boolean
             Get
@@ -49,10 +37,6 @@ Namespace Kit
             If _shadow Then Gfx.Shadow(g, r, Theme.DpiF(Theme.Radius), 4)
             Gfx.FillRounded(g, Theme.White, r, Theme.DpiF(Theme.Radius))
             Gfx.DrawRounded(g, Theme.Mist, r, Theme.DpiF(Theme.Radius), Theme.DpiF(1))
-            If _viewfinder Then
-                Dim m = Theme.DpiF(8)
-                Gfx.Viewfinder(g, New RectangleF(r.X + m, r.Y + m, r.Width - m * 2, r.Height - m * 2), Theme.Silver, Theme.DpiF(12), Theme.DpiF(1.5F))
-            End If
         End Sub
 
         Private _heading As String = String.Empty

@@ -81,8 +81,8 @@ Namespace Shell
             pnlHost.Dock = DockStyle.Fill
             pnlHost.BackColor = Theme.Snow
             Controls.Add(pnlHost)
-            Controls.Add(pnlInspector)
             Controls.Add(pnlStatus)
+            Controls.Add(pnlInspector)   ' docks before the status bar, so the details run the full height (v1.8)
             Controls.Add(pnlSide)   ' added last, so it docks first and runs the full height
             AddHandler Resize, Sub(s, e) AutoCollapseSidebar()
 
@@ -227,7 +227,6 @@ Namespace Shell
             pnlHost.SuspendLayout()
             If _current IsNot Nothing Then pnlHost.Controls.Remove(_current)
             pnlHost.Controls.Add(view)
-            If drwAccount.IsOpen Then drwAccount.BringToFront()
             pnlHost.ResumeLayout()
             _current = view
             ShowInspector()
@@ -413,6 +412,7 @@ Namespace Shell
             Using p As New Pen(Theme.GlassLineOnInk, 1)
                 g.DrawLine(p, 0, 0, 0, h - rule)
             End Using
+            Gfx.Text(g, "Details", Theme.TitleSmall, Color.White, New Rectangle(Theme.Dpi(24), 0, w \ 2 - Theme.Dpi(24), h - rule))
         End Sub
 
         ' ---------------------------------------------------------------- account drawer
@@ -459,7 +459,7 @@ Namespace Shell
             If drwAccount.IsOpen Then
                 drwAccount.CloseDrawer()
             Else
-                drwAccount.OpenIn(pnlHost)
+                drwAccount.OpenIn(Me)
             End If
         End Sub
 
@@ -494,6 +494,22 @@ Namespace Shell
         End Sub
 
         Protected Overrides Function ProcessCmdKey(ByRef msg As Message, keyData As Keys) As Boolean
+            ' An open drawer covers the window: only Esc and Ctrl+L act until it closes.
+            Dim open = OpenDrawers(Me).FirstOrDefault()
+            If open IsNot Nothing Then
+                If keyData = Keys.Escape Then
+                    open.CloseDrawer()
+                    Return True
+                End If
+                If keyData = (Keys.Control Or Keys.L) Then
+                    LockNow()
+                    Return True
+                End If
+                Dim code = keyData And Keys.KeyCode
+                Dim ctrl = (keyData And Keys.Modifiers) = Keys.Control
+                If keyData = Keys.F5 OrElse (ctrl AndAlso (code = Keys.N OrElse code = Keys.F OrElse (code >= Keys.D1 AndAlso code <= Keys.D9))) Then Return True
+                Return MyBase.ProcessCmdKey(msg, keyData)
+            End If
             If (keyData And Keys.Control) = Keys.Control Then
                 Dim k = keyData And Keys.KeyCode
                 ' Ctrl+1…6: Dashboard, Clients, Appointments, Services, Reports, Settings (v1.7), in sidebar order.
@@ -533,16 +549,6 @@ Namespace Shell
                 Return True
             End If
             If keyData = Keys.Escape Then
-                ' Esc closes the top drawer wherever the focus is (drawers also close on Esc from inside).
-                If drwAccount.IsOpen Then
-                    drwAccount.CloseDrawer()
-                    Return True
-                End If
-                Dim open = OpenDrawers(pnlHost).FirstOrDefault()
-                If open IsNot Nothing Then
-                    open.CloseDrawer()
-                    Return True
-                End If
                 Dim cur = TryCast(_current, ModuleView)
                 If cur IsNot Nothing AndAlso cur.TryCloseInspector() Then Return True
             End If

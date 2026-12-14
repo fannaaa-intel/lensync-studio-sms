@@ -38,7 +38,6 @@ Friend NotInheritable Class FakeAppointmentRepository
     Public BufferMin As Integer = 5
     Public Hours As List(Of BusinessHour) = BusinessHour.Defaults()
     Public ReadOnly Closed As New List(Of ClosedDate)
-    Public MaxSessionsPerDay As Integer?
     Public ReadOnly DayLimits As New List(Of DayLimit)
     Public ReadOnly Rows As New List(Of FakeAppointment)
     Public ReadOnly Audits As New List(Of AuditEntry)
@@ -79,7 +78,7 @@ Friend NotInheritable Class FakeAppointmentRepository
 
     Public Function LoadSchedule(fromDate As DateTime, toDate As DateTime) As ScheduleSnapshot Implements IAppointmentRepository.LoadSchedule
         LoadCount += 1
-        Dim snap As New ScheduleSnapshot With {.SlotStepMin = SlotStepMin, .BufferMin = BufferMin, .MaxSessionsPerDay = MaxSessionsPerDay}
+        Dim snap As New ScheduleSnapshot With {.SlotStepMin = SlotStepMin, .BufferMin = BufferMin}
         snap.DayLimits.AddRange(DayLimits.Where(Function(l) l.Date >= fromDate.Date AndAlso l.Date < toDate.Date))
         snap.Hours.AddRange(Hours.Select(Function(h) New BusinessHour(h.Weekday, h.OpensAt, h.ClosesAt, h.IsClosed)))
         snap.ClosedDates.AddRange(Closed.Where(Function(c) c.Date >= fromDate.Date AndAlso c.Date < toDate.Date))

@@ -45,6 +45,7 @@ Namespace Drawers
         Private ReadOnly lblClientFixed As New LsText With {.Font = Theme.BodyBold, .ForeColor = Theme.Ink}
         Private ReadOnly capSession As LsText = Caption("Session")
         Private ReadOnly cboPackage As New LsSelect With {.LabelText = "Package", .Placeholder = "Choose a package"}
+        Private ReadOnly lblIncludes As LsText = LsText.Para(String.Empty, Theme.Hint)
         Private ReadOnly lblAddons As New LsText With {.Text = "Add-ons", .Font = Theme.Label, .ForeColor = Theme.Charcoal}
         Private ReadOnly qtyAddons As New LsQtyList With {.MaxQty = AppointmentService.MaxAddonQty, .EmptyText = "No add-ons are offered."}
         Private ReadOnly cboPax As New LsSelect With {.LabelText = "People"}
@@ -66,11 +67,9 @@ Namespace Drawers
         Public Event Saved(outcome As BookingOutcome, message As String)
 
         ''' <param name="existing">The appointment for Edit and Reschedule; Nothing to book.</param>
-        ''' <param name="prefillStart">Book: a start chosen elsewhere (e.g. the Availability view).</param>
-        ''' <param name="prefillAddons">Book: add-ons chosen elsewhere (the Availability view's extra time), so the length matches.</param>
+        ''' <param name="prefillStart">Book: a start chosen elsewhere (the Dashboard). It stays picked if the chosen package fits there.</param>
         Public Sub New(svc As AppServices, user As SessionUser, mode As AppointmentDrawerMode, existing As AppointmentDetail,
-                       Optional prefillStart As DateTime? = Nothing, Optional prefillPackageId As Integer? = Nothing,
-                       Optional prefillAddons As IEnumerable(Of AddonChoice) = Nothing)
+                       Optional prefillStart As DateTime? = Nothing)
             MyBase.New(980)
             _svc = svc
             _user = user
@@ -93,7 +92,7 @@ Namespace Drawers
             End Select
             FooterHint = If(mode = AppointmentDrawerMode.Edit, "Changes are checked against other bookings.", "Only free times are offered, so bookings can't overlap.")
 
-            Body.Controls.AddRange(New Control() {capClient, lkpClient, lblClientFixed, capSession, cboPackage, lblAddons, qtyAddons,
+            Body.Controls.AddRange(New Control() {capClient, lkpClient, lblClientFixed, capSession, cboPackage, lblIncludes, lblAddons, qtyAddons,
                                                   cboPax, lblPaxHint, capNotes, txtNotes,
                                                   ntcError, capDay, calDays, capTime, chpTimes, capWhen, lblWhenNote, crdSummary})
             Dim booking = mode = AppointmentDrawerMode.Book
@@ -103,14 +102,7 @@ Namespace Drawers
             capDay.Visible = picking : calDays.Visible = picking : capTime.Visible = picking : chpTimes.Visible = picking
             capWhen.Visible = Not picking : lblWhenNote.Visible = Not picking
 
-            LoadLists(prefillPackageId)
-            If existing Is Nothing AndAlso prefillAddons IsNot Nothing Then
-                _filling = True
-                For Each a In prefillAddons
-                    qtyAddons.SetQty(a.AddonId, a.Qty)
-                Next
-                _filling = False
-            End If
+            LoadLists()
             If existing IsNot Nothing Then
                 lblClientFixed.Text = $"{existing.ClientName} · {Validators.FormatMobile(existing.MobileNo)}"
                 txtNotes.Text = existing.Notes
@@ -148,6 +140,7 @@ Namespace Drawers
             AddHandler ntcError.SizeChanged, Sub(s, e) LayoutColumns()
             AddHandler lblPaxHint.SizeChanged, Sub(s, e) LayoutColumns()
             AddHandler Body.Resize, Sub(s, e) LayoutColumns()
+            UpdateIncludes()
             UpdatePaxHint()
             LayoutColumns()
         End Sub
@@ -158,7 +151,8 @@ Namespace Drawers
 
         ''' <summary>Opens the drawer over <paramref name="host"/>, as wide as fits (up to 980 px at 96 dpi).</summary>
         Public Sub OpenOver(host As Control)
-            Width = Math.Max(Theme.Dpi(720), Math.Min(Theme.Dpi(980), host.ClientSize.Width - Theme.Dpi(16)))
+            Dim window = If(host.FindForm(), host)
+            Width = Math.Max(Theme.Dpi(720), Math.Min(Theme.Dpi(980), window.ClientSize.Width - Theme.Dpi(64)))
             OpenIn(host)
             LayoutColumns()
             RefreshAvailability()
@@ -166,7 +160,7 @@ Namespace Drawers
         End Sub
 
         ' ---------------------------------------------------------------- data
-        Private Sub LoadLists(prefillPackageId As Integer?)
+        Private Sub LoadLists()
             _filling = True
             Try
                 Try
@@ -204,9 +198,7 @@ Namespace Drawers
                     cboPax.SelectValue(_existing.PaxCount)
                     _paxTouched = True
                 Else
-                    If prefillPackageId.HasValue Then cboPackage.SelectValue(prefillPackageId.Value)
-                    Dim p = SelectedPackage()
-                    cboPax.SelectValue(If(p Is Nothing, 1, p.PaxIncluded))
+                    cboPax.SelectValue(1)
                 End If
             Finally
                 _filling = False
@@ -259,8 +251,17 @@ Namespace Drawers
                 cboPax.SelectValue(p.PaxIncluded)
                 _filling = False
             End If
+            UpdateIncludes()
             UpdatePaxHint()
             LengthChanged()
+            LayoutColumns()
+        End Sub
+
+        ''' <summary>What the chosen package includes, under the Package field (v1.9, client).</summary>
+        Private Sub UpdateIncludes()
+            Dim p = SelectedPackage()
+            lblIncludes.Text = If(p Is Nothing, String.Empty, "Includes: " & String.Join(" · ", PackageInclusions.Lines(p).Select(Function(l) l.Text)))
+            lblIncludes.Visible = p IsNot Nothing
         End Sub
 
         Private Sub UpdatePaxHint()
@@ -296,17 +297,19 @@ Namespace Drawers
 
         Private Sub LoadMonth(month As DateTime)
             Dim q = CurrentQuote()
-            If q Is Nothing Then
+            If q Is Nothing AndAlso _packages.Count = 0 Then
                 calDays.ShowLoading(month)
-                chpTimes.ShowHint("Choose a package first. Its length decides which times fit.")
+                chpTimes.ShowHint("No packages are offered yet. Add one in Services.")
                 UpdateSummary()
                 Return
             End If
+            ' Before a package is chosen the month still shows closed, full and slot dates, by the shortest package.
+            Dim minutes = If(q Is Nothing, _packages.Min(Function(p) p.DurationMin), q.DurationMin)
             calDays.ShowLoading(month)
             Dim m As MonthAvailability = Nothing
             Try
                 Cursor.Current = Cursors.WaitCursor
-                m = _svc.Availability.GetMonth(month, q.DurationMin, ExcludeId)
+                m = _svc.Availability.GetMonth(month, minutes, ExcludeId)
             Catch ex As Exception
                 AppLog.Error("Availability couldn't load.", ex)
                 ShowProblem("Free times couldn't load.", "Check that MySQL is running in XAMPP, then change the month to try again.")
@@ -324,7 +327,7 @@ Namespace Drawers
             If q Is Nothing Then
                 chpTimes.ShowHint("Choose a package first. Its length decides which times fit.")
             ElseIf day Is Nothing Then
-                chpTimes.ShowHint(If(calDays.SelectedDate.HasValue, "Loading…", "Pick a day on the calendar. Each day says how many times are left."))
+                chpTimes.ShowHint(If(calDays.SelectedDate.HasValue, "Loading…", "Pick a day on the calendar. Dates marked Full or Closed have no free time."))
             Else
                 Dim nextFree As DateTime? = Nothing
                 If day.FreeCount = 0 AndAlso day.State <> DayState.Past Then
@@ -337,7 +340,13 @@ Namespace Drawers
                 End If
                 chpTimes.ShowDay(day, q.PackageName, nextFree)
                 chpTimes.SelectStart(_start)
-                If _start.HasValue AndAlso chpTimes.SelectedChip Is Nothing AndAlso _mode <> AppointmentDrawerMode.Edit Then _start = Nothing
+                If _start.HasValue AndAlso chpTimes.SelectedChip Is Nothing AndAlso _mode <> AppointmentDrawerMode.Edit Then
+                    ' Picked for another length (the Dashboard offers times by the shortest package), or taken meanwhile.
+                    ntcError.ShowMessage(LsNoticeKind.Info, $"{_start.Value.ToString("h:mm tt", _en)} isn't free for this booking.",
+                                         $"{q.PackageName} needs {q.DurationMin} minutes. Pick another time below.")
+                    _start = Nothing
+                    LayoutColumns()
+                End If
             End If
             UpdateSummary()
         End Sub
@@ -402,6 +411,8 @@ Namespace Drawers
                 whenText = $"{_start.Value.ToString("ddd, MMM d, yyyy", _en)} · {_start.Value.ToString("h:mm", _en)} – {e.ToString("h:mm tt", _en)}"
             ElseIf _mode = AppointmentDrawerMode.Edit Then
                 whenText = AppointmentService.Moment(_existing.StartAt)
+            ElseIf _start.HasValue Then
+                whenText = AppointmentService.Moment(_start.Value)
             Else
                 whenText = "No time picked yet"
             End If
@@ -441,7 +452,12 @@ Namespace Drawers
                 Place(lblClientFixed, xL, y, leftW, Theme.Dpi(26), oy) : y += Theme.Dpi(26) + Theme.Dpi(14)
             End If
             Place(capSession, xL, y, leftW, Theme.Dpi(22), oy) : y += Theme.Dpi(26)
-            Place(cboPackage, xL, y, leftW, cboPackage.PreferredFieldHeight(), oy) : y += cboPackage.Height + Theme.Dpi(14)
+            Place(cboPackage, xL, y, leftW, cboPackage.PreferredFieldHeight(), oy) : y += cboPackage.Height + Theme.Dpi(6)
+            If lblIncludes.Text.Length > 0 Then
+                lblIncludes.Width = leftW
+                Place(lblIncludes, xL, y, leftW, lblIncludes.NeededHeight(), oy) : y += lblIncludes.Height
+            End If
+            y += Theme.Dpi(8)
             Place(lblAddons, xL, y, leftW, Theme.Dpi(20), oy) : y += Theme.Dpi(22)
             Place(qtyAddons, xL, y, leftW, qtyAddons.PreferredHeight(), oy) : y += qtyAddons.Height + Theme.Dpi(14)
             Place(cboPax, xL, y, leftW, cboPax.PreferredFieldHeight(), oy)
@@ -540,7 +556,7 @@ Namespace Drawers
             MyBase.Dispose(disposing)
         End Sub
 
-        ''' <summary>The "what you're booking" card under the time list. Viewfinder brackets once a time is picked.</summary>
+        ''' <summary>The "what you're booking" card under the time list. Outlined in navy once a time is picked.</summary>
         Private NotInheritable Class BookingSummary
             Inherits Control
 
@@ -567,7 +583,7 @@ Namespace Drawers
                 g.Clear(BackColor)
                 Dim r As New RectangleF(Theme.DpiF(4), Theme.DpiF(4), Width - Theme.DpiF(8), Height - Theme.DpiF(8))
                 Gfx.FillRounded(g, Theme.Snow, r, Theme.DpiF(Theme.RadiusSmall))
-                If _picked Then Gfx.Viewfinder(g, New RectangleF(0, 0, Width, Height), Theme.Ink, Theme.DpiF(12), Theme.DpiF(1.75F))
+                If _picked Then Gfx.DrawRounded(g, Theme.Ink, r, Theme.DpiF(Theme.RadiusSmall), Theme.DpiF(1.5F))
                 Dim x = Theme.Dpi(20)
                 Gfx.Glyph(g, Glyphs.Clock, 13.0F, If(_picked, Theme.Ink, Theme.Silver), New Rectangle(x, Theme.Dpi(14), Theme.Dpi(24), Theme.Dpi(30)))
                 Dim tx = x + Theme.Dpi(36), tw = Width - tx - Theme.Dpi(16)

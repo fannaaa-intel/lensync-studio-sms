@@ -18,11 +18,6 @@ Namespace Models
         Public Property IdleLockMin As Integer = 15
         Public Property LastBackupAt As DateTime?
         ''' <summary>
-        ''' Most sessions the studio takes on any day (v1.6), or Nothing for no limit. A <see cref="DayLimit"/> overrides it
-        ''' for one date. Saved on its own (Settings → Daily limits), never by the profile form.
-        ''' </summary>
-        Public Property MaxSessionsPerDay As Integer?
-        ''' <summary>
         ''' The Owner's own terms and conditions for the slip (v1.7), or Nothing for <see cref="StudioTerms.Standard"/>.
         ''' Read the printed text through <see cref="StudioTerms.Effective"/>.
         ''' </summary>

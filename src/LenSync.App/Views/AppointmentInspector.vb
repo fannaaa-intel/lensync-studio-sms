@@ -11,7 +11,7 @@ Imports LenSync.Core.Services
 Namespace Views
 
     ''' <summary>
-    ''' One appointment in the shell's inspector: code and status, client, when, package and add-ons, quoted
+    ''' One appointment in the shell's inspector: code and status, client, when, package, its inclusions and add-ons, quoted
     ''' amount, links to the booking it replaced or was replaced by, the next step of the workflow as the main
     ''' button (Mark completed, from the session day on), Edit / Reschedule / Cancel, then the status history.
     ''' </summary>
@@ -45,6 +45,7 @@ Namespace Views
             SetStyle(ControlStyles.AllPaintingInWmPaint Or ControlStyles.OptimizedDoubleBuffer Or ControlStyles.ResizeRedraw Or ControlStyles.UserPaint, True)
             BackColor = Theme.White
             Dock = DockStyle.Fill
+            AutoScroll = True   ' inclusions, add-ons and notes together can be taller than a 720 px screen
             Controls.AddRange(New Control() {btnPrimary, btnEdit, btnReschedule, btnCancelAppt, btnSlip, btnCopyMsg})
             AddHandler btnPrimary.Click, Sub(s, e) RaiseEvent ActionRequested(_primaryAction)
             AddHandler btnEdit.Click, Sub(s, e) RaiseEvent ActionRequested(AppointmentActions.Edit)
@@ -102,7 +103,7 @@ Namespace Views
 
         Private ReadOnly Property InnerWidth As Integer
             Get
-                Return Width - Pad * 2
+                Return ClientSize.Width - Pad * 2
             End Get
         End Property
 
@@ -113,6 +114,7 @@ Namespace Views
             Dim y = Theme.Dpi(24) + Theme.Dpi(34) + Theme.Dpi(46) + Theme.Dpi(12)   ' code + client
             y += Theme.Dpi(72) + Theme.Dpi(14)                                       ' when card
             y += Theme.Dpi(24) * (3 + _detail.Lines.Count)                           ' package, add-ons, people, quoted
+            y += InclusionsHeight()
             y += Theme.Dpi(8)
             If _detail.RescheduledFromId.HasValue Then y += Theme.Dpi(24)
             If _detail.RescheduledToId.HasValue Then y += Theme.Dpi(24)
@@ -121,16 +123,30 @@ Namespace Views
             Return y + Theme.Dpi(8)
         End Function
 
+        Private Const InclusionRow96 As Integer = 20
+
+        Private Function InclusionsHeight() As Integer
+            If _detail.Inclusions.Count = 0 Then Return 0
+            Return Theme.Dpi(InclusionRow96) * (_detail.Inclusions.Count + 1) + Theme.Dpi(6)
+        End Function
+
         Private Function NotesHeight() As Integer
             Dim h = Gfx.MeasureParagraph(_detail.Notes.Trim(), Theme.Small, InnerWidth - Theme.Dpi(48)).Height
             Return Math.Min(Theme.Dpi(76), h) + Theme.Dpi(22)
         End Function
 
         Protected Overrides Sub OnLayout(e As LayoutEventArgs)
+            ' The base constructor triggers layout before the buttons exist.
+            If btnCopyMsg Is Nothing Then Return
+            ' Room for everything down to the first history lines; taller than the panel = it scrolls. Set before the
+            ' base layout, which is what shows or hides the scrollbar.
+            _buttonsTop = ComputeButtonsTop()
+            Dim need As New Size(0, If(_detail Is Nothing, 0, HistoryTop + Theme.Dpi(60)))
+            If AutoScrollMinSize <> need Then AutoScrollMinSize = need
             MyBase.OnLayout(e)
             _buttonsTop = ComputeButtonsTop()
             Dim h = Theme.Dpi(Theme.ButtonHeight)
-            Dim y = _buttonsTop
+            Dim y = _buttonsTop + AutoScrollPosition.Y
             If btnPrimary.Visible Then
                 btnPrimary.Bounds = New Rectangle(Pad, y, InnerWidth, h)
                 y += h + Theme.Dpi(8)
@@ -176,7 +192,8 @@ Namespace Views
         ' ---------------------------------------------------------------- links
         Protected Overrides Sub OnMouseMove(e As MouseEventArgs)
             MyBase.OnMouseMove(e)
-            Dim h = If(_linkFrom.Contains(e.Location), 1, If(_linkTo.Contains(e.Location), 2, 0))
+            Dim at As New Point(e.X, e.Y - AutoScrollPosition.Y)
+            Dim h = If(_linkFrom.Contains(at), 1, If(_linkTo.Contains(at), 2, 0))
             If h <> _hoverLink Then
                 _hoverLink = h
                 Invalidate()
@@ -187,8 +204,19 @@ Namespace Views
         Protected Overrides Sub OnMouseDown(e As MouseEventArgs)
             MyBase.OnMouseDown(e)
             If _detail Is Nothing Then Return
-            If _linkFrom.Contains(e.Location) AndAlso _detail.RescheduledFromId.HasValue Then RaiseEvent OpenRequested(_detail.RescheduledFromId.Value)
-            If _linkTo.Contains(e.Location) AndAlso _detail.RescheduledToId.HasValue Then RaiseEvent OpenRequested(_detail.RescheduledToId.Value)
+            Dim at As New Point(e.X, e.Y - AutoScrollPosition.Y)
+            If _linkFrom.Contains(at) AndAlso _detail.RescheduledFromId.HasValue Then RaiseEvent OpenRequested(_detail.RescheduledFromId.Value)
+            If _linkTo.Contains(at) AndAlso _detail.RescheduledToId.HasValue Then RaiseEvent OpenRequested(_detail.RescheduledToId.Value)
+        End Sub
+
+        Protected Overrides Sub OnScroll(se As ScrollEventArgs)
+            MyBase.OnScroll(se)
+            Invalidate()
+        End Sub
+
+        Protected Overrides Sub OnMouseWheel(e As MouseEventArgs)
+            MyBase.OnMouseWheel(e)
+            Invalidate()
         End Sub
 
         ' ---------------------------------------------------------------- paint
@@ -205,17 +233,18 @@ Namespace Views
                 Gfx.Text(g, "Appointment details", Theme.TitleSmall, Theme.Ink, New Rectangle(Pad, Theme.Dpi(28), InnerWidth, Theme.Dpi(26)))
                 Gfx.Paragraph(g, _emptyHint, Theme.Small, Theme.Slate, New Rectangle(Pad, Theme.Dpi(66), InnerWidth, Theme.Dpi(60)))
                 Dim box As New RectangleF(Pad, Theme.Dpi(140), InnerWidth, Theme.Dpi(120))
-                Gfx.Viewfinder(g, box, Theme.Mist, Theme.DpiF(16), Theme.DpiF(1.5F))
+                Gfx.DrawRounded(g, Theme.Mist, box, Theme.DpiF(Theme.RadiusSmall))
                 Gfx.Text(g, "Nothing selected", Theme.Small, Theme.Silver, Rectangle.Round(box), TextFormatFlags.HorizontalCenter Or TextFormatFlags.VerticalCenter)
                 Return
             End If
+            g.TranslateTransform(0, AutoScrollPosition.Y)
             Dim d = _detail
             Dim y = Theme.Dpi(24)
 
             ' Code and status.
             Dim pillW = LsPill.StatusWidth(d.Status)
             Gfx.Text(g, d.RefCode, Theme.TitleSmall, Theme.Ink, New Rectangle(Pad, y, InnerWidth - pillW - Theme.Dpi(8), Theme.Dpi(28)))
-            LsPill.DrawStatus(g, New RectangleF(Width - Pad - pillW, y + Theme.DpiF(2), pillW, Theme.DpiF(24)), d.Status)
+            LsPill.DrawStatus(g, New RectangleF(ClientSize.Width - Pad - pillW, y + Theme.DpiF(2), pillW, Theme.DpiF(24)), d.Status)
             y += Theme.Dpi(34)
             Gfx.Text(g, d.ClientName, Theme.BodyBold, Theme.Ink, New Rectangle(Pad, y, InnerWidth, Theme.Dpi(22)))
             Gfx.Text(g, Validators.FormatMobile(d.MobileNo), Theme.Small, Theme.Slate, New Rectangle(Pad, y + Theme.Dpi(22), InnerWidth, Theme.Dpi(20)))
@@ -225,7 +254,7 @@ Namespace Views
             Dim card As New RectangleF(Pad, y, InnerWidth, Theme.Dpi(72))
             Dim isFinal = StatusWorkflow.IsFinal(d.Status)
             Gfx.FillRounded(g, Theme.Snow, card, Theme.DpiF(Theme.RadiusSmall))
-            If Not isFinal Then Gfx.Viewfinder(g, card, Theme.Ink, Theme.DpiF(10), Theme.DpiF(1.5F))
+            If Not isFinal Then Gfx.DrawRounded(g, Theme.Ink, card, Theme.DpiF(Theme.RadiusSmall), Theme.DpiF(1.5F))
             Gfx.Glyph(g, Glyphs.Calendar, 13.0F, If(isFinal, Theme.Slate, Theme.Ink), New Rectangle(Pad + Theme.Dpi(14), y + Theme.Dpi(12), Theme.Dpi(24), Theme.Dpi(26)))
             Dim tx = Pad + Theme.Dpi(48)
             Gfx.Text(g, d.StartAt.ToString(Theme.LongDateFormat, _en), Theme.Label, Theme.Ink, New Rectangle(tx, y + Theme.Dpi(12), InnerWidth - Theme.Dpi(56), Theme.Dpi(22)))
@@ -235,6 +264,18 @@ Namespace Views
 
             ' Package, add-ons, people, quoted.
             KeyValue(g, Glyphs.Camera, "Package", d.PackageName, y) : y += Theme.Dpi(24)
+            If d.Inclusions.Count > 0 Then
+                ' v1.9 (client): what the package includes, a check per line under its name.
+                Gfx.Text(g, "Inclusions", Theme.Small, Theme.Slate, New Rectangle(Pad + Theme.Dpi(24), y, Theme.Dpi(96), Theme.Dpi(InclusionRow96)))
+                y += Theme.Dpi(InclusionRow96)
+                Dim ix = Pad + Theme.Dpi(24)
+                For Each line In d.Inclusions
+                    Gfx.Glyph(g, Glyphs.Check, 7.5F, Theme.GoldDeep, New Rectangle(ix, y, Theme.Dpi(14), Theme.Dpi(InclusionRow96)))
+                    Gfx.Text(g, line.Text, Theme.Small, Theme.Charcoal, New Rectangle(ix + Theme.Dpi(20), y, InnerWidth - Theme.Dpi(44), Theme.Dpi(InclusionRow96)))
+                    y += Theme.Dpi(InclusionRow96)
+                Next
+                y += Theme.Dpi(6)
+            End If
             For Each l In d.Lines
                 KeyValue(g, Glyphs.Add, "Add-on", $"{l.Name} × {l.Qty}", y) : y += Theme.Dpi(24)
             Next
@@ -272,7 +313,7 @@ Namespace Views
             Dim rowH = Theme.Dpi(40)
             Dim shown = 0
             For Each entry In d.Log.AsEnumerable().Reverse()
-                If y + rowH > Height - Theme.Dpi(16) Then Exit For
+                If y + rowH > Math.Max(ClientSize.Height, AutoScrollMinSize.Height) - Theme.Dpi(16) Then Exit For
                 Dim dot = Theme.Dpi(8)
                 Using b As New SolidBrush(If(shown = 0, Theme.Ink, Theme.Silver))
                     g.FillEllipse(b, Pad, y + Theme.Dpi(6), dot, dot)

@@ -9,8 +9,8 @@ Namespace Kit
 
     ''' <summary>
     ''' Step 2 of the availability picker (PLAN.md §6.5A): only the times that can be booked for the chosen day and
-    ''' length, as large buttons grouped Morning / Afternoon / Evening. One line on top answers the question
-    ''' ("Sat, Dec 12 · Family / Barkada (30 min) · 7 times free"). An empty day says why and offers a jump to the
+    ''' length, as large buttons grouped Morning / Afternoon / Evening. One line on top names the day and package
+    ''' ("Sat, Dec 12 · Family / Barkada (30 min)"), plus the slots left when the Owner set them. An empty day says why and offers a jump to the
     ''' next free day. The control sizes its own height to its content.
     ''' Keyboard: arrows move between times, Enter or Space picks.
     ''' </summary>
@@ -239,11 +239,13 @@ Namespace Kit
                 PaintEmpty(g, Glyphs.Calendar, _hint, Nothing)
                 Return
             End If
-            Dim head = $"{_day.Date.ToString("ddd, MMM d, yyyy", _en)} · {_packageName} ({_day.DurationMin} min)"
+            Dim head = _day.Date.ToString("ddd, MMM d, yyyy", _en)
+            ' The Dashboard shows times before a package is chosen (v1.9), so it passes no name.
+            If _packageName.Length > 0 Then head &= $" · {_packageName} ({_day.DurationMin} min)"
             Select Case _day.State
                 Case DayState.Closed
                     Gfx.Text(g, head, Theme.BodyBold, Theme.Ink, New Rectangle(0, 0, w, Theme.Dpi(28)))
-                    PaintEmpty(g, Glyphs.Lock, $"Closed: {_day.ClosedReason}", "Nothing can be booked on this day.")
+                    PaintEmpty(g, Glyphs.Lock, LenSync.Core.Services.ScheduleRules.ClosedText(_day.ClosedReason), "Nothing can be booked on this day.")
                     Return
                 Case DayState.Past
                     Gfx.Text(g, head, Theme.BodyBold, Theme.Ink, New Rectangle(0, 0, w, Theme.Dpi(28)))
@@ -252,14 +254,14 @@ Namespace Kit
                 Case DayState.Full
                     Gfx.Text(g, head, Theme.BodyBold, Theme.Ink, New Rectangle(0, 0, w, Theme.Dpi(28)))
                     If _day.LimitReached Then
-                        PaintEmpty(g, Glyphs.Info, $"Daily limit reached: {_day.SessionsBooked} of {_day.SessionLimit.GetValueOrDefault()} sessions booked.", "The Owner sets how many sessions a day the studio takes in Settings, Daily limits.")
+                        PaintEmpty(g, Glyphs.Info, $"Full: {_day.SessionsBooked} of {_day.SessionLimit.GetValueOrDefault()} slots booked.", "The Owner sets the slots of a date in Settings, Daily slots.")
                     Else
-                        PaintEmpty(g, Glyphs.Info, $"Fully booked for {_day.DurationMin} min.", "No start time on this day leaves room for the whole session and the buffer.")
+                        PaintEmpty(g, Glyphs.Info, If(_packageName.Length > 0, $"Fully booked for {_day.DurationMin} min.", "Fully booked."), "No start time on this day leaves room for the whole session and the buffer.")
                     End If
                     Return
             End Select
-            Dim count = _day.Chips.Count
-            Gfx.Text(g, head & $" · {count} time{If(count = 1, "", "s")} free", Theme.BodyBold, Theme.Ink, New Rectangle(0, 0, w, Theme.Dpi(28)))
+            If _day.SlotsLeft.HasValue Then head &= $" · {_day.SlotsLeft.Value} slot{If(_day.SlotsLeft.Value = 1, "", "s")} left"
+            Gfx.Text(g, head, Theme.BodyBold, Theme.Ink, New Rectangle(0, 0, w, Theme.Dpi(28)))
 
             Dim lastPart As DayPart? = Nothing
             For i = 0 To _chips.Count - 1

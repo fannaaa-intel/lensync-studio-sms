@@ -19,7 +19,7 @@ Namespace Data
 
         Public Function GetProfile() As StudioProfile Implements IStudioRepository.GetProfile
             Const sql As String =
-                "SELECT studio_name, address, contact_no, email, ref_prefix, slot_step_min, buffer_min, idle_lock_min, last_backup_at, max_sessions_per_day, terms_text " &
+                "SELECT studio_name, address, contact_no, email, ref_prefix, slot_step_min, buffer_min, idle_lock_min, last_backup_at, terms_text " &
                 "FROM studio_profile WHERE profile_id = 1"
             Using conn = _db.Open()
                 Using cmd = Db.Command(conn, sql)
@@ -35,7 +35,6 @@ Namespace Data
                             .BufferMin = Db.GetInt(r, "buffer_min"),
                             .IdleLockMin = Db.GetInt(r, "idle_lock_min"),
                             .LastBackupAt = Db.GetDateTime(r, "last_backup_at"),
-                            .MaxSessionsPerDay = Db.GetNullableInt(r, "max_sessions_per_day"),
                             .TermsText = Db.GetString(r, "terms_text")
                         }
                     End Using
@@ -169,17 +168,9 @@ Namespace Data
                 End Sub, audit)
         End Sub
 
-        ' ---------------------------------------------------------------- daily limits (v1.6)
-        Public Sub SaveMaxSessionsPerDay(max As Integer?, audit As AuditEntry) Implements IStudioSettingsRepository.SaveMaxSessionsPerDay
-            _db.WriteWithAudit(
-                Sub(conn As MySqlConnection, tx As MySqlTransaction)
-                    Using cmd = Db.Command(conn, "UPDATE studio_profile SET max_sessions_per_day = @m WHERE profile_id = 1", tx)
-                        Db.Param(cmd, "@m", If(max.HasValue, CObj(max.Value), Nothing))
-                        cmd.ExecuteNonQuery()
-                    End Using
-                End Sub, audit)
-        End Sub
-
+        ' ---------------------------------------------------------------- daily slots (per date)
+        ' studio_profile.max_sessions_per_day (v1.6) is no longer read or written since v1.9; the column stays so
+        ' older databases and backups keep working.
         Public Function ListDayLimits(fromDate As DateTime?) As List(Of DayLimit) Implements IStudioSettingsRepository.ListDayLimits
             Dim list As New List(Of DayLimit)
             Using conn = _db.Open()

@@ -13,11 +13,12 @@ Namespace Views
 
     ''' <summary>
     ''' Dashboard (v1.7, replaces Today, Availability and Calendar): the four KPI cards on top; the availability month
-    ''' (<see cref="AvailabilityMonthControl"/>) on the left; on the right the Package and Extra time that set the
-    ''' session length, then either
+    ''' (<see cref="AvailabilityMonthControl"/>) on the left; on the right either
     '''   • before a day is picked: the upcoming Pending appointments (click one to slide its details in), or
     '''   • after a day is picked: that day's free times (<see cref="SlotChipBoard"/>), the picked-time card, Book this
     '''     time and Copy free times, and "← Back to appointments", which clears the day.
+    ''' v1.9 (client): no Package or Extra time here. The times are the ones the shortest package fits; the package is
+    ''' chosen in the booking drawer, which checks the picked time again for that package's length.
     ''' Every free time comes from <see cref="AvailabilityService"/>, the same rule the save runs, so a booked time is
     ''' never offered. Reloads after any save, cancel or reschedule (here or in another view), on F5, and every 60
     ''' seconds while no drawer is open (bookings from other PCs).
@@ -38,11 +39,6 @@ Namespace Views
         Private ReadOnly capDay As LsText = Caption("Pick a day")
         Private ReadOnly calDays As New AvailabilityMonthControl()
 
-        ' Right, always: the session length.
-        Private ReadOnly capSession As LsText = Caption("Session")
-        Private ReadOnly cboPackage As New LsSelect With {.LabelText = "Package", .Placeholder = "Choose a package"}
-        Private ReadOnly cboExtra As New LsSelect With {.LabelText = "Extra time"}
-
         ' Right, before a day is picked: upcoming appointments.
         Private ReadOnly capList As LsText = Caption("Appointments · upcoming pending")
         Private ReadOnly pnlList As New LsCard With {.HasShadow = False}
@@ -61,10 +57,9 @@ Namespace Views
         Private ReadOnly _detail As New AppointmentInspector With {.EmptyHint = "Click an appointment in the list to see it here."}
         Private ReadOnly _desk As AppointmentDesk
         Private ReadOnly tmrReload As New Timer With {.Interval = ReloadSeconds * 1000}
-        Private _packages As New List(Of Package)
-        Private _addons As New List(Of Addon)
+        ''' <summary>Minutes of the shortest package offered; Nothing when the studio offers none.</summary>
+        Private _minutes As Integer?
         Private _start As DateTime?
-        Private _filling As Boolean
         Private _loadingList As Boolean
 
         Public Sub New(svc As AppServices, user As SessionUser)
@@ -85,15 +80,12 @@ Namespace Views
             pnlTimes.Controls.Add(chpTimes)
             pnlTimes.Controls.Add(sbTimes)
             Body.Controls.AddRange(New Control() {kpiToday, kpiPending, kpiWeek, kpiCancel, capDay, calDays,
-                                                  capSession, cboPackage, cboExtra,
                                                   capList, pnlList,
                                                   capTime, lnkBack, pnlTimes, crdPicked, btnBook, btnCopy})
             calDays.SelectedDate = Nothing
 
             AddHandler Body.Resize, Sub(s, e) LayoutBody()
             AddHandler btnNewAppt.Click, Sub(s, e) TryNewAppointment()
-            AddHandler cboPackage.SelectionChanged, Sub(s, e) If Not _filling Then LengthChanged()
-            AddHandler cboExtra.SelectionChanged, Sub(s, e) If Not _filling Then LengthChanged()
             AddHandler calDays.DayPicked, Sub(s, e) DayPicked()
             AddHandler calDays.MonthRequested, Sub(m) LoadMonth(m)
             AddHandler calDays.NextAvailableRequested, Sub(s, e) GoToNextFree()
@@ -121,7 +113,7 @@ Namespace Views
             AddHandler tmrReload.Tick, Sub(s, e) AutoReload()
 
             ShowMode()
-            LoadLists()
+            LoadLength()
             LoadAll()
             tmrReload.Start()
         End Sub
@@ -138,14 +130,13 @@ Namespace Views
 
         ''' <summary>F5 and change notices from other views: packages too (they may have changed in Services).</summary>
         Public Overrides Sub RefreshView()
-            LoadLists()
+            LoadLength()
             LoadAll()
         End Sub
 
-        ''' <summary>Ctrl+N and New appointment: books the picked time, or opens the drawer with the chosen package.</summary>
+        ''' <summary>Ctrl+N and New appointment: opens the booking drawer, with the picked time if there is one.</summary>
         Public Overrides Function TryNewAppointment() As Boolean
-            Dim p = SelectedPackage()
-            _desk.NewAppointment(_start, If(p Is Nothing, CType(Nothing, Integer?), p.PackageId), Choices())
+            _desk.NewAppointment(_start)
             Return True
         End Function
 
@@ -192,12 +183,6 @@ Namespace Views
             calDays.Location = New Point(0, top + Theme.Dpi(26))
 
             Dim y = top
-            capSession.Bounds = New Rectangle(xR, y, rightW, Theme.Dpi(22)) : y += Theme.Dpi(26)
-            Dim gapS = Theme.Dpi(12)
-            Dim pkgW = (rightW - gapS) * 3 \ 5
-            cboPackage.Bounds = New Rectangle(xR, y, pkgW, cboPackage.PreferredFieldHeight())
-            cboExtra.Bounds = New Rectangle(xR + pkgW + gapS, y, rightW - pkgW - gapS, cboExtra.PreferredFieldHeight())
-            y += cboPackage.Height + Theme.Dpi(16)
             Dim bottom = h - Theme.Dpi(12)
 
             ' Appointments list.
@@ -273,7 +258,7 @@ Namespace Views
                               k = Svc.FrontDesk.GetKpis()
                           End Sub, "The dashboard couldn't load.") Then Return
             Subtitle = today.ToString(Theme.LongDateFormat, _en) & " · " &
-                       If(day.IsClosed, "Closed: " & day.ClosedReason,
+                       If(day.IsClosed, ScheduleRules.ClosedText(day.ClosedReason),
                           $"Open {today.Add(day.OpensAt.Value).ToString(Theme.TimeFormat, _en)} – {today.Add(day.ClosesAt.Value).ToString(Theme.TimeFormat, _en)}")
             kpiToday.Value = k.TodaySessions.ToString()
             kpiToday.Note = If(day.Items.Count = 0, "None booked", $"{day.Items.Where(Function(a) a.Status = AppointmentStatus.Completed).Count()} completed")
@@ -286,107 +271,53 @@ Namespace Views
             kpiCancel.Note = If(k.CancelledLast30 = 1, "Appointment · last 30 days", "Appointments · last 30 days")
         End Sub
 
-        Private Sub LoadLists()
-            Dim keepPkg = cboPackage.SelectedValue
-            Dim keepExtra = cboExtra.SelectedValue
+        Private Const NoPackages As String = "No packages are offered yet. Add one in Services."
+
+        ''' <summary>The month offers the times the shortest package fits; the booking drawer checks the real length.</summary>
+        Private Sub LoadLength()
             Try
-                _packages = Svc.Appointments.ListPackages()
-                _addons = Svc.Appointments.ListAddons()
+                Dim packages = Svc.Appointments.ListPackages()
+                _minutes = If(packages.Count = 0, CType(Nothing, Integer?), packages.Min(Function(p) p.DurationMin))
             Catch ex As Exception
                 AppLog.Error("The package list couldn't load.", ex)
                 LsDialog.Error(FindForm(), "The package list couldn't load.", "Check that MySQL is running in XAMPP, then press F5.")
-                Return
             End Try
-            _filling = True
-            Try
-                cboPackage.Items.Clear()
-                For Each p In _packages
-                    cboPackage.Items.Add(New LsSelectItem($"{p.Name} ({p.DurationMin} min)", p.PackageId))
-                Next
-                cboExtra.Items.Clear()
-                cboExtra.Items.Add(New LsSelectItem("None", Nothing))
-                For Each a In _addons.Where(Function(x) x.ExtraMin > 0).OrderBy(Function(x) x.ExtraMin)
-                    cboExtra.Items.Add(New LsSelectItem($"+{a.ExtraMin} min", a.AddonId))
-                Next
-                cboPackage.SelectedIndex = -1
-                If keepPkg IsNot Nothing Then cboPackage.SelectValue(keepPkg)
-                If cboPackage.SelectedIndex < 0 AndAlso cboPackage.Items.Count > 0 Then cboPackage.SelectedIndex = 0
-                cboExtra.SelectedIndex = -1
-                cboExtra.SelectValue(keepExtra)
-                If cboExtra.SelectedIndex < 0 Then cboExtra.SelectedIndex = 0
-            Finally
-                _filling = False
-            End Try
-            cboPackage.Invalidate()
-            cboExtra.Invalidate()
-        End Sub
-
-        Private Function SelectedPackage() As Package
-            Dim id = cboPackage.SelectedValue
-            If id Is Nothing Then Return Nothing
-            Return _packages.FirstOrDefault(Function(p) p.PackageId = CInt(id))
-        End Function
-
-        Private Function Choices() As List(Of AddonChoice)
-            Dim list As New List(Of AddonChoice)
-            If cboExtra.SelectedValue IsNot Nothing Then list.Add(New AddonChoice With {.AddonId = CInt(cboExtra.SelectedValue), .Qty = 1})
-            Return list
-        End Function
-
-        Private Function CurrentQuote() As Quote
-            Dim p = SelectedPackage()
-            If p Is Nothing Then Return Nothing
-            Return AppointmentService.ComputeQuote(p, _addons, Choices())
-        End Function
-
-        ''' <summary>"Family / Barkada" or "Family / Barkada + Additional 10 minutes" for the line above the times.</summary>
-        Private Function SessionName() As String
-            Dim q = CurrentQuote()
-            If q Is Nothing Then Return String.Empty
-            Return q.PackageName & If(q.Lines.Count > 0, " + " & q.Lines(0).Name, "")
-        End Function
-
-        Private Sub LengthChanged()
-            _start = Nothing
-            LoadMonth(calDays.Month)
         End Sub
 
         Private Sub LoadMonth(month As DateTime)
-            Dim q = CurrentQuote()
             calDays.ShowLoading(month)
             FitMonth()
-            If q Is Nothing Then
-                chpTimes.ShowHint(If(_packages.Count = 0, "No packages are offered yet. Add one in Services.", "Choose a package first. Its length decides which times fit."))
+            If Not _minutes.HasValue Then
+                chpTimes.ShowHint(NoPackages)
                 UpdatePicked()
                 Return
             End If
             Dim m As MonthAvailability = Nothing
-            If Not TryRun(Sub() m = Svc.Availability.GetMonth(month, q.DurationMin), "Free times couldn't load.") Then Return
+            If Not TryRun(Sub() m = Svc.Availability.GetMonth(month, _minutes.Value), "Free times couldn't load.") Then Return
             calDays.SetData(m)
             FitMonth()
             ShowSelectedDay()
         End Sub
 
         Private Sub ShowSelectedDay()
-            Dim q = CurrentQuote()
             Dim day = calDays.SelectedDay
             Dim shownBefore = If(chpTimes.Day Is Nothing, Date.MinValue, chpTimes.Day.Date)
             capTime.Text = If(calDays.SelectedDate.HasValue, "FREE TIMES · " & calDays.SelectedDate.Value.ToString("MMM d, yyyy", _en).ToUpperInvariant(), "FREE TIMES")
-            If q Is Nothing Then
-                chpTimes.ShowHint("Choose a package first. Its length decides which times fit.")
+            If Not _minutes.HasValue Then
+                chpTimes.ShowHint(NoPackages)
             ElseIf day Is Nothing Then
-                chpTimes.ShowHint(If(calDays.SelectedDate.HasValue, "That day is in another month. Use ◀ ▶ or pick a day here.", "Pick a day on the calendar. Each day says how many times are left."))
+                chpTimes.ShowHint(If(calDays.SelectedDate.HasValue, "That day is in another month. Use ◀ ▶ or pick a day here.", "Pick a day on the calendar."))
             Else
                 Dim nextFree As DateTime? = Nothing
                 If day.FreeCount = 0 AndAlso day.State <> DayState.Past Then
                     Try
-                        Dim n = Svc.Availability.NextAvailableDay(day.Date.AddDays(1), q.DurationMin)
+                        Dim n = Svc.Availability.NextAvailableDay(day.Date.AddDays(1), _minutes.Value)
                         If n IsNot Nothing Then nextFree = n.Date
                     Catch ex As Exception
                         AppLog.Error("Next free day lookup failed.", ex)
                     End Try
                 End If
-                chpTimes.ShowDay(day, SessionName(), nextFree)
+                chpTimes.ShowDay(day, String.Empty, nextFree)
                 ' A picked time that was booked meanwhile (here or on another PC) is no longer offered: drop it.
                 chpTimes.SelectStart(_start)
                 If _start.HasValue AndAlso chpTimes.SelectedChip Is Nothing Then _start = Nothing
@@ -491,51 +422,43 @@ Namespace Views
         End Sub
 
         Private Sub GoToNextFree()
-            Dim q = CurrentQuote()
-            If q Is Nothing Then
-                Toast("Choose a package first. Its length decides which times fit.", LsToastKind.Warning)
+            If Not _minutes.HasValue Then
+                Toast(NoPackages, LsToastKind.Warning)
                 Return
             End If
             Dim from = If(calDays.SelectedDate.HasValue, calDays.SelectedDate.Value.AddDays(1), Clock.Today)
             Dim n As DayAvailability = Nothing
-            If Not TryRun(Sub() n = Svc.Availability.NextAvailableDay(from, q.DurationMin), "The next free day couldn't be found.") Then Return
+            If Not TryRun(Sub() n = Svc.Availability.NextAvailableDay(from, _minutes.Value), "The next free day couldn't be found.") Then Return
             If n Is Nothing Then
-                LsDialog.Info(FindForm(), $"No free time for {q.DurationMin} minutes in the next six months.", "Check the business hours and closed dates in Settings.")
+                LsDialog.Info(FindForm(), "No free time in the next six months.", "Check the business hours and closed dates in Settings.")
                 Return
             End If
             GoToDay(n.Date)
         End Sub
 
         Private Sub UpdatePicked()
-            Dim q = CurrentQuote()
-            If _start.HasValue AndAlso q IsNot Nothing Then
-                Dim e = _start.Value.AddMinutes(q.DurationMin)
-                crdPicked.SetText($"{_start.Value.ToString("ddd, MMM d, yyyy", _en)} · {_start.Value.ToString("h:mm", _en)} – {e.ToString("h:mm tt", _en)}",
-                                  $"{SessionName()} · {q.DurationMin} min", True)
-            ElseIf q IsNot Nothing Then
-                crdPicked.SetText("No time picked yet", $"{SessionName()} · {q.DurationMin} min. Pick a time above.", False)
+            If _start.HasValue Then
+                crdPicked.SetText($"{_start.Value.ToString("ddd, MMM d, yyyy", _en)} · {_start.Value.ToString(Theme.TimeFormat, _en)}", "You choose the package in the next step.", True)
             Else
-                crdPicked.SetText("No time picked yet", "Choose a package to see which times fit.", False)
+                crdPicked.SetText("No time picked yet", "Pick a time above.", False)
             End If
-            btnBook.Enabled = _start.HasValue AndAlso q IsNot Nothing
+            btnBook.Enabled = _start.HasValue
             Dim day = calDays.SelectedDay
-            btnCopy.Enabled = q IsNot Nothing AndAlso day IsNot Nothing AndAlso day.State <> DayState.Past
+            btnCopy.Enabled = day IsNot Nothing AndAlso day.State <> DayState.Past
         End Sub
 
         ' ---------------------------------------------------------------- actions
         Private Sub BookPicked()
-            Dim p = SelectedPackage()
-            If p Is Nothing OrElse Not _start.HasValue Then Return
-            _desk.NewAppointment(_start, p.PackageId, Choices())
+            If _start.HasValue Then _desk.NewAppointment(_start)
         End Sub
 
         Private Sub CopyFreeTimes()
             Dim day = calDays.SelectedDay
-            If day Is Nothing OrElse CurrentQuote() Is Nothing Then
+            If day Is Nothing Then
                 Toast("Pick a day first.", LsToastKind.Warning)
                 Return
             End If
-            Dim text = AvailabilityService.CopyText(day, SessionName())
+            Dim text = AvailabilityService.CopyText(day, String.Empty)
             If AppointmentDesk.CopyToClipboard(text) Then
                 Toast(If(day.Chips.Count > 0, $"{day.Chips.Count} free time{If(day.Chips.Count = 1, "", "s")} copied. Paste them into Messenger or SMS.",
                          "Copied. The message says the day has no free time."))
@@ -573,7 +496,7 @@ Namespace Views
             MyBase.Dispose(disposing)
         End Sub
 
-        ''' <summary>The session a picked time would make ("Sat, Dec 12, 2026 · 2:15 – 2:45 PM"). Viewfinder brackets once picked.</summary>
+        ''' <summary>The picked day and time ("Sat, Dec 12, 2026 · 2:15 PM"). Navy outline once picked.</summary>
         Private NotInheritable Class PickedCard
             Inherits Control
 
@@ -600,7 +523,6 @@ Namespace Views
                 Dim r As New RectangleF(0, 0, Width - 1, Height - 1)
                 Gfx.FillRounded(g, Theme.White, r, Theme.DpiF(Theme.RadiusSmall))
                 Gfx.DrawRounded(g, If(_picked, Theme.Ink, Theme.Mist), r, Theme.DpiF(Theme.RadiusSmall), Theme.DpiF(If(_picked, 1.5F, 1.0F)))
-                If _picked Then Gfx.Viewfinder(g, New RectangleF(Theme.DpiF(5), Theme.DpiF(5), Width - Theme.DpiF(11), Height - Theme.DpiF(11)), Theme.Ink, Theme.DpiF(9), Theme.DpiF(1.5F))
                 Dim x = Theme.Dpi(18)
                 Gfx.Glyph(g, Glyphs.Clock, 13.0F, If(_picked, Theme.Ink, Theme.Silver), New Rectangle(x, 0, Theme.Dpi(24), Height))
                 Dim tx = x + Theme.Dpi(36), tw = Width - tx - Theme.Dpi(14)

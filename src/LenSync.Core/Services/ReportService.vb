@@ -129,7 +129,7 @@ Namespace Services
             Dim reason = ScheduleRules.ClosedReason(snap, day)
             Dim hours As String
             If reason IsNot Nothing Then
-                hours = "Closed: " & reason
+                hours = ScheduleRules.ClosedText(reason)
             Else
                 Dim h = ScheduleRules.HoursFor(snap, day)
                 hours = $"Open {day.Date.Add(h.OpensAt).ToString("h:mm tt", En)} – {day.Date.Add(h.ClosesAt).ToString("h:mm tt", En)}"

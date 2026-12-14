@@ -17,7 +17,7 @@ Namespace Services
     '''   • it is on the slot grid (minutes since midnight divisible by the slot step, no seconds);
     '''   • it isn't in the past ("now" rounded down to the slot step, so a walk-in at 10:03 can still take 10:00);
     '''   • the day isn't a closed weekday or a closed date;
-    '''   • the day hasn't reached its session limit (v1.6: a date limit, else the every-day limit);
+    '''   • the day hasn't reached the slots the Owner set for that date (v1.9: no slots set = no limit);
     '''   • it starts at or after opening and ends at or before closing (the buffer applies between sessions only);
     '''   • no active appointment satisfies  existing.start &lt; new.end + buffer AND existing.end + buffer &gt; new.start.
     ''' </summary>
@@ -57,15 +57,31 @@ Namespace Services
             Return Nothing
         End Function
 
+        ''' <summary>A closed reason as a status line: "Closed on Mondays", "Closed: Rizal Day" (never "Closed: Closed …").</summary>
+        Public Shared Function ClosedText(reason As String) As String
+            Dim r = If(reason, String.Empty).Trim()
+            If r.StartsWith("Closed", StringComparison.OrdinalIgnoreCase) Then Return r
+            Return If(r.Length = 0, "Closed", "Closed: " & r)
+        End Function
+
         ''' <summary>
-        ''' The most sessions <paramref name="d"/> takes (v1.6): its own date limit when it has one, else the studio's
-        ''' every-day limit, else Nothing (no limit).
+        ''' The reason to add after a sentence that already says the studio is closed: " (Rizal Day)", or nothing when the
+        ''' reason is only "Closed on Mondays" or "Closed date".
+        ''' </summary>
+        Public Shared Function ClosedNote(reason As String) As String
+            Dim r = If(reason, String.Empty).Trim()
+            If r.Length = 0 OrElse r = "Closed date" OrElse r.StartsWith("Closed on ", StringComparison.OrdinalIgnoreCase) Then Return String.Empty
+            Return $" ({r})"
+        End Function
+
+        ''' <summary>
+        ''' The slots the Owner set for <paramref name="d"/>, or Nothing: dates without set slots have no limit, only the
+        ''' opening hours and the other bookings (v1.9: the every-day limit is gone).
         ''' </summary>
         Public Shared Function SessionLimit(snapshot As ScheduleSnapshot, d As DateTime) As Integer?
             Dim own = snapshot.DayLimits.FirstOrDefault(Function(x) x.Date.Date = d.Date)
-            If own IsNot Nothing Then Return own.MaxSessions
-            If snapshot.MaxSessionsPerDay.HasValue AndAlso snapshot.MaxSessionsPerDay.Value > 0 Then Return snapshot.MaxSessionsPerDay
-            Return Nothing
+            If own Is Nothing Then Return Nothing
+            Return own.MaxSessions
         End Function
 
         ''' <summary>Active sessions that start on <paramref name="d"/>, leaving out the one being edited or rescheduled.</summary>
@@ -108,11 +124,11 @@ Namespace Services
             End If
             Dim reason = ClosedReason(snapshot, startAt)
             If reason IsNot Nothing Then
-                Return Fail(SlotProblem.Closed, $"The studio is closed on {startAt.ToString("ddd, MMM d, yyyy", En)} ({reason}).")
+                Return Fail(SlotProblem.Closed, $"The studio is closed on {startAt.ToString("ddd, MMM d, yyyy", En)}{ClosedNote(reason)}.")
             End If
             Dim limit = SessionLimit(snapshot, startAt)
             If limit.HasValue AndAlso SessionsOn(snapshot, startAt, excludeId) >= limit.Value Then
-                Return Fail(SlotProblem.DayLimit, $"{startAt.ToString("ddd, MMM d, yyyy", En)} already has {limit.Value} {If(limit.Value = 1, "session", "sessions")}, the most the studio takes that day. Pick another day, or raise the limit in Settings → Daily limits.")
+                Return Fail(SlotProblem.DayLimit, $"{startAt.ToString("ddd, MMM d, yyyy", En)} already has {limit.Value} {If(limit.Value = 1, "session", "sessions")}, the most the studio takes that day. Pick another day, or raise its slots in Settings → Daily slots.")
             End If
             Dim h = HoursFor(snapshot, startAt)
             Dim opens = startAt.Date.Add(h.OpensAt)

@@ -14,8 +14,8 @@ Namespace Views
 
     ''' <summary>
     ''' Services (PLAN.md §6.3): Packages and Add-ons tabs. Everyone sees the price list; only the Owner adds,
-    ''' edits, deactivates or re-activates items. v1.7: Packages show as marketing cards (the poster of each
-    ''' package, <see cref="PackageCardBoard"/>) with "Save as image" and "Export all posters"; "Table view"
+    ''' edits, deactivates or re-activates items. v1.7: Packages show as cards
+    ''' (<see cref="PackageCardBoard"/>) with "Save image" and "Export all posters"; "Table view"
     ''' switches back to the list.
     ''' </summary>
     Public NotInheritable Class ServicesView
@@ -45,9 +45,7 @@ Namespace Views
             "Session length and pax are their own fields, so the availability calendar and the overlap check can use them. " &
             "Prices are copied into each appointment when it's booked, so later price changes never rewrite history."
         Private Const CardNote As String =
-            "Click a poster to edit it. Save as image makes a 1080 × 1080 PNG for Facebook or Messenger; Export all posters saves every active one."
-        Private Const CardNoteStaff As String =
-            "Click a poster to see its details. Save as image makes a 1080 × 1080 PNG for Facebook or Messenger; Export all posters saves every active one."
+            "Save image makes a poster you can share on Facebook or Messenger."
 
         Public Sub New(svc As AppServices, user As SessionUser)
             MyBase.New(svc, user)
@@ -168,7 +166,7 @@ Namespace Views
             btnView.Text = If(_cardMode, "Table view", "Card view")
             btnView.Glyph = If(_cardMode, Glyphs.List, Glyphs.Tiles)
             btnExport.Visible = OnPackages
-            lblNote.Text = If(cards, If(_canEdit, CardNote, CardNoteStaff), TableNote)
+            lblNote.Text = If(cards, CardNote, TableNote)
             If cards Then CloseDetail()
             PerformLayout()
             LayoutBody()
@@ -225,7 +223,7 @@ Namespace Views
             _studio.Logo = ImageTools.FromBytes(logoBytes)
             _studio.Name = If(prof Is Nothing, "", prof.StudioName)
             _studio.Line = If(prof Is Nothing, "", If(Not String.IsNullOrWhiteSpace(prof.ContactNo), prof.ContactNo, If(prof.Address, "")))
-            cardBoard.SetCards(_packages, PosterNumbers(), _photos, _studio, _canEdit)
+            cardBoard.SetCards(_packages, PosterNumbers(), _photos, _canEdit)
             ' The old cards are gone now, so the images they borrowed can go too.
             For Each img In oldPhotos.Values
                 img.Dispose()
@@ -354,11 +352,11 @@ Namespace Views
         Private Function PosterFor(p As Package, number As Integer) As PosterData
             Dim photo As Image = Nothing
             _photos.TryGetValue(p.PackageId, photo)
-            Return New PosterData With {.Package = p, .Number = number, .Photo = photo, .ForScreen = False,
+            Return New PosterData With {.Package = p, .Number = number, .Photo = photo,
                                         .StudioName = _studio.Name, .StudioLine = _studio.Line, .StudioLogo = _studio.Logo}
         End Function
 
-        ''' <summary>"Save as image": the card's poster as a 1080 × 1080 PNG, then the saved-file box with Show in folder.</summary>
+        ''' <summary>"Save image": the card's poster as a 1080 × 1080 PNG, then the saved-file box with Show in folder.</summary>
         Private Sub SavePoster(card As PackageCard)
             Using dlg As New SaveFileDialog With {
                 .Title = "Save the poster", .Filter = "PNG image (*.png)|*.png", .DefaultExt = "png", .AddExtension = True,

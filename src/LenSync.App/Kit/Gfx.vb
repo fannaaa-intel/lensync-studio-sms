@@ -248,23 +248,6 @@ Namespace Kit
         End Sub
 
         ''' <summary>
-        ''' Camera-viewfinder corner brackets, the brand motif shared with the billing app.
-        ''' Marks the active nav tab, focused cards and the selected day.
-        ''' </summary>
-        Public Shared Sub Viewfinder(g As Graphics, r As RectangleF, color As Color, arm As Single, thickness As Single)
-            Using p As New Pen(color, thickness)
-                p.StartCap = LineCap.Square
-                p.EndCap = LineCap.Square
-                Dim h = thickness / 2
-                Dim l = r.Left + h, t = r.Top + h, rt = r.Right - h, b = r.Bottom - h
-                g.DrawLines(p, {New PointF(l, t + arm), New PointF(l, t), New PointF(l + arm, t)})
-                g.DrawLines(p, {New PointF(rt - arm, t), New PointF(rt, t), New PointF(rt, t + arm)})
-                g.DrawLines(p, {New PointF(l, b - arm), New PointF(l, b), New PointF(l + arm, b)})
-                g.DrawLines(p, {New PointF(rt - arm, b), New PointF(rt, b), New PointF(rt, b - arm)})
-            End Using
-        End Sub
-
-        ''' <summary>
         ''' LenSync's aperture mark: a ring with six blades meeting around a hexagonal opening. Drawn in one color.
         ''' </summary>
         Public Shared Sub ApertureMark(g As Graphics, r As RectangleF, color As Color, Optional stroke As Single = 0)
@@ -296,20 +279,23 @@ Namespace Kit
             g.Restore(state)
         End Sub
 
+        ''' <summary>Makes GDI text follow a scrolled surface (TranslateTransform), as shapes already do.</summary>
+        Private Const FollowScroll As TextFormatFlags = TextFormatFlags.PreserveGraphicsTranslateTransform
+
         ''' <summary>Draws a Segoe MDL2 glyph centered in <paramref name="r"/>.</summary>
         Public Shared Sub Glyph(g As Graphics, glyph As String, sizePt As Single, color As Color, r As Rectangle)
             TextRenderer.DrawText(g, glyph, Theme.GlyphFont(sizePt), r, color,
-                                  TextFormatFlags.HorizontalCenter Or TextFormatFlags.VerticalCenter Or TextFormatFlags.NoPadding Or TextFormatFlags.SingleLine)
+                                  TextFormatFlags.HorizontalCenter Or TextFormatFlags.VerticalCenter Or TextFormatFlags.NoPadding Or TextFormatFlags.SingleLine Or FollowScroll)
         End Sub
 
         ''' <summary>Single-line text with ellipsis.</summary>
         Public Shared Sub Text(g As Graphics, s As String, font As Font, color As Color, r As Rectangle, Optional flags As TextFormatFlags = TextFormatFlags.Left Or TextFormatFlags.VerticalCenter)
-            TextRenderer.DrawText(g, s, font, r, color, flags Or TextFormatFlags.EndEllipsis Or TextFormatFlags.NoPrefix Or TextFormatFlags.SingleLine Or TextFormatFlags.NoPadding)
+            TextRenderer.DrawText(g, s, font, r, color, flags Or TextFormatFlags.EndEllipsis Or TextFormatFlags.NoPrefix Or TextFormatFlags.SingleLine Or TextFormatFlags.NoPadding Or FollowScroll)
         End Sub
 
         ''' <summary>Wrapped text inside a rectangle.</summary>
         Public Shared Sub Paragraph(g As Graphics, s As String, font As Font, color As Color, r As Rectangle)
-            TextRenderer.DrawText(g, s, font, r, color, TextFormatFlags.WordBreak Or TextFormatFlags.NoPrefix Or TextFormatFlags.Left Or TextFormatFlags.Top Or TextFormatFlags.NoPadding)
+            TextRenderer.DrawText(g, s, font, r, color, TextFormatFlags.WordBreak Or TextFormatFlags.NoPrefix Or TextFormatFlags.Left Or TextFormatFlags.Top Or TextFormatFlags.NoPadding Or FollowScroll)
         End Sub
 
         Public Shared Function MeasureParagraph(s As String, font As Font, width As Integer) As Size
@@ -347,13 +333,16 @@ Namespace Kit
         End Function
 
         ''' <summary>
-        ''' Edge of a white pop-up card (dialog, password cards): a rounded hairline when the corners aren't native,
-        ''' plus light viewfinder corners. <paramref name="heavy"/> (errors, warnings) makes them navy and thick.
+        ''' Edge of a white pop-up card (dialog, password cards): a rounded hairline when the corners aren't native.
+        ''' <paramref name="heavy"/> (errors, warnings) adds a thick navy line along the top.
         ''' </summary>
         Public Shared Sub PopupFrame(g As Graphics, size As Size, nativeRound As Boolean, Optional heavy As Boolean = False)
             If Not nativeRound Then DrawRounded(g, Theme.Silver, New RectangleF(0, 0, size.Width, size.Height), Theme.DpiF(Theme.Radius))
-            Dim m = Theme.DpiF(12)
-            Viewfinder(g, New RectangleF(m, m, size.Width - m * 2, size.Height - m * 2), If(heavy, Theme.Ink, Theme.Silver), Theme.DpiF(16), Theme.DpiF(If(heavy, 3.0F, 1.5F)))
+            If heavy Then
+                Using b As New SolidBrush(Theme.Ink)
+                    g.FillRectangle(b, 0, 0, size.Width, Theme.Dpi(4))
+                End Using
+            End If
         End Sub
 
         Friend Shared Function IsWindows11() As Boolean

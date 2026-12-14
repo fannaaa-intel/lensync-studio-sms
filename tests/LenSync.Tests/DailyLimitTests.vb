@@ -8,7 +8,7 @@ Imports LenSync.Core.Models
 Imports LenSync.Core.Services
 Imports Microsoft.VisualStudio.TestTools.UnitTesting
 
-''' <summary>v1.6 daily session limits: every-day limit, date limits, and one rule for the calendar and the save.</summary>
+''' <summary>Daily slots (v1.6; per date only since v1.9): one rule for the calendar and the save.</summary>
 <TestClass>
 Public Class DailyLimitTests
 
@@ -20,50 +20,50 @@ Public Class DailyLimitTests
         Dim day = rig.Availability.GetDay(Bench.Tue, 15)
         Assert.IsFalse(day.SessionLimit.HasValue)
         Assert.IsFalse(day.LimitReached)
+        Assert.IsFalse(day.SlotsLeft.HasValue)
+        Assert.AreEqual(String.Empty, day.Label, "No slots set: the calendar shows no number.")
+        Assert.IsTrue(day.Chips.Count > 0, "The date can still be booked.")
     End Sub
 
     <TestMethod>
-    Public Sub EveryDayLimit_FillsTheDay_AndTheSaveRefusesTheNextBooking()
+    Public Sub DateSlots_CountDown_ThenFull_AndTheSaveRefusesTheNextBooking()
         Dim rig As New Bench()
-        rig.Repo.MaxSessionsPerDay = 2
+        rig.Repo.DayLimits.Add(New DayLimit With {.Date = Bench.Tue, .MaxSessions = 2})
+        Assert.AreEqual("2 slots", rig.Availability.GetDay(Bench.Tue, 15).Label)
         rig.Book(Bench.At(Bench.Tue, 9, 0))
         Dim day = rig.Availability.GetDay(Bench.Tue, 15)
         Assert.AreEqual(DayState.Open, day.State, "One of two booked: still open.")
         Assert.AreEqual(1, day.SessionsBooked)
+        Assert.AreEqual("1 slot", day.Label)
         rig.Book(Bench.At(Bench.Tue, 11, 0))
         day = rig.Availability.GetDay(Bench.Tue, 15)
         Assert.AreEqual(DayState.Full, day.State)
         Assert.IsTrue(day.LimitReached)
         Assert.AreEqual(0, day.Chips.Count, "A full day offers no time.")
-        Assert.AreEqual("Full (limit)", day.Label)
+        Assert.AreEqual("Full", day.Label)
         Dim r = rig.Appointments.Create(Sessions.Staff, rig.Input(Bench.At(Bench.Tue, 15, 0)))
         Assert.IsFalse(r.Ok)
         Assert.AreEqual("time", r.Field)
         StringAssert.Contains(r.Message, "the most the studio takes that day")
-        Assert.IsTrue(rig.Availability.GetDay(Bench.Tue.AddDays(1), 15).Chips.Count > 0, "Other days aren't affected.")
+        Dim wed = rig.Availability.GetDay(Bench.Tue.AddDays(1), 15)
+        Assert.IsTrue(wed.Chips.Count > 0, "Other days aren't affected.")
+        Assert.AreEqual(String.Empty, wed.Label, "Only dates with set slots show a number.")
     End Sub
 
     <TestMethod>
-    Public Sub DateLimit_OverridesTheEveryDayLimit_UpAndDown()
+    Public Sub AppointmentDetail_ListsThePackagesInclusions()
         Dim rig As New Bench()
-        rig.Repo.MaxSessionsPerDay = 1
-        Dim wed = Bench.Tue.AddDays(1)
-        rig.Repo.DayLimits.Add(New DayLimit With {.Date = Bench.Tue, .MaxSessions = 3})
-        rig.Book(Bench.At(Bench.Tue, 9, 0))
-        rig.Book(Bench.At(Bench.Tue, 10, 0))
-        Assert.AreEqual(DayState.Open, rig.Availability.GetDay(Bench.Tue, 15).State, "Tuesday takes 3.")
-        rig.Book(Bench.At(wed, 9, 0))
-        Assert.IsTrue(rig.Availability.GetDay(wed, 15).LimitReached, "Wednesday uses the every-day limit of 1.")
-        rig.Repo.DayLimits.Add(New DayLimit With {.Date = wed.AddDays(1), .MaxSessions = 1})
-        rig.Repo.MaxSessionsPerDay = Nothing
-        rig.Book(Bench.At(wed.AddDays(1), 9, 0))
-        Assert.IsTrue(rig.Availability.GetDay(wed.AddDays(1), 15).LimitReached, "A date limit works without an every-day limit.")
+        Dim a = rig.Book(Bench.At(Bench.Tue, 9, 0), Bench.Family)
+        Dim lines = rig.Appointments.GetDetail(a.AppointmentId).Inclusions.Select(Function(l) l.Text).ToList()
+        CollectionAssert.AreEqual(PackageInclusions.Lines(rig.Catalog.GetPackage(Bench.Family)).Select(Function(l) l.Text).ToList(), lines)
+        CollectionAssert.Contains(lines, "30 minutes (Unli Shots)")
+        Assert.IsNull(rig.Appointments.GetDetail(9999))
     End Sub
 
     <TestMethod>
     Public Sub OnlyActiveSessions_Count_AndAMoveWithinTheDayIsAllowed()
         Dim rig As New Bench()
-        rig.Repo.MaxSessionsPerDay = 1
+        rig.Repo.DayLimits.Add(New DayLimit With {.Date = Bench.Tue, .MaxSessions = 1})
         rig.Repo.Seed(Bench.At(Bench.Tue, 9, 0), 15, AppointmentStatus.Cancelled)
         Dim a = rig.Book(Bench.At(Bench.Tue, 10, 0))
         Assert.IsTrue(rig.Availability.GetDay(Bench.Tue, 15).LimitReached)
@@ -77,7 +77,7 @@ Public Class DailyLimitTests
     <TestMethod>
     Public Sub OfferedTimes_AreExactlyTheBookableTimes_WithALimit()
         Dim rig As New Bench()
-        rig.Repo.MaxSessionsPerDay = 2
+        rig.Repo.DayLimits.Add(New DayLimit With {.Date = Bench.Tue, .MaxSessions = 2})
         rig.Book(Bench.At(Bench.Tue, 9, 0))
         rig.Book(Bench.At(Bench.Tue, 13, 0))
         Dim snap = rig.Repo.LoadSchedule(Bench.Tue.AddDays(-1), Bench.Tue.AddDays(2))
@@ -90,17 +90,10 @@ Public Class DailyLimitTests
     Public Sub Settings_OwnerOnly_RangeChecked_AndDateLimitsReplace()
         Dim repo As New FakeStudioSettingsRepository()
         Dim svc As New StudioService(repo, New FixedClock(New DateTime(2026, 12, 1, 10, 0, 0)))
-        Assert.IsFalse(svc.SaveMaxSessionsPerDay(Sessions.Staff, 10).Ok)
-        Assert.AreEqual("max", svc.SaveMaxSessionsPerDay(Sessions.Owner, 0).Field)
-        Assert.AreEqual("max", svc.SaveMaxSessionsPerDay(Sessions.Owner, StudioService.MaxDailyLimit + 1).Field)
-        Assert.IsTrue(svc.SaveMaxSessionsPerDay(Sessions.Owner, 10).Ok)
-        Assert.AreEqual(10, repo.Profile.MaxSessionsPerDay)
-        Assert.IsTrue(svc.SaveMaxSessionsPerDay(Sessions.Owner, Nothing).Ok)
-        Assert.IsFalse(repo.Profile.MaxSessionsPerDay.HasValue)
-
         Dim xmasEve = New DateTime(2026, 12, 24)
         Assert.AreEqual("date", svc.SetDayLimit(Sessions.Owner, New DateTime(2026, 11, 30), 5, Nothing).Field)
         Assert.AreEqual("max", svc.SetDayLimit(Sessions.Owner, xmasEve, 0, Nothing).Field)
+        Assert.AreEqual("max", svc.SetDayLimit(Sessions.Owner, xmasEve, StudioService.MaxDailyLimit + 1, Nothing).Field)
         Assert.IsFalse(svc.SetDayLimit(Sessions.Staff, xmasEve, 5, Nothing).Ok)
         Assert.IsTrue(svc.SetDayLimit(Sessions.Owner, xmasEve, 5, "Half day").Ok)
         Assert.IsTrue(svc.SetDayLimit(Sessions.Owner, xmasEve, 4, Nothing).Ok)
@@ -108,7 +101,7 @@ Public Class DailyLimitTests
         Assert.IsFalse(svc.RemoveDayLimit(Sessions.Staff, xmasEve).Ok)
         Assert.IsTrue(svc.RemoveDayLimit(Sessions.Owner, xmasEve).Ok)
         Assert.AreEqual(0, svc.ListDayLimits(True).Count)
-        Assert.AreEqual(5, repo.Audits.Count, "Refused changes write no audit row.")
+        Assert.AreEqual(3, repo.Audits.Count, "Refused changes write no audit row.")
     End Sub
 
     <TestMethod>

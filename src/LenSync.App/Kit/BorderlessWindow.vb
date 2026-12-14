@@ -117,17 +117,6 @@ Namespace Kit
             End If
         End Sub
 
-        ''' <summary>
-        ''' How far a drawer opening in <paramref name="host"/> keeps clear of the top: the window buttons' height when
-        ''' the host reaches the window's right edge (where the buttons are), else 0.
-        ''' </summary>
-        Public Shared Function CaptionReserve(host As Control) As Integer
-            Dim w = TryCast(host.FindForm(), BorderlessWindow)
-            If w Is Nothing OrElse w.CaptionButtons Is Nothing OrElse Not w.CaptionButtons.Visible Then Return 0
-            Dim r = w.RectangleToClient(host.RectangleToScreen(host.ClientRectangle))
-            Return If(r.Right >= w.ClientSize.Width - 2 AndAlso r.Top <= 2, w.CaptionButtons.Height, 0)
-        End Function
-
         Protected Overrides Sub OnResize(e As EventArgs)
             MyBase.OnResize(e)
             If WindowState = _lastState Then Return

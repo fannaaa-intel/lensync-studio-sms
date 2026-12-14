@@ -13,7 +13,7 @@ Namespace Kit
     End Enum
 
     ''' <summary>
-    ''' LenSync's replacement for MessageBox (CLAUDE.md: never MessageBox.Show). A white card with viewfinder
+    ''' LenSync's replacement for MessageBox (CLAUDE.md: never MessageBox.Show). A white card with
     ''' corners over a dimmed window; fades in, shakes on errors, auto-closes on success. Esc cancels; Enter
     ''' presses the focused button. Confirm focuses the safe choice by default.
     ''' </summary>
@@ -151,7 +151,7 @@ Namespace Kit
             Dim g = e.Graphics
             Gfx.HighQuality(g)
             Dim w = ClientSize.Width, h = ClientSize.Height
-            ' Errors and warnings keep heavier viewfinder corners, so weight (not color) signals severity.
+            ' Errors and warnings get a thick navy line along the top, so weight (not color) signals severity.
             Gfx.PopupFrame(g, ClientSize, _nativeRound, _kind = LsDialogKind.Error OrElse _kind = LsDialogKind.Warning)
 
             Dim x = Theme.Dpi(32)

@@ -8,10 +8,10 @@ Imports LenSync.Core.Models
 Namespace Kit
 
     ''' <summary>
-    ''' Step 1 of the availability picker (PLAN.md §6.5A): a month of large day cells that say in words how many
-    ''' start times are left for the chosen session length. One hue (navy): Open = white, Filling up = light grey,
-    ''' Full = grey with the date struck, Closed = hatched, Past = faded. Today has a black ring; the picked day is
-    ''' solid black with viewfinder brackets. The host loads the numbers (<see cref="SetData"/>) and answers
+    ''' Step 1 of the availability picker (PLAN.md §6.5A): a month of large day cells. A cell shows a number ("5 slots")
+    ''' only on dates the Owner set slots for (v1.9). One hue (navy): bookable = white, Full = grey with the date
+    ''' struck, Closed = hatched, Past = faded. Today has a ring; the picked day is
+    ''' gold with a navy outline. The host loads the numbers (<see cref="SetData"/>) and answers
     ''' <see cref="MonthRequested"/> and <see cref="NextAvailableRequested"/>.
     ''' Keyboard: arrows move, PgUp/PgDn change month, Home = today, Enter picks.
     ''' </summary>
@@ -48,7 +48,7 @@ Namespace Kit
             Height = PreferredHeight()
         End Sub
 
-        ''' <summary>Smaller cells and short labels ("12 open") for the appointment drawer.</summary>
+        ''' <summary>Smaller cells with centered text for the appointment drawer.</summary>
         Public Property Compact As Boolean
             Get
                 Return _compact
@@ -294,13 +294,13 @@ Namespace Kit
                 Dim head = d.Value.ToString("ddd, MMM d", _en)
                 If info IsNot Nothing Then
                     Select Case info.State
-                        Case DayState.Closed : text = $"{head} · Closed: {info.ClosedReason}"
+                        Case DayState.Closed : text = $"{head} · {LenSync.Core.Services.ScheduleRules.ClosedText(info.ClosedReason)}"
                         Case DayState.Past : text = $"{head} · Past"
                         Case DayState.Full
-                            text = If(info.LimitReached, $"{head} · Daily limit reached ({info.SessionsBooked} of {info.SessionLimit.GetValueOrDefault()} sessions)", $"{head} · Fully booked for {info.DurationMin} min")
+                            text = If(info.LimitReached, $"{head} · Full · {info.SessionsBooked} of {info.SessionLimit.GetValueOrDefault()} slots booked", $"{head} · Fully booked" & If(_compact, $" for {info.DurationMin} min", ""))
                         Case Else
-                            text = $"{head} · {info.StateName} · {info.Label} for {info.DurationMin} min"
-                            If info.SessionLimit.HasValue Then text &= $" · {info.SessionsBooked} of {info.SessionLimit.Value} sessions booked"
+                            text = $"{head} · {info.StateName}"
+                            If info.SessionLimit.HasValue Then text &= $" · {info.SlotsLeft.Value} of {info.SessionLimit.Value} slots left"
                     End Select
                 End If
             End If
@@ -421,19 +421,16 @@ Namespace Kit
                     dateColor = Theme.Slate
                     labelColor = Theme.Charcoal
                     struck = True
-                Case DayState.FillingUp
-                    Gfx.FillRounded(g, Theme.SnowHover, r, radius)
-                    labelColor = Theme.Charcoal
                 Case Else
                     Gfx.FillRounded(g, Theme.White, r, radius)
                     Gfx.DrawRounded(g, Theme.Mist, r, radius)
             End Select
             If selected Then
-                ' The chosen day: gold with navy text (the state is still written in words), navy brackets around it.
+                ' The chosen day: gold with navy text (the state is still written in words), navy outline around it.
                 Gfx.FillRounded(g, Theme.Gold, r, radius)
                 dateColor = Theme.Ink
                 labelColor = Theme.Ink
-                Gfx.Viewfinder(g, New RectangleF(cell.X, cell.Y, cell.Width, cell.Height), Theme.Ink, Theme.DpiF(8), Theme.DpiF(1.5F))
+                Gfx.DrawRounded(g, Theme.Ink, r, radius, Theme.DpiF(1.5F))
             ElseIf d = today Then
                 Gfx.DrawRounded(g, Theme.GoldDeep, r, radius, Theme.DpiF(2))
             ElseIf hover Then
@@ -447,11 +444,6 @@ Namespace Kit
             Dim box = Rectangle.Round(r)
             Dim dateFont = If(d = today OrElse selected, Theme.BodyBold, Theme.Body)
             Dim label = LabelFor(info, state)
-            ' Narrow cells (1280 px wide windows) say "15 open" instead of cutting "15 open times".
-            If Not _compact AndAlso info IsNot Nothing AndAlso (info.State = DayState.Open OrElse info.State = DayState.FillingUp) AndAlso
-               Gfx.MeasureLine(label, Theme.Small).Width > box.Width - Theme.Dpi(18) Then
-                label = info.ShortLabel
-            End If
             If _compact Then
                 Dim top As New Rectangle(box.X, box.Y + Theme.Dpi(5), box.Width, Theme.Dpi(22))
                 DrawDate(g, d, dateFont, dateColor, top, TextFormatFlags.HorizontalCenter Or TextFormatFlags.VerticalCenter, struck)
@@ -480,11 +472,7 @@ Namespace Kit
             If info Is Nothing Then Return If(state = DayState.Past, String.Empty, "…")
             Select Case info.State
                 Case DayState.Past : Return If(info.Date = LenSync.Core.Common.Clock.Today, "Day over", String.Empty)
-                Case DayState.Closed : Return "Closed"
-                Case DayState.Full : Return "Full"
-                Case Else
-                    If _compact Then Return info.ShortLabel
-                    Return info.Label
+                Case Else : Return info.Label
             End Select
         End Function
 

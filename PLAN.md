@@ -8,6 +8,7 @@ VB.NET (WinForms) + XAMPP (MariaDB/MySQL) · Plan v1 · 30 Nov 2026
 > **Plan v1.3 (2 Dec 2026, client revision):** the theme becomes **navy and white, minimalist**. Same layout, controls and rules; only the palette changes (navy replaces black, cool navy-greys replace the neutral greys). See §8.2 and §14.
 >
 > **Plan v1.4 (7 Dec 2026, client revision):** modern finish (gradients, rounded corners, light motion), the studio's aperture logo, and a sign-in screen that mirrors the billing app's new login. Palette and rules unchanged. See §14.
+> **Plan v1.9 (14 Dec 2026, client revision):** no Package or Extra time on the Dashboard, slots set per date only, package inclusions in the appointment details. See §14.
 > Solution `LenSync.sln` · Database `lensync_sms_db` · Root namespace `LenSync`
 
 ---
@@ -118,7 +119,7 @@ The thesis objectives map to modules as follows:
 |---|:-:|:-:|
 | Dashboard (KPIs, availability calendar, upcoming appointments), appointments (create/edit/mark completed/cancel/reschedule, slip) | ✅ | ✅ |
 | Clients (add/edit/archive) | ✅ | ✅ (archive: ❌) |
-| Services, business hours, closed dates, daily limits | ✅ | 👁 view |
+| Services, business hours, closed dates, daily slots | ✅ | 👁 view |
 | Package posters (Save as image, Export all posters) | ✅ | ✅ |
 | Reports (view/print/export) | ✅ | ✅ (except Activity Log) |
 | Staff accounts (create, deactivate/activate, reset password) | ✅ | ❌ |
@@ -137,7 +138,7 @@ First-run Setup Wizard (only when DB has no Owner)
   └─ 1 Studio profile → 2 Business hours → 3 Owner account → 4 Done
 Login
 Shell (single main window; views swap inside)        (v1.7 order and modules)
-  ├─ Dashboard     KPIs + availability month (pick a day) + Package/Extra time;
+  ├─ Dashboard     KPIs + availability month (pick a day);
   │                upcoming Pending list → details, or the day's free times →
   │                Book this time · Copy free times · Back to appointments
   ├─ Clients       list + profile inspector (sessions, visits, history, notes)
@@ -145,7 +146,7 @@ Shell (single main window; views swap inside)        (v1.7 order and modules)
   │                mini availability calendar + time list
   ├─ Services      Packages (poster cards or table; Save as image, Export all) · Add-ons
   ├─ Reports       report picker → RDLC viewer (print / PDF / Excel / Word)
-  └─ Settings      Studio profile (+ slip terms) · Hours & closed dates · Daily limits ·
+  └─ Settings      Studio profile (+ slip terms) · Hours & closed dates · Daily slots ·
                    Staff (Owner) · Backup (Owner) · Email (Owner) · My account
 ```
 
@@ -221,7 +222,7 @@ Every status change is written to `appointment_status_log` (who, when, remark).
 ### 6.5 Dashboard (v1.7; replaces the Today board, the Calendar and the Availability view)
 - **KPI cards:** today's sessions, pending sessions (today and tomorrow), this week's sessions, cancelled appointments as a count (last 30 days, v1.5).
 - **Left:** the availability month (`AvailabilityMonthControl`, §6.5A) with Today and Next available day.
-- **Right:** Package and Extra time (they set the session length the month uses), then either **Appointments · upcoming pending** (Pending bookings from today on, earliest first; click one for its details: Mark completed, Edit, Reschedule, Cancel, slip, Copy message) or, once a day is picked, that day's free times (`SlotChipBoard`) with **Book this time**, **Copy free times** and **← Back to appointments**.
+- **Right** (v1.9: no Package or Extra time; times are the ones the shortest package fits, and the booking drawer checks the chosen package's real length): either **Appointments · upcoming pending** (Pending bookings from today on, earliest first; click one for its details: Mark completed, Edit, Reschedule, Cancel, slip, Copy message) or, once a day is picked, that day's free times (`SlotChipBoard`) with **Book this time**, **Copy free times** and **← Back to appointments**.
 - **Refresh:** after every save, cancel, completion or reschedule, on F5, and every 60 seconds while the Dashboard is shown and no drawer is open.
 
 ### 6.5A Availability Calendar (adviser's recommendation) ★
@@ -236,12 +237,12 @@ Every status change is written to `appointment_status_log` (who, when, remark).
 **Design goal (v1.2, client): simple and obvious.** Two steps, read left to right: **1 Pick a day → 2 Pick a time.** No toggles, no per-set lanes, no legend to learn: every state is written in words as well as shown.
 
 **Step 1: Month calendar (custom `AvailabilityMonthControl`)**
-- Large day cells. Each cell says in plain words how many start times are left for the selected length, styled in the navy-and-white theme:
+- Large day cells. A cell shows a number only on dates the Owner set slots for (v1.9): "5 slots", counting down with each booking until "Full". Other open dates show no number and stay bookable:
 
 | State | Rule | Look (navy and white) |
 |---|---|---|
-| Open | ≥ 50% of the day's start times still fit | white cell, navy date, "12 open times" |
-| Filling up | some fit but < 50% | light navy-grey cell, "3 open times" |
+| Open | ≥ 50% of the day's start times still fit | white cell, navy date; "5 slots" if set, else no text |
+| Filling up | some fit but < 50% | same as Open (v1.9); the state is named on hover |
 | Fully booked | no start time fits | navy-grey cell, struck date, "Full" |
 | Closed | closed weekday or closed date | hatched cell, "Closed" (reason on hover) |
 | Past | before today | faded, not clickable |
@@ -250,12 +251,12 @@ Every status change is written to `appointment_status_log` (who, when, remark).
 
 **Step 2: Time list (custom `SlotChipBoard`)**
 - Shows **only the times that can be booked** for the chosen day and length, as large buttons every 15 minutes (plus the first time right after each booking), grouped **Morning / Afternoon / Evening**. Taken or too-short times are simply not offered, so staff can't pick a wrong one.
-- One line above the list answers the question directly: *"Sat, Dec 12 · Family / Barkada (30 min) · 7 times free"*.
+- One line above the list answers the question directly: *"Sat, Dec 12 · Family / Barkada (30 min)"*, plus *"2 slots left"* on a date with set slots.
 - Picking a time shows the session it would make, *"2:15 – 2:45 PM"*, and enables **Book this time**.
 - An empty day says why ("Closed: Rizal Day" / "Fully booked for 30 min. Next free: Tue, Dec 15") with a button to jump there.
 
 **Actions**
-- **Book this time:** opens the Appointment drawer with the date, time and package pre-filled.
+- **Book this time:** opens the Appointment drawer with the date and time pre-filled; the package is chosen there (v1.9). If the time is too short for it, the drawer says so and asks for another.
 - **Copy free times:** copies a ready-to-paste message (e.g. *"Available on Sat, Dec 12 for Family/Barkada (30 min): 9:00, 9:35, 1:15, 3:40 PM"*) for Messenger or SMS. This stays within scope because there's no gateway.
 - **Next available day:** finds the first date with at least one fitting time.
 
@@ -280,7 +281,7 @@ Every status change is written to `appointment_status_log` (who, when, remark).
 7. *(Only if Q1 = yes)* **Quoted Value Summary**: clearly labelled "quoted, not collected".
 
 ### 6.7 Settings and administration
-- Studio profile (name, address, contact, logo, reference prefix, **terms and conditions for the slip**: v1.7, Owner only, at most 1,500 characters and 12 lines, "Use the standard text" goes back to the built-in text), business hours per weekday, closed dates/holidays, slot step (default 5 min), buffer between sessions (default 5 min), idle-lock minutes, daily session limits (v1.6, Settings → Daily limits).
+- Studio profile (name, address, contact, logo, reference prefix, **terms and conditions for the slip**: v1.7, Owner only, at most 1,500 characters and 12 lines, "Use the standard text" goes back to the built-in text), business hours per weekday, closed dates/holidays, slot step (default 5 min), buffer between sessions (default 5 min), idle-lock minutes, slots per date (Settings → Daily slots; v1.9 removed the every-day limit).
 - *(Studio sets removed in v1.2: one studio space. Photographers removed in v1.5: the studio has none.)*
 - **Backup/restore:** calls XAMPP's `mysqldump.exe` / `mysql.exe` (path auto-detected; v1.7: no setting). Timestamped `.sql` files. Reminds the owner if there's been no backup in 7 days.
 - **Database connection:** `lensync.config` (host, port, db, user). Password stored encrypted with Windows DPAPI. Includes a "Test connection" button.
@@ -315,7 +316,7 @@ Fill in the right-hand column from your other project and make sure no row match
 
 | Aspect | LenSync choice | Other commission (fill in) |
 |---|---|---|
-| Visual theme | **Navy and white, minimalist (v1.3)**: Ink/Navy `#102A4C`, Charcoal/Navy 700 `#243B5E`, Slate `#5A6B85`, Silver `#97A6BB`, Mist `#E1E7EF`, Snow `#F4F7FB`, White, plus one gold accent (`#E0B455` / deep `#A97A1C`) that marks only "now": the active tab, today and the current time. Meaning is carried by text, icons, weight, outline and pattern, never by color. Viewfinder corner brackets mark the active item. **v1.4 modern finish:** navy gradients, glows, glass chips on navy, rounded corners, soft inputs with a gold focus halo, and light motion; the studio's aperture logo (its orange arc is allowed in the logo only). *(Was "Darkroom" in v1.1, monochrome black/white in v1.2.)* | |
+| Visual theme | **Navy and white, minimalist (v1.3)**: Ink/Navy `#102A4C`, Charcoal/Navy 700 `#243B5E`, Slate `#5A6B85`, Silver `#97A6BB`, Mist `#E1E7EF`, Snow `#F4F7FB`, White, plus one gold accent (`#E0B455` / deep `#A97A1C`) that marks only "now": the active tab, today and the current time. Meaning is carried by text, icons, weight, outline and pattern, never by color. No viewfinder corner brackets (removed in v1.8). **v1.4 modern finish:** navy gradients, glows, glass chips on navy, rounded corners, soft inputs with a gold focus halo, and light motion; the studio's aperture logo (its orange arc is allowed in the logo only). *(Was "Darkroom" in v1.1, monochrome black/white in v1.2.)* | |
 | Headings / body font | **Segoe UI Semibold** / Segoe UI, same as the billing app *(was Bahnschrift in v1.1)* | |
 | Navigation | Left sidebar menu (collapsible to icons); details slide in on the right only when something is picked, with Close/Esc (v1.5; was a top strip + always-on inspector) | |
 | CRUD pattern | List + slide-in drawer form (no "form above grid") | |
@@ -504,6 +505,8 @@ Prices and minutes are **snapshotted** into `appointments` and `appointment_addo
 | 2026-12-10 | **Packages as marketing cards (v1.7, phase 5).** *Data:* `packages.enhanced_photos` (TINYINT UNSIGNED, default 0, 0–200), `raw_softcopy` (TINYINT(1), default 1) and `photo` (MEDIUMBLOB, NULL). Lists never load the photo (`has_photo` only); `CatalogService.GetPackagePhoto` / `ListPackagePhotos` read it, and an edit writes the column only when the photo was chosen or removed (`Package.PhotoChanged`). The service accepts only PNG/JPEG bytes of at most 1 MB. Seed: Self-Love / Solo = 1 pax, 15 min, 1 backdrop, 1 printed 4R copy, 10 enhanced photos, soft copy of all raw photos, ₱300. Older databases get the columns at start-up (`SqlScripts.UpgradeColumns`) or with `database/migrations/004_v1.7_package_cards.sql`; when `enhanced_photos` is first added, the seeded Self-Love row gets its 1 print and 10 enhanced photos only if it still has its original seed values (`SqlScripts.UpgradeFollowUps`), so an Owner's edits are never overwritten. `Install` now adds missing columns before running `seed.sql`. *Drawer:* Printed 4R copies, Enhanced photos, "Soft copy of all raw photos", and a Poster photo field (preview cropped like the poster, **Choose photo…** / **Remove photo**). A chosen PNG/JPG is turned upright (EXIF), shrunk to at most 1200 px, flattened onto white and saved as JPEG at the best quality within 1 MB (`Kit/ImageTools`). Staff choose the studio's own photo or a free-license one; LenSync ships no stock photos. *Poster* (`Kit/PackagePoster`): one drawing in a 1080 × 1080 design space, scaled, so the card on screen and the saved PNG are the same picture: navy gradient with a soft gold glow and faint lens rings, gold viewfinder corners, "PACKAGE #n" and the category in spaced gold caps, the package name in a big gold title band (shrinks to fit), the photo in a white print-like frame (cover-cropped; without a photo the card says "Add a photo" and the saved poster shows the studio logo), "WHAT'S INCLUDED" with gold-ringed Segoe MDL2 icons (person = pax, stopwatch = "N minutes (Unli Shots)", picture = backdrops, printer = "N printed 4R copy/copies", mail = enhanced photos and "Soft copy of all raw photos"; lines for things not included are left out), the price in a big gold pill ("Php 300.00"), and the studio logo (Settings logo, else LenSync's aperture badge) with the studio name and contact number (else address) at the bottom. Text is GDI+ with grayscale anti-aliasing (no ClearType fringes in the PNG). The wording lives in Core (`PackageInclusions`, tested). "4R" is a constant (`PackageInclusions.PrintSize`), from the studio's posters. *Services → Packages:* a wrapping grid of cards (`Views/PackageCards.vb`): 330–520 px a card, sized so a whole card fits the height at 1280 × 720, one more column whenever cards stay readable, kit scrollbar and mouse wheel; hover/focus draws gold viewfinder corners; click (or Enter) edits for the Owner and opens the details for Staff. "PACKAGE #n" numbers the active packages in list order (price, then name). Deactivated packages (with Show deactivated) are greyed out with a "Deactivated" tag and no Save button. **Table view / Card view** switches to the old table (now with an Enhanced column) and back. *Save as image:* a 1080 × 1080 PNG ("Package 3 - Self-Love Solo.png", default folder Pictures\LenSync Posters) with the saved-file box and Show in folder (`SaveFeedback`); **Export all posters** saves every active package's poster into a chosen folder. Exports are open to Staff too (read-only marketing). | Client revision (v1.7) |
 | 2026-12-10 | **Terms and conditions on the slip (v1.7, phase 6).** *Data:* `studio_profile.terms_text` (TEXT, NULL). NULL means "print the standard text", so a later wording fix reaches every studio that never changed it; older databases get the column at start-up (`SqlScripts.UpgradeColumns`) or with `database/migrations/004_v1.7_slip_terms.sql`, and the setup wizard leaves it NULL. *Standard text* (`Core/Models/Studio.vb`, `StudioTerms.Standard`, tested): 1. arrive 10 minutes before your time; 2. a late arrival shortens the session (the next client's time can't move); 3. reschedule at least 1 day ahead quoting the reference code; 4. no refunds for no-shows; 5. the studio may use session photos for marketing unless the client says no; 6. unclaimed files are kept for 30 days. *Settings → Studio profile:* a multi-line **Terms and conditions (printed on the slip)** box, prefilled with the text in use, a hint with the character count and whether it is the standard or own text, and **Use the standard text** (puts the standard text back; Save profile stores it). Saved with the profile by **Save profile**: Owner only (`StudioService.SaveProfile`, `ManageStudio`), audited in the STUDIO_UPDATED row ("standard terms" / "own terms (N characters)", never the text itself). `StudioTerms.Normalize` trims each line and drops blank lines at the ends; a blank box or the standard text (spacing ignored) is stored as NULL. Limit: **1,500 characters and 12 lines** (field "terms"). *Slip:* the **Reminders** box is merged into the terms, because the standard text already holds all three reminders (arrive early, late start, reschedule with the code), so nothing prints twice; `FrontDeskService.SlipReminders` and `AppointmentSlip.RemindersText` are gone (`TermsText` instead). The slip prints them under **T E R M S   A N D   C O N D I T I O N S** in 7 pt Segoe UI, as typed (one point a line). To keep the longest allowed text on one A5 page the detail rows are 0.55 cm instead of 0.65 cm, and the footer moved into the ticket: "Keep this slip and show it at the front desk." on the APPOINTMENT SLIP line and "Printed …" under the status box. Tests render the slip with 1,500 characters in 12 lines, in 11 lines that each wrap, and as one paragraph, and check it stays one page for printing (EMF) and PDF. At 7.5 pt the print renderer spilled the worst case onto a second page, so 7 pt it is. Very long appointment notes (up to 2,000 characters) can still push the terms to a second page, as before v1.7. | Client revision (v1.7) |
 | 2026-12-10 | **v1.7 final pass (phase 6, item 18).** Docs brought in line with v1.7: README (status, modules, shortcuts), PLAN §3–§6.6 (Dashboard, roles, sidebar layout, reports without rates), `design/README.md` and `changes-from-prototype.md`, VERIFY.md (marked as the historical record), and all nine `design/diagrams` sources (status lifecycle with four statuses; use cases; booking flow, DFDs and ERD without sets or photographers; ERD and data dictionary rebuilt from `schema.sql`), re-rendered to SVG with `design/tools/render-diagrams.ps1`. The diagrams keep the Phase 1 pack's warm colors: only their content changed. The clickable prototype and style guide stay as the approved Phase 1 record. `docs/LenSync User Manual.docx` was **not** edited; its outdated sections are listed in `REVISIONS-v1.7.md`. A by-hand test script for items 1–17 and the v1.6 upgrade check is in `TEST-SCRIPT-v1.7.md`. | Developer (v1.7) |
+| 2026-12-14 | **Full-height side panels, plain package cards, no brackets (v1.8).** *Side panels:* every drawer (booking, cancel, client, package, add-on, staff, My account) covers the window from top to bottom like a web side sheet, window buttons and status bar included; the rest dims behind a see-through layer (`LsScrim`) and waits. Forms close with Cancel, the X or Esc, never by a click outside (typing would be lost); My account also closes on a click outside. While a drawer is open only Esc and Ctrl+L act among the shell's shortcuts, and Tab stays inside. The details panel now runs past the status bar too and stays non-modal, so rows can still be browsed. *Services:* cards are white and minimal instead of the poster itself: the photo large and upright on the left (or "No photo yet"), and category, name, price, check list, Edit / Details and Save image (was "Save as image") on the right. The poster remains what Save image and Export all posters produce. *Brackets:* the viewfinder corners are removed everywhere, the saved poster included; picked items use a plain outline. Supersedes the bracket and poster-card parts of v1.2 to v1.7. | Client revision (v1.8) |
+| 2026-12-14 | **Slots per date, simpler Dashboard, inclusions (v1.9).** *Dashboard:* the Session block (Package, Extra time) is removed; free times use the shortest package's length and the booking drawer re-checks with the chosen package and add-ons. *Closed wording:* "Closed on Mondays" is never prefixed with a second "Closed". *Slots:* the automatic "N open times" and the every-day limit are gone. The Owner sets slots for a date in Settings → Daily slots; only those dates show a number, which goes down with each booking until "Full". Dates without slots show nothing and stay bookable. `studio_profile.max_sessions_per_day` stays in the schema but is neither read nor written. *Inclusions:* the appointment details and the booking drawer list what the package includes, read from the current price list (not a snapshot). Supersedes the matching parts of v1.6 and v1.7. | Client revision (v1.9) |
 
 ---
 

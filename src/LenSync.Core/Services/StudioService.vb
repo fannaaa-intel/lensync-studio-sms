@@ -130,33 +130,18 @@ Namespace Services
             Return Result.Success($"{d:MMM d, yyyy} is open again.")
         End Function
 
-        ' ---------------------------------------------------------------- daily limits (v1.6)
-        ''' <summary>The highest limit a day can have; beyond it a limit means nothing in one studio space.</summary>
+        ' ---------------------------------------------------------------- daily slots (v1.6, per date only since v1.9)
+        ''' <summary>The most slots a date can have; more means nothing in one studio space.</summary>
         Public Const MaxDailyLimit As Integer = 50
 
-        ''' <summary>
-        ''' Sets the every-day limit: the most sessions the studio takes on any day. Nothing removes the limit
-        ''' (the day's hours are then the only limit). Field name: max.
-        ''' </summary>
-        Public Function SaveMaxSessionsPerDay(session As SessionUser, max As Integer?) As Result
-            Dim allowed = Permissions.Check(session, Permission.ManageStudio)
-            If Not allowed.Ok Then Return allowed
-            If max.HasValue AndAlso (max.Value < 1 OrElse max.Value > MaxDailyLimit) Then
-                Return Result.Fail($"Enter a number from 1 to {MaxDailyLimit}, or leave it blank for no limit.", "max")
-            End If
-            _repo.SaveMaxSessionsPerDay(max, CatalogService.Entry(session, AuditActions.DailyLimitChanged, "studio_profile", 1,
-                If(max.HasValue, $"Every day: at most {max.Value} sessions", "Every day: no limit")))
-            Return Result.Success(If(max.HasValue, $"The studio now takes at most {max.Value} {If(max.Value = 1, "session", "sessions")} a day.", "No daily limit. The opening hours decide how many sessions fit."))
-        End Function
-
-        ''' <summary>Date limits from today on, or all of them.</summary>
+        ''' <summary>Dates with set slots from today on, or all of them.</summary>
         Public Function ListDayLimits(includePast As Boolean) As List(Of DayLimit)
             Return _repo.ListDayLimits(If(includePast, CType(Nothing, DateTime?), _clock.Now.Date))
         End Function
 
         ''' <summary>
-        ''' Sets the limit for one date (adds it, or replaces the date's limit). It overrides the every-day limit on that
-        ''' date, up or down. Field names: date, max, note.
+        ''' Sets the slots of one date: the most sessions it takes (adds them, or replaces the date's number).
+        ''' Field names: date, max, note.
         ''' </summary>
         Public Function SetDayLimit(session As SessionUser, d As DateTime, max As Integer, note As String) As Result
             Dim allowed = Permissions.Check(session, Permission.ManageStudio)
@@ -167,14 +152,14 @@ Namespace Services
             If n IsNot Nothing AndAlso n.Length > 120 Then Return Result.Fail("Use at most 120 characters.", "note")
             _repo.SaveDayLimit(New DayLimit With {.Date = d.Date, .MaxSessions = max, .Note = n},
                                CatalogService.Entry(session, AuditActions.DayLimitSet, "day_limits", Nothing, $"{d:yyyy-MM-dd} at most {max} {If(n, "")}".Trim()))
-            Return Result.Success($"{d:MMM d, yyyy}: at most {max} {If(max = 1, "session", "sessions")}.")
+            Return Result.Success($"{d:MMM d, yyyy}: {max} {If(max = 1, "slot", "slots")}.")
         End Function
 
         Public Function RemoveDayLimit(session As SessionUser, d As DateTime) As Result
             Dim allowed = Permissions.Check(session, Permission.ManageStudio)
             If Not allowed.Ok Then Return allowed
             _repo.RemoveDayLimit(d, CatalogService.Entry(session, AuditActions.DayLimitRemoved, "day_limits", Nothing, d.ToString("yyyy-MM-dd")))
-            Return Result.Success($"{d:MMM d, yyyy} uses the every-day limit again.")
+            Return Result.Success($"{d:MMM d, yyyy} no longer has a set number of slots.")
         End Function
 
     End Class

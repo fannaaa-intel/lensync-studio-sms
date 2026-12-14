@@ -21,16 +21,14 @@ Namespace Kit
         Public Property StudioLine As String = String.Empty
         ''' <summary>The studio's own logo from Settings; Nothing draws LenSync's aperture logo.</summary>
         Public Property StudioLogo As Image
-        ''' <summary>True on screen: an empty photo frame says "Add a photo". A saved poster shows the logo there instead.</summary>
-        Public Property ForScreen As Boolean
     End Class
 
     ''' <summary>
     ''' The package poster (v1.7), laid out like the studio's own price posters, in navy, white and gold:
     ''' "PACKAGE #n", the package name in a big gold title band, the photo in a white frame, the inclusions with
-    ''' Segoe MDL2 icons, the price in a big gold pill ("Php 300.00"), and the studio logo and name at the bottom,
-    ''' inside gold viewfinder corners. It is drawn in a 1080 × 1080 design space and scaled, so the card in
-    ''' Services and the saved 1080 × 1080 PNG are the same picture. Text uses GDI+ (it follows the scale), with
+    ''' Segoe MDL2 icons, the price in a big gold pill ("Php 300.00"), and the studio logo and name at the bottom.
+    ''' Only "Save image" and "Export all posters" draw it; the cards in Services are plain (v1.8). It is drawn
+    ''' in a 1080 × 1080 design space and scaled. Text uses GDI+ (it follows the scale), with
     ''' grayscale anti-aliasing so exported PNGs have no ClearType color fringes.
     ''' </summary>
     Public NotInheritable Class PackagePoster
@@ -89,7 +87,6 @@ Namespace Kit
             Dim p = data.Package
 
             PaintBackground(g)
-            Gfx.Viewfinder(g, New RectangleF(34, 34, D - 68, D - 68), Theme.Gold, 74, 6)
 
             ' Header: PACKAGE #n on the left, the category on the right.
             Using f As New Font(Semibold, 28, FontStyle.Regular, GraphicsUnit.Pixel)
@@ -192,20 +189,7 @@ Namespace Kit
                     Using b As New LinearGradientBrush(inner, Theme.Snow, Theme.Mist, LinearGradientMode.Vertical)
                         g.FillRectangle(b, inner)
                     End Using
-                    Dim mark As New RectangleF(inner.X + inner.Width / 2 - 90, inner.Y + inner.Height / 2 - 120, 180, 180)
-                    If data.ForScreen Then
-                        Gfx.ApertureMark(g, mark, Theme.Silver, 7)
-                        Using f As New Font(Semibold, 30, FontStyle.Regular, GraphicsUnit.Pixel), b As New SolidBrush(Theme.Slate),
-                              sf As New StringFormat With {.Alignment = StringAlignment.Center}
-                            g.DrawString("Add a photo", f, b, New RectangleF(inner.X, mark.Bottom + 34, inner.Width, 44), sf)
-                        End Using
-                        Using f As New Font(Regular, 22, FontStyle.Regular, GraphicsUnit.Pixel), b As New SolidBrush(Theme.Slate),
-                              sf As New StringFormat With {.Alignment = StringAlignment.Center}
-                            g.DrawString("Edit the package to choose one", f, b, New RectangleF(inner.X, mark.Bottom + 80, inner.Width, 34), sf)
-                        End Using
-                    Else
-                        PaintLogo(g, data, New RectangleF(inner.X + inner.Width / 2 - 110, inner.Y + inner.Height / 2 - 110, 220, 220), False)
-                    End If
+                    PaintLogo(g, data, New RectangleF(inner.X + inner.Width / 2 - 110, inner.Y + inner.Height / 2 - 110, 220, 220), False)
                 End If
                 g.Restore(st)
             End Using

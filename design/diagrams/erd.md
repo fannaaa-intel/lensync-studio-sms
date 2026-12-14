@@ -175,7 +175,7 @@ All `*_id` keys are `INT UNSIGNED AUTO_INCREMENT`, and every foreign key uses ex
 | ref_prefix | VARCHAR(4) | – | | Default `LS` |
 | slot_step_min / buffer_min | TINYINT UNSIGNED | – | | Defaults 5 / 5 |
 | idle_lock_min | SMALLINT UNSIGNED | – | | Default 15 |
-| max_sessions_per_day | TINYINT UNSIGNED | ✓ | | v1.6: every-day limit, NULL = no limit |
+| max_sessions_per_day | TINYINT UNSIGNED | ✓ | | v1.6 every-day limit; unused since v1.9 |
 | terms_text | TEXT | ✓ | | v1.7: terms and conditions on the slip, ≤ 1,500 characters / 12 lines; NULL = the standard text |
 | last_backup_at | DATETIME | ✓ | | Set after a complete backup |
 | updated_at | DATETIME | – | | Auto-updated |

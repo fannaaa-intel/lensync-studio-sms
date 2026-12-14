@@ -162,7 +162,7 @@ Namespace Kit
             Dim r As New RectangleF(0, 0, Width - 1, Height - 1)
             Dim radius = Theme.DpiF(Theme.Radius)
             ' Navy gradient card with a warm glow in its corner; the glyph sits on a glass chip (a solid gold disc
-            ' when the card needs attention). Hover lifts it with brighter navy and viewfinder corners.
+            ' when the card needs attention). Hover lifts it with brighter navy.
             Dim state = g.Save()
             Using clip = Gfx.RoundedRect(r, radius)
                 g.SetClip(clip)
@@ -179,7 +179,6 @@ Namespace Kit
                 End Using
             End Using
             g.Restore(state)
-            If _hover Then Gfx.Viewfinder(g, New RectangleF(Theme.DpiF(6), Theme.DpiF(6), Width - Theme.DpiF(13), Height - Theme.DpiF(13)), Theme.Gold, Theme.DpiF(9), Theme.DpiF(1.5F))
 
             Dim d = Theme.Dpi(44)
             Dim ring As New Rectangle(Theme.Dpi(18), (Height - d) \ 2, d, d)

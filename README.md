@@ -4,12 +4,12 @@ Appointment scheduling for a photography studio's front desk. VB.NET WinForms on
 
 **Status:** Sprints 1–5 done, plus the client revisions up to **v1.7** (PLAN.md §14; checklist in [`REVISIONS-v1.7.md`](REVISIONS-v1.7.md)). Working now:
 - database setup, first-run setup, and a sign-in screen that matches the studio's LenSync billing app
-- **Dashboard** (v1.7): KPI cards; the availability month on the left; Package and Extra time on the right with the upcoming Pending appointments (click one for its details) or, once a day is picked, its free times with Book this time, Copy free times and Back to appointments. Reloads after every change and every 60 seconds.
+- **Dashboard** (v1.7): KPI cards; the availability month on the left; the upcoming Pending appointments on the right (click one for its details) or, once a day is picked, its free times with Book this time, Copy free times and Back to appointments. Reloads after every change and every 60 seconds.
 - **Appointments**: book with the availability calendar (only free times are offered), edit, mark completed, cancel with a reason, reschedule (new linked booking with its own `LS-YYMM-####` code), A5 appointment slip with the studio's terms and conditions (print or PDF). Four statuses: Pending, Completed, Cancelled, Rescheduled. Overlaps are refused again inside the save, so two PCs can't book the same time.
 - **Clients**: live search, add and edit, duplicate-mobile warning, archive and restore (Owner), sessions, visits and appointment history
 - **Services**: packages as marketing poster cards (photo, inclusions with icons, price pill; Save as image = 1080 × 1080 PNG, Export all posters) or as a table, and add-ons (Owner edits, Staff view)
 - **Reports**: Daily Schedule, Appointment Summary, Service Demand, Cancellations, Client Directory & History, Activity Log (Owner); print, PDF, Excel, Word
-- **Settings**: studio profile, logo and the slip's terms and conditions, business hours and closed dates, daily session limits, Staff accounts (Owner), Backup (Back up now, Restore; Owner), Email for password reset codes (Owner), My account
+- **Settings**: studio profile, logo and the slip's terms and conditions, business hours and closed dates, slots per date, Staff accounts (Owner), Backup (Back up now, Restore; Owner), Email for password reset codes (Owner), My account
 - idle lock (and `Ctrl+L`), backup reminder after 7 days
 
 Shortcuts: `Ctrl+1`…`Ctrl+6` modules in sidebar order, `Ctrl+N` new appointment, `Ctrl+F` search, `F5` refresh, `Ctrl+L` lock, `Esc` close the drawer.

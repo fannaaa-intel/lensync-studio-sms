@@ -152,7 +152,6 @@ Namespace Shell
             g.DrawImageUnscaled(_backdrop, 0, 0)
             Gfx.HighQuality(g)
             Dim m = Theme.DpiF(32)
-            Gfx.Viewfinder(g, New RectangleF(m, m, ClientSize.Width - m * 2, ClientSize.Height - m * 2), Color.FromArgb(90, Theme.Gold), Theme.DpiF(30), Theme.DpiF(1.5F))
             Dim ls = Theme.DpiF(40)
             Gfx.LogoBadge(g, New RectangleF(m + Theme.DpiF(24), m + Theme.DpiF(24), ls, ls))
             BrandPanel.DrawSpaced(g, "LENSYNC", Theme.TitleSmall, Color.White, m + Theme.DpiF(24) + ls + Theme.DpiF(14), m + Theme.DpiF(24) + (ls - Theme.TitleSmall.Height) / 2, Theme.DpiF(4))
@@ -166,8 +165,6 @@ Namespace Shell
             Dim g = e.Graphics
             Gfx.HighQuality(g)
             Dim w = pnlCard.Width
-            Dim m = Theme.DpiF(10)
-            Gfx.Viewfinder(g, New RectangleF(m, m, w - m * 2, pnlCard.Height - m * 2), Theme.Ink, Theme.DpiF(18), Theme.DpiF(1.75F))
             Dim d = Theme.Dpi(64)
             Dim circle As New Rectangle((w - d) \ 2, Theme.Dpi(34), d, d)
             Using b As New SolidBrush(Theme.Ink)

@@ -184,7 +184,7 @@ Namespace Models
         Public Property Reason As String
     End Class
 
-    ''' <summary>The most sessions the studio takes on one date (v1.6); overrides the every-day limit for that date.</summary>
+    ''' <summary>The most sessions the studio takes on one date (v1.6). The calendar shows it as "5 slots"; dates without one show no number (v1.9).</summary>
     Public Class DayLimit
         Public Property [Date] As DateTime
         Public Property MaxSessions As Integer

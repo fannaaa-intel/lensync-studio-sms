@@ -172,13 +172,15 @@ Namespace Services
 
         ''' <summary>
         ''' Ready-to-paste text for Messenger or SMS, e.g. "Available on Sat, Dec 12 for Family / Barkada (30 min):
-        ''' 9:00, 9:35 AM; 1:15, 3:40 PM". Never contains client details.
+        ''' 9:00, 9:35 AM; 1:15, 3:40 PM". Without a package name (the Dashboard, v1.9) only the date and times are written.
+        ''' Never contains client details.
         ''' </summary>
         Public Shared Function CopyText(day As DayAvailability, packageName As String) As String
             Dim en = Globalization.CultureInfo.GetCultureInfo("en-US")
-            Dim head = $"{day.Date.ToString("ddd, MMM d, yyyy", en)} for {packageName} ({day.DurationMin} min)"
+            Dim head = day.Date.ToString("ddd, MMM d, yyyy", en)
+            If Not String.IsNullOrEmpty(packageName) Then head &= $" for {packageName} ({day.DurationMin} min)"
             Select Case day.State
-                Case DayState.Closed : Return $"Sorry, the studio is closed on {day.Date.ToString("ddd, MMM d, yyyy", en)} ({day.ClosedReason})."
+                Case DayState.Closed : Return $"Sorry, the studio is closed on {day.Date.ToString("ddd, MMM d, yyyy", en)}{ScheduleRules.ClosedNote(day.ClosedReason)}."
                 Case DayState.Past : Return $"{day.Date.ToString("ddd, MMM d, yyyy", en)} has passed."
             End Select
             If day.Chips.Count = 0 Then Return "Sorry, " & head & " is fully booked."

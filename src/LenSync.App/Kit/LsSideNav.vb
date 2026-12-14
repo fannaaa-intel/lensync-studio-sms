@@ -23,7 +23,7 @@ Namespace Kit
 
     ''' <summary>
     ''' Vertical module menu for the shell's left sidebar (PLAN.md §5, v1.5). Full-width rows with a glyph and a
-    ''' left-aligned name; hover lifts a row, the active row gets a glass fill, a gold glyph, viewfinder brackets and a
+    ''' left-aligned name; hover lifts a row, the active row gets a glass fill, a gold glyph and a
     ''' gold bar on its left edge that glides between rows. <see cref="Collapsed"/> shows glyphs only, with the
     ''' module name in a navy tooltip. The bottom row collapses or expands the sidebar. Up/Down move between rows.
     ''' </summary>
@@ -294,10 +294,6 @@ Namespace Kit
                     If hint IsNot Nothing Then
                         Gfx.Text(g, hint, Theme.Hint, Theme.OnInkMuted, New Rectangle(r.Right - hintW - Theme.Dpi(4), r.Y, hintW, r.Height), TextFormatFlags.Right Or TextFormatFlags.VerticalCenter)
                     End If
-                End If
-                If active AndAlso Not _slide.Enabled Then
-                    ' Viewfinder brackets mark the active row once the bar has arrived.
-                    Gfx.Viewfinder(g, pill, Theme.Gold, Theme.DpiF(6), Theme.DpiF(1.5F))
                 End If
                 If Focused AndAlso ShowFocusCues AndAlso active Then
                     Using p As New Pen(Theme.OnInkMuted, 1) With {.DashStyle = Drawing2D.DashStyle.Dot}

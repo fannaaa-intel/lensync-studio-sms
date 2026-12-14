@@ -25,9 +25,17 @@ Namespace Drawers
             Width = Theme.Dpi(width96)
             AddHandler btnCancel.Click, Sub(s, e) CloseDrawer()
             AddHandler btnSave.Click, Sub(s, e) SaveClicked()
+            AddHandler btnSave.TextChanged, Sub(s, e) LayoutFooter()   ' "Save changes" needs more room than "Save"
             Body.AutoScroll = True
             _y = Theme.Dpi(4)
         End Sub
+
+        ''' <summary>A stray click beside the form must not throw away what was typed: Cancel, the X or Esc close it.</summary>
+        Protected Overrides ReadOnly Property ClosesOnOutsideClick As Boolean
+            Get
+                Return False
+            End Get
+        End Property
 
         Protected Property FooterHint As String
             Get
