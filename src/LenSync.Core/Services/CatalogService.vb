@@ -101,7 +101,9 @@ Namespace Services
                 Dim id = _repo.InsertPackage(clean, Entry(session, AuditActions.PackageCreated, "packages", Nothing, details))
                 Return Result(Of Integer).Success(id, "Package added.")
             End If
-            If _repo.GetPackage(p.PackageId) Is Nothing Then Return Result(Of Integer).Fail("That package no longer exists. Refresh the list.")
+            Dim stored = _repo.GetPackage(p.PackageId)
+            If stored Is Nothing Then Return Result(Of Integer).Fail("That package no longer exists. Refresh the list.")
+            clean.IsActive = stored.IsActive   ' only SetPackageActive changes it (v1.9)
             _repo.UpdatePackage(clean, Entry(session, AuditActions.PackageUpdated, "packages", p.PackageId, details))
             Return Result(Of Integer).Success(p.PackageId, "Package saved.")
         End Function
@@ -146,7 +148,9 @@ Namespace Services
                 Dim id = _repo.InsertAddon(clean, Entry(session, AuditActions.AddonCreated, "addons", Nothing, details))
                 Return Result(Of Integer).Success(id, "Add-on added.")
             End If
-            If _repo.GetAddon(a.AddonId) Is Nothing Then Return Result(Of Integer).Fail("That add-on no longer exists. Refresh the list.")
+            Dim stored = _repo.GetAddon(a.AddonId)
+            If stored Is Nothing Then Return Result(Of Integer).Fail("That add-on no longer exists. Refresh the list.")
+            clean.IsActive = stored.IsActive   ' only SetAddonActive changes it (v1.9)
             _repo.UpdateAddon(clean, Entry(session, AuditActions.AddonUpdated, "addons", a.AddonId, details))
             Return Result(Of Integer).Success(a.AddonId, "Add-on saved.")
         End Function

@@ -58,7 +58,6 @@ Namespace Views
 
             _inspector = New ServiceInspector(_canEdit)
             AddHandler _inspector.EditRequested, Sub(s, e) EditSelected()
-            AddHandler _inspector.ToggleActiveRequested, Sub(s, e) ToggleActive()
             UseDetailPanel(_inspector)
 
             tabKinds.AddTab("packages", "Packages", 0)
@@ -305,8 +304,10 @@ Namespace Views
                 AddHandler d.Saved, Sub(id)
                                         Toast(If(item Is Nothing, "Package added.", "Package saved."))
                                         LoadLists()
+                                        Svc.NotifyScheduleChanged(Me)   ' the Dashboard's free times use the shortest package
                                         dgvPackages.SelectWhere(Function(o) DirectCast(o, Package).PackageId = id)
                                     End Sub
+                AddHandler d.ActiveChanged, AddressOf ActiveChanged
                 _drawer = d
                 d.OpenIn(Me)
                 d.FocusFirst()
@@ -317,6 +318,7 @@ Namespace Views
                                         LoadLists()
                                         dgvAddons.SelectWhere(Function(o) DirectCast(o, Addon).AddonId = id)
                                     End Sub
+                AddHandler d.ActiveChanged, AddressOf ActiveChanged
                 _drawer = d
                 d.OpenIn(Me)
                 d.FocusFirst()
@@ -409,25 +411,11 @@ Namespace Views
                                    "One 1080 × 1080 PNG per active package, numbered like the cards.")
         End Sub
 
-        Private Sub ToggleActive()
-            Dim item = ActiveGrid.SelectedItem
-            If item Is Nothing Then Return
-            Dim r As Result = Nothing
-            Dim pkg = TryCast(item, Package)
-            If pkg IsNot Nothing Then
-                If pkg.IsActive AndAlso Not LsDialog.Confirm(FindForm(), $"Deactivate {pkg.Name}?", "It disappears from the booking form but stays in past appointments and reports. You can activate it again any time.", "Deactivate", "Cancel") Then Return
-                If Not TryRun(Sub() r = Svc.Catalog.SetPackageActive(User, pkg.PackageId, Not pkg.IsActive), "The package wasn't changed.") Then Return
-            Else
-                Dim a = DirectCast(item, Addon)
-                If a.IsActive AndAlso Not LsDialog.Confirm(FindForm(), $"Deactivate {a.Name}?", "It can no longer be added to new bookings. Past bookings keep it.", "Deactivate", "Cancel") Then Return
-                If Not TryRun(Sub() r = Svc.Catalog.SetAddonActive(User, a.AddonId, Not a.IsActive), "The add-on wasn't changed.") Then Return
-            End If
-            If Not r.Ok Then
-                LsDialog.Warning(FindForm(), "Not changed", r.Message)
-                Return
-            End If
-            If r.Message.Length > 0 Then Toast(r.Message)
+        ''' <summary>The edit drawer's switch changed the item: show it in the list, also when it is now deactivated.</summary>
+        Private Sub ActiveChanged(message As String)
+            If message.Length > 0 Then Toast(message)
             If Not chkInactive.Checked Then chkInactive.Checked = True Else LoadLists()
+            Svc.NotifyScheduleChanged(Me)
         End Sub
 
         Protected Overrides Sub Dispose(disposing As Boolean)
@@ -445,7 +433,7 @@ Namespace Views
 
     End Class
 
-    ''' <summary>Package or add-on details in the inspector, with Edit and Activate/Deactivate for the Owner.</summary>
+    ''' <summary>Package or add-on details in the inspector, with Edit for the Owner (Deactivate is in the edit drawer, v1.9).</summary>
     Public NotInheritable Class ServiceInspector
         Inherits Panel
 
@@ -455,11 +443,9 @@ Namespace Views
         Private _onPackages As Boolean = True
         Private _buffer As Integer
         Private ReadOnly btnEdit As New LsButton With {.Text = "Edit", .Kind = LsButtonKind.Primary, .Glyph = ChrW(&HE70F)}
-        Private ReadOnly btnToggle As New LsButton With {.Kind = LsButtonKind.Secondary}
         Private _buttonsTop As Integer
 
         Public Event EditRequested As EventHandler
-        Public Event ToggleActiveRequested As EventHandler
 
         Public Sub New(canEdit As Boolean)
             _canEdit = canEdit
@@ -467,34 +453,28 @@ Namespace Views
             BackColor = Theme.White
             Dock = DockStyle.Fill
             Controls.Add(btnEdit)
-            Controls.Add(btnToggle)
             AddHandler btnEdit.Click, Sub(s, e) RaiseEvent EditRequested(Me, EventArgs.Empty)
-            AddHandler btnToggle.Click, Sub(s, e) RaiseEvent ToggleActiveRequested(Me, EventArgs.Empty)
             ShowNothing(True)
         End Sub
 
         Public Sub ShowPackage(p As Package, bufferMin As Integer)
             _package = p : _addon = Nothing : _onPackages = True : _buffer = bufferMin
-            UpdateButtons(p.IsActive)
+            UpdateButtons()
         End Sub
 
         Public Sub ShowAddon(a As Addon)
             _addon = a : _package = Nothing : _onPackages = False
-            UpdateButtons(a.IsActive)
+            UpdateButtons()
         End Sub
 
         Public Sub ShowNothing(onPackages As Boolean)
             _package = Nothing : _addon = Nothing : _onPackages = onPackages
             btnEdit.Visible = False
-            btnToggle.Visible = False
             Invalidate()
         End Sub
 
-        Private Sub UpdateButtons(active As Boolean)
+        Private Sub UpdateButtons()
             btnEdit.Visible = _canEdit
-            btnToggle.Visible = _canEdit
-            btnToggle.Text = If(active, "Deactivate", "Activate")
-            btnToggle.Glyph = If(active, Glyphs.Cancel, Glyphs.Check)
             PerformLayout()
             Invalidate()
         End Sub
@@ -537,10 +517,7 @@ Namespace Views
             End If
             y += Theme.Dpi(18 + 28) + Gfx.MeasureParagraph(SchedulingText(), Theme.Small, InnerWidth).Height + Theme.Dpi(24)
             _buttonsTop = y
-            Dim gap = Theme.Dpi(8), h = Theme.Dpi(Theme.ButtonHeight)
-            Dim w = (InnerWidth - gap) \ 2
-            btnEdit.Bounds = New Rectangle(Pad, y, w, h)
-            btnToggle.Bounds = New Rectangle(Pad + w + gap, y, InnerWidth - w - gap, h)
+            btnEdit.Bounds = New Rectangle(Pad, y, InnerWidth, Theme.Dpi(Theme.ButtonHeight))
         End Sub
 
         Protected Overrides Sub OnPaint(e As PaintEventArgs)
@@ -590,8 +567,8 @@ Namespace Views
                 Dim note = "Only the Owner can change prices or activate and deactivate items."
                 Gfx.Paragraph(g, note, Theme.Hint, Theme.Slate, New Rectangle(Pad, _buttonsTop, InnerWidth, Theme.Dpi(40)))
             Else
-                Dim note = If(_package IsNot Nothing, "Packages are deactivated, never deleted. Inactive packages disappear from the booking form but stay in reports.",
-                              "Add-ons are deactivated, never deleted.")
+                Dim note = If(_package IsNot Nothing, "Packages are never deleted. Use Deactivate in Edit to hide one from the booking form; past appointments and reports keep it.",
+                              "Add-ons are never deleted. Use Deactivate in Edit to hide one from new bookings.")
                 Gfx.Paragraph(g, note, Theme.Hint, Theme.Slate, New Rectangle(Pad, _buttonsTop + Theme.Dpi(Theme.ButtonHeight + 14), InnerWidth, Theme.Dpi(60)))
             End If
         End Sub

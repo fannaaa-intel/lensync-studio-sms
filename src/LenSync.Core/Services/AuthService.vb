@@ -136,6 +136,19 @@ Namespace Services
             Return Result.Success()
         End Function
 
+        ''' <summary>
+        ''' Checks the signed-in Owner's own password before a sensitive change (v1.9). Staff are always refused.
+        ''' The prompt limits the tries, so the sign-in counters aren't touched.
+        ''' </summary>
+        Public Function ConfirmOwner(session As SessionUser, password As String) As Result
+            If session Is Nothing Then Return Result.Fail("Sign in again.")
+            If String.IsNullOrEmpty(password) Then Return Result.Fail("Enter your password.")
+            Dim user = _users.FindById(session.UserId)
+            If user Is Nothing OrElse Not user.IsActive OrElse user.Role <> UserRole.Owner Then Return Result.Fail("Only the Owner can do this.")
+            If Not PasswordHasher.Verify(password, user.PasswordHash) Then Return Result.Fail("That password isn't right.")
+            Return Result.Success()
+        End Function
+
         Public Sub RecordLock(session As SessionUser, idleMinutes As Integer)
             If session Is Nothing Then Return
             _audit.Record(session.UserId, AuditActions.ScreenLocked, "users", session.UserId,

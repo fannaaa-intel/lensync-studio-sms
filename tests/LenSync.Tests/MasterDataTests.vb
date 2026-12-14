@@ -253,6 +253,10 @@ Public Class CatalogServiceTests
         Assert.AreEqual(0, _svc.ListPackages(False).Count)
         Assert.AreEqual(1, _svc.ListPackages(True).Count)
         Assert.AreEqual(AuditActions.PackageDeactivated, _repo.Audits.Last().Action)
+        Dim edit = Family()
+        edit.PackageId = 1
+        Assert.IsTrue(_svc.SavePackage(Sessions.Owner, edit).Ok)
+        Assert.IsFalse(_repo.GetPackage(1).IsActive, "Saving edits never turns a package back on or off.")
     End Sub
 
     <TestMethod>

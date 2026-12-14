@@ -11,6 +11,55 @@ Imports LenSync.Core.Services
 Namespace Drawers
 
     ''' <summary>
+    ''' The Deactivate switch of the package and add-on edit drawers (v1.9, client). Turning it on asks for the Owner's
+    ''' password and takes effect at once; turning it off offers the item again. Edits still in the form are untouched.
+    ''' </summary>
+    Friend NotInheritable Class DeactivateToggle
+        Inherits LsToggle
+
+        Private ReadOnly _svc As AppServices
+        Private ReadOnly _user As SessionUser
+        Private ReadOnly _name As String
+        Private ReadOnly _isPackage As Boolean
+        Private ReadOnly _apply As Func(Of Boolean, Result)
+
+        ''' <summary>The item was activated or deactivated; the message is for the toast.</summary>
+        Public Event Changed(message As String)
+
+        ''' <param name="apply">Saves the new state (True = active) and returns the service's answer.</param>
+        Public Sub New(svc As AppServices, user As SessionUser, name As String, isPackage As Boolean, isActive As Boolean, apply As Func(Of Boolean, Result))
+            _svc = svc
+            _user = user
+            _name = name
+            _isPackage = isPackage
+            _apply = apply
+            Text = If(isPackage, "Deactivate this package", "Deactivate this add-on")
+            Detail = "Hides it from new bookings. Past appointments and reports keep it."
+            Checked = Not isActive
+            AddHandler ToggleRequested, Sub(s, e) Ask()
+        End Sub
+
+        Private Sub Ask()
+            Dim activate = Checked
+            If Not activate AndAlso Not PasswordPrompt.Ask(FindForm(), _svc, _user, $"Deactivate {_name}?",
+                    $"It {If(_isPackage, "can no longer be booked", "can no longer be added to new bookings")}. You can turn it back on any time. Enter your password to continue.", "Deactivate") Then Return
+            Try
+                Dim r = _apply(activate)
+                If Not r.Ok Then
+                    LsDialog.Warning(FindForm(), "Not changed", r.Message)
+                    Return
+                End If
+                Checked = Not activate
+                RaiseEvent Changed(r.Message)
+            Catch ex As Exception
+                AppLog.Error("Changing an item's active state failed.", ex)
+                LsDialog.Error(FindForm(), "Nothing was changed.", "LenSync couldn't reach the database.")
+            End Try
+        End Sub
+
+    End Class
+
+    ''' <summary>
     ''' Add or edit a package (PLAN.md §6.3; v1.7 adds what the poster shows: enhanced photos, soft copy of all raw
     ''' photos and a poster photo). Owner only; the service checks the role again.
     ''' </summary>
@@ -32,11 +81,12 @@ Namespace Drawers
         Private ReadOnly chkRaw As New LsCheck With {.Text = "Soft copy of all raw photos", .Checked = True}
         Private ReadOnly txtDescription As New LsInput With {.LabelText = "Description (optional)", .MaxLength = 1000, .Multiline = True, .BoxHeight96 = 84}
         Private ReadOnly pckPhoto As New PhotoPicker()
-        Private ReadOnly chkActive As New LsCheck With {.Text = "Active (can be booked)", .Checked = True}
         Private _photo As Byte()
         Private _photoChanged As Boolean
 
         Public Event Saved(packageId As Integer)
+        ''' <summary>Activated or deactivated with the switch; the drawer stays open.</summary>
+        Public Event ActiveChanged(message As String)
 
         Public Sub New(svc As AppServices, user As SessionUser, existing As Package)
             MyBase.New(500)
@@ -64,7 +114,6 @@ Namespace Drawers
             txtEnhanced.Text = p.EnhancedPhotos.ToString()
             chkRaw.Checked = p.RawSoftcopy
             txtDescription.Text = p.Description
-            chkActive.Checked = p.IsActive
             If existing IsNot Nothing AndAlso existing.HasPhoto Then
                 Try
                     _photo = _svc.Catalog.GetPackagePhoto(existing.PackageId)
@@ -85,7 +134,12 @@ Namespace Drawers
             Stack(txtDescription)
             Section("Poster photo")
             Stack(pckPhoto, 12)
-            Stack(chkActive, 12)
+            If existing IsNot Nothing Then
+                Section("Availability")
+                Dim tgl As New DeactivateToggle(svc, user, existing.Name, True, existing.IsActive, Function(active) _svc.Catalog.SetPackageActive(_user, _id, active))
+                AddHandler tgl.Changed, Sub(message) RaiseEvent ActiveChanged(message)
+                Stack(tgl, 12)
+            End If
 
             AddHandler pckPhoto.ChooseRequested, Sub(s, e) ChoosePhoto()
             AddHandler pckPhoto.RemoveRequested, Sub(s, e) RemovePhoto()
@@ -148,7 +202,7 @@ Namespace Drawers
                 .DurationMin = duration, .PaxIncluded = pax,
                 .PaxMax = If(txtPaxMax.Text.Trim().Length = 0, CType(Nothing, Integer?), paxMax),
                 .BackdropsIncluded = backdrops, .PrintsIncluded = prints, .EnhancedPhotos = enhanced, .RawSoftcopy = chkRaw.Checked,
-                .Description = txtDescription.Text, .IsActive = chkActive.Checked,
+                .Description = txtDescription.Text,
                 .Photo = _photo, .PhotoChanged = _photoChanged}
             Try
                 Dim r = _svc.Catalog.SavePackage(_user, p)
@@ -274,9 +328,10 @@ Namespace Drawers
         Private ReadOnly txtUnit As New LsInput With {.LabelText = "Unit", .Required = True, .MaxLength = 20, .HintText = "each, person, print, pack…"}
         Private ReadOnly txtPrice As New LsInput With {.LabelText = "Price per unit (₱)", .Required = True, .MaxLength = 12}
         Private ReadOnly txtExtra As New LsInput With {.LabelText = "Extra minutes per unit", .MaxLength = 3, .HintText = "0 if it adds no time"}
-        Private ReadOnly chkActive As New LsCheck With {.Text = "Active (can be added to bookings)", .Checked = True}
 
         Public Event Saved(addonId As Integer)
+        ''' <summary>Activated or deactivated with the switch; the drawer stays open.</summary>
+        Public Event ActiveChanged(message As String)
 
         Public Sub New(svc As AppServices, user As SessionUser, existing As Addon)
             MyBase.New(440)
@@ -294,12 +349,16 @@ Namespace Drawers
             End If
             txtUnit.Text = a.UnitLabel
             txtExtra.Text = a.ExtraMin.ToString()
-            chkActive.Checked = a.IsActive
             Section("Add-on")
             Stack(txtName)
             StackRow(txtUnit, txtPrice)
             Stack(txtExtra)
-            Stack(chkActive, 12)
+            If existing IsNot Nothing Then
+                Section("Availability")
+                Dim tgl As New DeactivateToggle(svc, user, existing.Name, False, existing.IsActive, Function(active) _svc.Catalog.SetAddonActive(_user, _id, active))
+                AddHandler tgl.Changed, Sub(message) RaiseEvent ActiveChanged(message)
+                Stack(tgl, 12)
+            End If
         End Sub
 
         Public Sub FocusFirst()
@@ -317,7 +376,7 @@ Namespace Drawers
                 ShowError("Enter a whole number of minutes.", txtExtra)
                 Return
             End If
-            Dim a As New Addon With {.AddonId = _id, .Name = txtName.Text, .UnitLabel = txtUnit.Text, .Price = price, .ExtraMin = extra, .IsActive = chkActive.Checked}
+            Dim a As New Addon With {.AddonId = _id, .Name = txtName.Text, .UnitLabel = txtUnit.Text, .Price = price, .ExtraMin = extra}
             Try
                 Dim r = _svc.Catalog.SaveAddon(_user, a)
                 If Not r.Ok Then

@@ -89,6 +89,7 @@
     <Compile Include="Kit\LsSteps.vb" />
     <Compile Include="Kit\LsText.vb" />
     <Compile Include="Kit\LsToast.vb" />
+    <Compile Include="Kit\LsToggle.vb" />
     <Compile Include="Kit\Theme.vb" />
     <Compile Include="Shell\AppServices.vb" />
     <Compile Include="Shell\BrandPanel.vb" />
@@ -161,6 +162,9 @@
     <Compile Include="Views\SettingsAdminPages.vb" />
     <Compile Include="Drawers\StaffDrawer.vb" />
     <Compile Include="Shell\TempPasswordForm.vb">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="Shell\PasswordPrompt.vb">
       <SubType>Form</SubType>
     </Compile>
     <Compile Include="Shell\LockScreenForm.vb">

@@ -33,7 +33,7 @@ Screen size: check at least once with the window at 1280 × 720 (restore the win
 
 **2. "Deactivate / Activate" wording**
 - [ ] Settings → Staff: select the Staff account → **Deactivate** → confirm. The list says **Deactivated**. Sign out and try to sign in as that user: the message says the account is deactivated. Sign back in as Owner and **Activate** it.
-- [ ] Services → Table view: select an add-on or package → **Deactivate**; tick **Show deactivated** to see it greyed with "Deactivated"; **Activate** it again.
+- [ ] Services → Edit an add-on or package → turn on **Deactivate** → enter the Owner password (a wrong one changes nothing); tick **Show deactivated** to see it greyed with "Deactivated"; turn the switch off to offer it again (v1.9).
 - [ ] Settings → Email (once set up): the button reads **Deactivate** / **Activate**, not "Turn off / Turn on".
 
 **3. Full dates with the year**

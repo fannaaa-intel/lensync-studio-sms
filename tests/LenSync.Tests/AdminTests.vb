@@ -132,6 +132,16 @@ Public Class StaffServiceTests
         Assert.IsFalse(auth.Unlock(_owner, "lensync26").Ok, "a turned-off account can't unlock")
     End Sub
 
+    <TestMethod>
+    Public Sub ConfirmOwner_NeedsTheOwnersOwnPassword()
+        Dim auth As New AuthService(_users, New FakeAudit())
+        Assert.IsTrue(auth.ConfirmOwner(_owner, "lensync26").Ok)
+        Assert.IsFalse(auth.ConfirmOwner(_owner, "wrong-pass1").Ok)
+        Assert.IsFalse(auth.ConfirmOwner(_owner, "").Ok)
+        Dim desk = SessionUser.FromUser(_users.FindByUsername("desk"))
+        Assert.IsFalse(auth.ConfirmOwner(desk, "frontdesk1").Ok, "Staff are refused even with their right password.")
+    End Sub
+
 End Class
 
 ''' <summary>The six reports (PLAN.md §6.6), built from fake rows.</summary>
