@@ -1,5 +1,5 @@
 -- =====================================================================================
--- LenSync · migration 004 · v1.6 → v1.7 (phase 6: terms and conditions on the slip)
+-- LenSync · migration 006 · v1.6 → v1.7 (phase 6: terms and conditions on the slip)
 -- Adds:
 --   studio_profile.terms_text  TEXT, NULL   (the Owner's own terms; NULL = the standard text)
 -- Existing studios keep NULL, so their slips print the standard terms until the Owner edits them in
@@ -7,7 +7,7 @@
 -- (SchemaRepository.Upgrade) the first time it connects to an older database.
 -- Safe to run again: the column is added only if missing.
 -- Runs on MariaDB 10.4 (XAMPP) and MySQL 8.
---   C:\xampp\mysql\bin\mysql.exe -u root -p < database\migrations\004_v1.7_slip_terms.sql
+--   C:\xampp\mysql\bin\mysql.exe -u root -p < database\migrations\2026-12-10\006_v1.7_slip_terms.sql
 -- =====================================================================================
 
 USE lensync_sms_db;

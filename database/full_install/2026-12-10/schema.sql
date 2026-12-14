@@ -1,5 +1,6 @@
 -- =====================================================================================
 -- LenSync · schema.sql · Sprint 1 · PLAN.md §12 (v1.2)
+-- VERSION 2026-12-10 (v1.7, includes migrations 001-006). Which file to import: see database/README.md
 -- Runs on MariaDB 10.4 (XAMPP) and MySQL 8. Safe to run again: every table uses IF NOT EXISTS.
 --
 -- By hand (phpMyAdmin → Import, or the mysql client):   mysql -u root -p < schema.sql
@@ -10,12 +11,12 @@
 -- v1.4: users.email and password_resets (emailed reset codes). An older database gets them automatically
 -- (SchemaRepository.Upgrade), or run by hand:  ALTER TABLE users ADD COLUMN email VARCHAR(120) NULL AFTER full_name;
 -- v1.5: no photographers (the studio has none): no photographers table, no appointments.photographer_id.
--- An older database keeps them, unused, until migrations/002_v1.5_remove_photographers.sql is run.
+-- An older database keeps them, unused, until migrations/2026-12-09/002_v1.5_remove_photographers.sql is run.
 -- v1.6: daily session limits: studio_profile.max_sessions_per_day and day_limits. An older database gets them
--- automatically (SchemaRepository.Upgrade), or run migrations/003_v1.6_daily_limits.sql.
+-- automatically (SchemaRepository.Upgrade), or run migrations/2026-12-10/003_v1.6_daily_limits.sql.
 -- v1.7: four statuses (Pending, Completed, Cancelled, Rescheduled), package poster columns and
 -- studio_profile.terms_text (slip terms). An older database gets them automatically, or run the
--- migrations/004_v1.7_*.sql scripts.
+-- migrations/2026-12-10/ scripts 004 to 006.
 -- Collation utf8mb4_unicode_ci everywhere (exists on both engines; VERIFY S1).
 -- =====================================================================================
 

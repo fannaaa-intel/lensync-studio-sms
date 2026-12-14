@@ -8,7 +8,7 @@
 -- (SchemaRepository.Upgrade) the first time it connects to an older database.
 -- Safe to run again: the UPDATEs then change nothing and MODIFY sets the same definition.
 -- Runs on MariaDB 10.4 (XAMPP) and MySQL 8.
---   C:\xampp\mysql\bin\mysql.exe -u root -p < database\migrations\004_v1.7_four_statuses.sql
+--   C:\xampp\mysql\bin\mysql.exe -u root -p < database\migrations\2026-12-10\004_v1.7_four_statuses.sql
 -- =====================================================================================
 
 USE lensync_sms_db;

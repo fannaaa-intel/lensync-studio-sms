@@ -105,11 +105,11 @@
   </ItemGroup>
   <ItemGroup>
     <!-- The scripts live in the repo's top-level database\ folder (easy to copy to another PC); the app embeds them from there. -->
-    <EmbeddedResource Include="..\..\database\schema.sql">
+    <EmbeddedResource Include="..\..\database\full_install\2026-12-10\schema.sql">
       <Link>Data\schema.sql</Link>
       <LogicalName>LenSync.Core.schema.sql</LogicalName>
     </EmbeddedResource>
-    <EmbeddedResource Include="..\..\database\seed.sql">
+    <EmbeddedResource Include="..\..\database\full_install\2026-12-10\seed.sql">
       <Link>Data\seed.sql</Link>
       <LogicalName>LenSync.Core.seed.sql</LogicalName>
     </EmbeddedResource>

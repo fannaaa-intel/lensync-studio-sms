@@ -13,7 +13,7 @@
 -- Update LenSync on every PC first: an older LenSync still reads the photographers table.
 -- Safe to run again: each step checks information_schema first.
 -- Runs on MariaDB 10.4 (XAMPP) and MySQL 8.
---   C:\xampp\mysql\bin\mysql.exe -u root -p < database\migrations\002_v1.5_remove_photographers.sql
+--   C:\xampp\mysql\bin\mysql.exe -u root -p < database\migrations\2026-12-09\002_v1.5_remove_photographers.sql
 -- =====================================================================================
 
 USE lensync_sms_db;

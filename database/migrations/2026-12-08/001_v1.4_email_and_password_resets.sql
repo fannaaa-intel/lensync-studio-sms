@@ -5,7 +5,7 @@
 -- (SchemaRepository.Upgrade) the first time it connects to an older database.
 -- Safe to run again: the column is added only if missing, the table uses IF NOT EXISTS.
 -- Runs on MariaDB 10.4 (XAMPP) and MySQL 8.
---   C:\xampp\mysql\bin\mysql.exe -u root -p < database\migrations\001_v1.4_email_and_password_resets.sql
+--   C:\xampp\mysql\bin\mysql.exe -u root -p < database\migrations\2026-12-08\001_v1.4_email_and_password_resets.sql
 -- =====================================================================================
 
 USE lensync_sms_db;

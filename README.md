@@ -41,10 +41,10 @@ Pick **one** of these:
 
 - **From LenSync (easiest).** On first run, the *Database connection* screen tests the server. If `lensync_sms_db` is missing or empty, press **Create tables**. This runs the scripts below. It needs a user that may create databases (XAMPP's `root` with no password).
 - **By hand.** Open phpMyAdmin (`http://localhost/phpmyadmin`, which needs Apache running) → *Import*, then import in this order:
-  1. `database/schema.sql`
-  2. `database/seed.sql` (the starting price list: 7 packages, 7 add-ons)
+  1. `database/full_install/2026-12-10/schema.sql`
+  2. `database/full_install/2026-12-10/seed.sql` (the starting price list: 7 packages, 7 add-ons)
 
-  Or with the command line: `C:\xampp\mysql\bin\mysql.exe -u root < database\schema.sql`, then the same for `seed.sql`.
+  Or with the command line: `C:\xampp\mysql\bin\mysql.exe -u root < database\full_install\2026-12-10\schema.sql`, then the same for `seed.sql`.
 
   Upgrading an older database or moving data to another laptop: see [`database/README.md`](database/README.md).
 

@@ -1,5 +1,5 @@
 -- =====================================================================================
--- LenSync · migration 004 · v1.6 → v1.7 (phase 5: packages as marketing cards)
+-- LenSync · migration 005 · v1.6 → v1.7 (phase 5: packages as marketing cards)
 -- Adds what a package poster shows:
 --   packages.enhanced_photos  TINYINT UNSIGNED, default 0   (edited photos included)
 --   packages.raw_softcopy     TINYINT(1), default 1         (soft copy of all raw photos)
@@ -9,7 +9,7 @@
 -- Nothing is deleted. The app also does this by itself (SchemaRepository.Upgrade) the first time it
 -- connects to an older database. Safe to run again: each column is added only if missing.
 -- Runs on MariaDB 10.4 (XAMPP) and MySQL 8.
---   C:\xampp\mysql\bin\mysql.exe -u root -p < database\migrations\004_v1.7_package_cards.sql
+--   C:\xampp\mysql\bin\mysql.exe -u root -p < database\migrations\2026-12-10\005_v1.7_package_cards.sql
 -- =====================================================================================
 
 USE lensync_sms_db;
