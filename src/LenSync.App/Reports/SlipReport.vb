@@ -120,8 +120,19 @@ Namespace Reports
             End Try
         End Function
 
-        ''' <summary>LenSync's aperture mark on an Ink square, used on the slip when the studio has no logo.</summary>
+        ''' <summary>
+        ''' The LenSync logo (Assets\logo.png), used on the slip when the studio has no logo. Falls back to the drawn
+        ''' aperture mark on an Ink square if the embedded file cannot be read.
+        ''' </summary>
         Public Shared Function MarkPng() As Byte()
+            Using s = GetType(SlipReport).Assembly.GetManifestResourceStream("LenSync.App.logo.png")
+                If s IsNot Nothing Then
+                    Using ms As New MemoryStream()
+                        s.CopyTo(ms)
+                        Return ms.ToArray()
+                    End Using
+                End If
+            End Using
             Using bmp As New Bitmap(256, 256)
                 Using g = Graphics.FromImage(bmp)
                     Gfx.HighQuality(g)
