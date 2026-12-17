@@ -66,14 +66,14 @@ Or open `LenSync.sln` in Visual Studio, set **LenSync.App** as the startup proje
 
 Every main window opens full window (maximized).
 
-1. **Database connection.** Enter the server (`localhost`), port (`3306`, or `3307` if you moved it), database (`lensync_sms_db`), user (`root`) and password (blank on XAMPP). Press **Test connection**.
-   - *Doesn't exist yet / empty* → **Create tables**.
-   - *Ready* → **Save and continue**. The settings go to `%ProgramData%\LenSync\lensync.config`. The password is encrypted with Windows DPAPI for this PC.
+1. **Database connection.** Enter the server (`localhost`), port (`3306`, or `3307` if you moved it), database (`lensync_sms_db`), user (`root`) and password (blank on XAMPP). Press **Save and continue**: LenSync checks the server and the database first.
+   - *Doesn't exist yet / empty* → **Create tables**, then **Save and continue** again.
+   - *Ready* → the settings are saved to `%ProgramData%\LenSync\lensync.config`. The password is encrypted with Windows DPAPI for this PC.
 2. **First-run setup** (only while there is no Owner): studio profile → business hours → Owner account → done. You're signed in as the Owner straight away.
 3. **Sign in** on later runs. Five wrong passwords lock the account for five minutes. Accounts flagged *must change password* are asked for a new one right after signing in.
 4. **Shell.** The sidebar on the left has the modules (**Collapse menu** at its foot shrinks it to icons). Your name at the foot of the sidebar opens *My account* (change password, lock screen, sign out). Shortcuts: `Ctrl+1`…`Ctrl+6` switch modules (Dashboard, Clients, Appointments, Services, Reports, Settings), `Ctrl+N` new appointment, `Ctrl+F` search, `F5` refreshes, `Ctrl+L` locks, `Esc` closes the drawer.
 
-To point a PC at another server later, use **Connection settings** on the sign-in screen.
+The sign-in screen has no connection settings. If LenSync can't reach the database at start-up, the connection screen opens on its own; to point a PC at another server, edit or delete `%ProgramData%\LenSync\lensync.config` and restart LenSync.
 
 ## 6. Tests
 

@@ -10,10 +10,10 @@ Imports LenSync.Core.Services
 Namespace Shell
 
     ''' <summary>
-    ''' Database connection screen (PLAN.md §6.7). Works before anyone signs in. Test connection checks the
-    ''' server, the database and the tables; Create tables runs the embedded schema when the database is
-    ''' empty; Save and continue writes lensync.config with the password DPAPI-encrypted.
-    ''' Save is enabled only after a successful test of exactly the values on screen.
+    ''' Database connection screen (PLAN.md §6.7). Works before anyone signs in. Save and continue checks the
+    ''' server, the database and the tables for the values on screen and, when they're usable, writes
+    ''' lensync.config with the password DPAPI-encrypted. Create tables appears when that check finds an empty
+    ''' database, and runs the embedded schema. There is no separate Test connection step.
     ''' </summary>
     Public NotInheritable Class ConnectionForm
         Inherits EntryForm
@@ -30,11 +30,11 @@ Namespace Shell
         Private ReadOnly txtUser As New LsInput With {.LabelText = "User", .Required = True, .MaxLength = 80}
         Private ReadOnly txtPassword As New LsInput With {.LabelText = "Password", .IsPassword = True, .MaxLength = 128, .HintText = "Stored encrypted with Windows DPAPI. Never shown or logged."}
         Private ReadOnly pnlButtons As New Panel()
-        Private ReadOnly btnTest As New LsButton With {.Text = "Test connection", .Kind = LsButtonKind.Secondary, .Glyph = Glyphs.Network}
         Private ReadOnly btnInstall As New LsButton With {.Text = "Create tables", .Kind = LsButtonKind.Secondary, .Glyph = Glyphs.Add, .Visible = False}
         Private ReadOnly btnCancel As New LsButton With {.Text = "Cancel", .Kind = LsButtonKind.Ghost}
-        Private ReadOnly btnSave As New LsButton With {.Text = "Save and continue", .Kind = LsButtonKind.Primary, .Enabled = False}
+        Private ReadOnly btnSave As New LsButton With {.Text = "Save and continue", .Kind = LsButtonKind.Primary}
 
+        ''' <summary>The values the last check ran on; Create tables acts on these.</summary>
         Private _tested As ConnectionSettings
         Private _probe As ConnectionProbe
 
@@ -45,7 +45,7 @@ Namespace Shell
             _service = service
             _firstRun = firstRun
             Text = "LenSync · Database connection"
-            ColumnWidth96 = 580   ' room for Test · Create tables · Exit · Save on one row
+            ColumnWidth96 = 580   ' room for Create tables · Exit · Save on one row
             Brand.Tagline = "LenSync keeps the studio's appointments in one database. Every front-desk PC connects to the same server."
 
             lblIntro = LsText.Para("LenSync needs the studio database before anyone can sign in. These settings are saved in lensync.config on this PC.")
@@ -60,7 +60,6 @@ Namespace Shell
             For Each inp In {txtHost, txtPort, txtDatabase, txtUser, txtPassword}
                 AddHandler inp.ValueChanged, AddressOf FieldsChanged
             Next
-            AddHandler btnTest.Click, AddressOf TestClicked
             AddHandler btnInstall.Click, AddressOf InstallClicked
             AddHandler btnSave.Click, AddressOf SaveClicked
             AddHandler btnCancel.Click, Sub(sender, e)
@@ -71,12 +70,12 @@ Namespace Shell
 
             pnlButtons.Height = Theme.Dpi(Theme.ButtonHeight)
             pnlButtons.BackColor = Theme.White
-            pnlButtons.Controls.AddRange({btnTest, btnInstall, btnCancel, btnSave})
+            pnlButtons.Controls.AddRange({btnInstall, btnCancel, btnSave})
             AddHandler pnlButtons.Resize, Sub(sender, e) LayoutButtons()
 
             If problem IsNot Nothing Then ShowProbe(problem)
             BuildColumn()
-            ActiveControl = If(problem IsNot Nothing AndAlso problem.State = ConnectionState.AccessDenied, CType(txtPassword, Control), btnTest)
+            ActiveControl = If(problem IsNot Nothing AndAlso problem.State = ConnectionState.AccessDenied, CType(txtPassword, Control), btnSave)
         End Sub
 
         Private Sub BuildColumn()
@@ -95,15 +94,13 @@ Namespace Shell
 
         Private Sub LayoutButtons()
             Dim h = pnlButtons.Height
-            btnTest.Width = btnTest.PreferredWidth()
-            btnTest.Location = New Point(0, 0)
             btnSave.Width = btnSave.PreferredWidth()
             btnSave.Location = New Point(pnlButtons.Width - btnSave.Width, 0)
             btnCancel.Width = btnCancel.PreferredWidth() - Theme.Dpi(20)
             btnCancel.Location = New Point(btnSave.Left - btnCancel.Width - Theme.Dpi(8), 0)
             btnInstall.Width = btnInstall.PreferredWidth()
-            btnInstall.Location = New Point(btnTest.Right + Theme.Dpi(10), 0)
-            For Each b In {btnTest, btnInstall, btnCancel, btnSave}
+            btnInstall.Location = New Point(0, 0)
+            For Each b In {btnInstall, btnCancel, btnSave}
                 b.Height = h
             Next
         End Sub
@@ -135,26 +132,11 @@ Namespace Shell
         End Function
 
         Private Sub FieldsChanged(sender As Object, e As EventArgs)
-            ' Any edit means the last test no longer describes what's on screen.
+            ' Any edit means the last check no longer describes what's on screen.
             If _tested IsNot Nothing Then
                 _tested = Nothing
-                btnSave.Enabled = False
                 btnInstall.Visible = False
             End If
-        End Sub
-
-        Private Async Sub TestClicked(sender As Object, e As EventArgs)
-            Dim s As ConnectionSettings = Nothing
-            If Not ReadFields(s) Then Return
-            SetBusy(True, btnTest, "Testing…")
-            Try
-                Dim probe = Await Task.Run(Function() _service.Probe(s))
-                If IsDisposed Then Return
-                _tested = s
-                ShowProbe(probe)
-            Finally
-                If Not IsDisposed Then SetBusy(False, btnTest)
-            End Try
         End Sub
 
         Private Async Sub InstallClicked(sender As Object, e As EventArgs)
@@ -181,14 +163,30 @@ Namespace Shell
             End Try
         End Sub
 
-        Private Sub SaveClicked(sender As Object, e As EventArgs)
-            If _tested Is Nothing OrElse _probe Is Nothing OrElse Not _probe.CanContinue Then Return
-            Dim result = _service.Save(_tested)
+        Private Async Sub SaveClicked(sender As Object, e As EventArgs)
+            If btnSave.IsBusy Then Return
+            Dim s As ConnectionSettings = Nothing
+            If Not ReadFields(s) Then Return
+            ' Check exactly the values on screen before saving them.
+            Dim probe As ConnectionProbe
+            SetBusy(True, btnSave, "Connecting…")
+            Try
+                probe = Await Task.Run(Function() _service.Probe(s))
+            Finally
+                If Not IsDisposed Then SetBusy(False, btnSave)
+            End Try
+            If IsDisposed Then Return
+            _tested = s
+            If Not probe.CanContinue Then
+                ShowProbe(probe)
+                Return
+            End If
+            Dim result = _service.Save(s)
             If Not result.Ok Then
                 LsDialog.Error(Me, "The settings weren't saved.", result.Message)
                 Return
             End If
-            _SavedSettings = _tested
+            _SavedSettings = s
             DialogResult = DialogResult.OK
             Close()
         End Sub
@@ -203,14 +201,9 @@ Namespace Shell
             End Select
             ntcResult.ShowMessage(kind, probe.Title, probe.Detail)
             btnInstall.Visible = probe.CanInstall AndAlso _tested IsNot Nothing
-            btnSave.Enabled = probe.CanContinue AndAlso _tested IsNot Nothing
             If probe.State = ConnectionState.AccessDenied Then txtPassword.SetError("Check the user and password.", shake:=False)
             BuildColumn()
-            If btnSave.Enabled Then
-                btnSave.Focus()
-            ElseIf btnInstall.Visible Then
-                btnInstall.Focus()
-            End If
+            If btnInstall.Visible Then btnInstall.Focus() Else btnSave.Focus()
         End Sub
 
         Private Sub SetBusy(busy As Boolean, button As LsButton, Optional text As String = Nothing)
@@ -218,8 +211,8 @@ Namespace Shell
             For Each c In {txtHost, txtPort, txtDatabase, txtUser, txtPassword}
                 c.Enabled = Not busy
             Next
-            For Each b In {btnTest, btnInstall, btnSave}
-                If b IsNot button Then b.Enabled = Not busy AndAlso (b IsNot btnSave OrElse (_probe IsNot Nothing AndAlso _probe.CanContinue AndAlso _tested IsNot Nothing))
+            For Each b In {btnInstall, btnSave}
+                If b IsNot button Then b.Enabled = Not busy
             Next
             UseWaitCursor = busy
         End Sub

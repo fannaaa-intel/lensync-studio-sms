@@ -7,7 +7,7 @@ Imports MySqlConnector
 
 Namespace Data
 
-    ''' <summary>What the connection test found on the server.</summary>
+    ''' <summary>What the connection check found on the server.</summary>
     Public Class SchemaInfo
         Public Property ServerVersion As String = String.Empty
         Public Property DatabaseExists As Boolean

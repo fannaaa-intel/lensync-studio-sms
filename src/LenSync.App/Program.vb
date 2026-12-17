@@ -86,9 +86,6 @@ Public Module Program
                         Select Case l.ExitReason
                             Case LoginExit.SignedIn
                                 user = l.SignedInUser
-                            Case LoginExit.OpenConnectionSettings
-                                showConnection = True
-                                Exit Do
                             Case Else
                                 Return
                         End Select

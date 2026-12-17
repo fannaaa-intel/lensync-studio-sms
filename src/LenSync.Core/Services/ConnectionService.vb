@@ -138,10 +138,10 @@ Namespace Services
                     .Title = $"Can't reach {where}.",
                     .Detail = "Check that MySQL is running in the XAMPP Control Panel on the server PC, the port is right, and both PCs are on the same network."}
             Catch ex As Exception
-                AppLog.Error("Connection test failed.", ex)
+                AppLog.Error("Connection check failed.", ex)
                 Return New ConnectionProbe With {
                     .State = ConnectionState.Failed,
-                    .Title = "The connection test failed.",
+                    .Title = "LenSync couldn't connect.",
                     .Detail = ex.Message}
             End Try
         End Function

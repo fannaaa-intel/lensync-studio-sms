@@ -14,7 +14,6 @@ Namespace Shell
 
     Public Enum LoginExit
         SignedIn
-        OpenConnectionSettings
         Quit
     End Enum
 
@@ -48,7 +47,6 @@ Namespace Shell
         Private ReadOnly lnkForgot As New LsLink With {.Text = "Forgot password?"}
         Private ReadOnly ntcMessage As New LsNotice()
         Private ReadOnly btnLogIn As New LsButton With {.Text = "Log in", .Kind = LsButtonKind.Primary, .Glyph = Glyphs.Forward, .GlyphAfter = True}
-        Private ReadOnly lnkConnection As New LsLink With {.Text = "Connection settings", .Glyph = Glyphs.Settings}
         Private ReadOnly tmrShake As New Timer With {.Interval = Theme.FrameMs}
         Private _shakeStart As DateTime
         Private _subtitleTop As Integer
@@ -78,7 +76,7 @@ Namespace Shell
             chkRemember.Width = Gfx.MeasureLine(chkRemember.Text, chkRemember.Font).Width + Theme.Dpi(34)
             ntcMessage.HideMessage()
             pnlForm.Controls.AddRange(New Control() {lblUser, lblCaps, txtUsername, lblPass, txtPassword, chkRemember, lnkForgot, ntcMessage, btnLogIn})
-            pnlPane.Controls.AddRange(New Control() {pnlForm, lnkConnection})
+            pnlPane.Controls.Add(pnlForm)
             Controls.Add(pnlPane)
             Controls.Add(_brand)
             SetDoubleBuffered(pnlForm)
@@ -94,10 +92,6 @@ Namespace Shell
 
             AddHandler btnLogIn.Click, AddressOf LogInClicked
             AddHandler lnkForgot.Click, Sub(s, e) ForgotClicked()
-            AddHandler lnkConnection.Click, Sub(s, e)
-                                                ExitReason = LoginExit.OpenConnectionSettings
-                                                Close()
-                                            End Sub
             AddHandler txtUsername.ValueChanged, Sub(s, e) HideStaleError()
             AddHandler txtPassword.ValueChanged, Sub(s, e) HideStaleError()
             AddHandler txtPassword.InnerBox.KeyUp, Sub(s, e) UpdateCaps()
@@ -169,8 +163,6 @@ Namespace Shell
             Dim top = Math.Max(Theme.Dpi(60), (usable - resting) \ 2)
             Dim left = Math.Max(Theme.Dpi(28), (pnlPane.Width - fw) \ 2)
             If Not tmrShake.Enabled Then pnlForm.Bounds = New Rectangle(left, top, fw, y) Else pnlForm.Size = New Size(fw, y)
-            ' Under the window buttons (v1.6), not beside them.
-            lnkConnection.Location = New Point(pnlPane.Width - lnkConnection.Width - Theme.Dpi(28), Theme.Dpi(Theme.CaptionButtonHeight + 20))
             pnlForm.Invalidate()
         End Sub
 
@@ -214,7 +206,7 @@ Namespace Shell
             End Try
             If IsDisposed Then Return
             If failed Then
-                ShowNotice(LsNoticeKind.Error, "LenSync can't reach the database.", "Check that MySQL is running in XAMPP. Use Connection settings if the server moved.")
+                ShowNotice(LsNoticeKind.Error, "LenSync can't reach the database.", "Check that MySQL is running in XAMPP, then restart LenSync.")
             ElseIf profile IsNot Nothing Then
                 _brand.SetStudio(profile.StudioName, profile.Address)
                 If Not String.IsNullOrWhiteSpace(profile.StudioName) Then _studioName = profile.StudioName
@@ -281,7 +273,7 @@ Namespace Shell
 
             If failure IsNot Nothing Then
                 AppLog.Error("Sign-in failed with an error.", failure)
-                ShowNotice(LsNoticeKind.Error, "LenSync couldn't reach the database.", "Check that MySQL is running in XAMPP, then try again. Use Connection settings if the server moved.")
+                ShowNotice(LsNoticeKind.Error, "LenSync couldn't reach the database.", "Check that MySQL is running in XAMPP, then try again.")
                 Shake()
                 Return
             End If
